@@ -2628,6 +2628,145 @@ paths:
           description: Authentication required
         "404":
           description: Plant is missing or outside the caller's device-read scope
+  /api/v1/plants/{plantId}/forecast:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: tz
+        in: query
+        required: false
+        description: IANA timezone for day boundaries (default Asia/Bangkok)
+        schema:
+          type: string
+    get:
+      operationId: getPlantForecast
+      summary: Hourly and daily production forecast for one plant
+      description: >-
+        Open-Meteo shortwave irradiance for the plant coordinates, scaled by a factor fitted on the
+        plant's last 14 days of hourly production (falls back to kWp x 0.8). Returns 7 backcast days,
+        today and 2 days ahead, plus 72 hourly points from local midnight today.
+      responses:
+        "200":
+          description: Forecast
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plantId, name, timezone, generatedAt, source, calibration, factorKwhPerWhm2, calibrationDays, hours, days]
+                properties:
+                  plantId: { type: string }
+                  name: { type: string }
+                  timezone: { type: string }
+                  generatedAt: { type: string, format: date-time }
+                  source: { type: string, enum: [open-meteo] }
+                  calibration: { type: string, enum: [history, capacity] }
+                  factorKwhPerWhm2: { type: number }
+                  calibrationDays: { type: integer }
+                  capacityKw: { type: number, nullable: true }
+                  accuracyPct: { type: number, nullable: true, description: 100 - WAPE of daily totals over the 7 backcast days }
+                  hours:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        time: { type: string, format: date-time }
+                        irradianceWm2: { type: number }
+                        forecastKwh: { type: number }
+                        actualKwh: { type: number, nullable: true }
+                  days:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        date: { type: string, format: date }
+                        forecastKwh: { type: number }
+                        actualKwh: { type: number, nullable: true }
+        "400":
+          description: Plant has no coordinates, or neither production history nor capacity
+        "404":
+          description: Plant not found or not readable
+        "502":
+          description: Weather service unreachable
+  /api/v1/plants/setup-checklist:
+    get:
+      operationId: getPlantSetupChecklist
+      summary: Setup steps each readable plant still misses
+      responses:
+        "200":
+          description: One row per plant; every flag is true when that step is done
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    plantId: { type: string }
+                    gateway: { type: boolean }
+                    deviceModels: { type: boolean }
+                    roles: { type: boolean }
+                    capacity: { type: boolean }
+                    energyFlow: { type: boolean }
+                    alarmRule: { type: boolean }
+                    devices: { type: integer }
+                    missingRoleModels:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id: { type: string }
+                          name: { type: string }
+  /api/v1/device-models/{modelId}/register-roles:
+    parameters:
+      - name: modelId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getDeviceModelRegisterRoles
+      summary: Register roles (role -> address key) on the model's register profile
+      responses:
+        "200":
+          description: Current roles and the roles the rollup understands
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterRoles"
+        "404":
+          description: Device model not found
+    put:
+      operationId: setDeviceModelRegisterRoles
+      summary: Replace every register role on the model's register profile
+      description: Roles left out are cleared. The last 8 days of hourly rollups are recomputed in the background.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roles]
+              properties:
+                roles:
+                  type: object
+                  additionalProperties:
+                    type: string
+      responses:
+        "200":
+          description: Roles after the update
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterRoles"
+        "400":
+          description: Unknown role, or address not in the model's register profile
+        "404":
+          description: Device model not found
   /api/v1/plants/{plantId}/devices/{deviceId}/telemetry/aggregate:
     parameters:
       - name: plantId
@@ -3718,6 +3857,20 @@ components:
       in: header
       name: X-Api-Key
   schemas:
+    RegisterRoles:
+      type: object
+      required: [roles, available]
+      properties:
+        roles:
+          type: object
+          additionalProperties:
+            type: string
+          description: role -> address key
+        available:
+          type: array
+          items:
+            type: string
+            enum: [AC_POWER, DAILY_YIELD, TOTAL_YIELD, RATED_POWER, DEVICE_STATUS, FAULT_CODE]
     HealthResponse:
       type: object
       additionalProperties: false

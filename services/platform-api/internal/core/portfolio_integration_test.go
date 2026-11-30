@@ -2,7 +2,11 @@ package core
 
 import (
 	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -162,5 +166,43 @@ VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,'GW-PF',$6,$7,jsonb_build_object('32080
 	}
 	if _, err := service.TelemetryAggregate(ctx, principal, plant, device, start, start.Add(24*time.Hour), time.Second); err != ErrInvalid {
 		t.Fatalf("sub-minute bucket err=%v, want ErrInvalid", err)
+	}
+
+	// Forecast: two hours of history is too little to fit, so it falls back to kWp x 0.8.
+	weather := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var stamps, values []string
+		for at := time.Now().UTC().Truncate(time.Hour).AddDate(0, 0, -15); at.Before(time.Now().AddDate(0, 0, 4)); at = at.Add(time.Hour) {
+			stamps = append(stamps, `"`+at.Format("2006-01-02T15:04")+`"`)
+			values = append(values, "500")
+		}
+		_, _ = w.Write([]byte(`{"hourly":{"time":[` + strings.Join(stamps, ",") + `],"shortwave_radiation":[` + strings.Join(values, ",") + `]}}`))
+	}))
+	defer weather.Close()
+	previousURL := openMeteoURL
+	openMeteoURL = weather.URL
+	defer func() { openMeteoURL = previousURL }()
+	forecast, err := service.PlantForecast(ctx, principal, plant, "Asia/Bangkok", time.Now())
+	if err != nil || forecast.Calibration != "capacity" || forecast.FactorKWhPerWh != 0.08 || len(forecast.Days) != 10 || len(forecast.Hours) != 72 {
+		t.Fatalf("forecast calibration=%q factor=%v days=%d hours=%d err=%v", forecast.Calibration, forecast.FactorKWhPerWh, len(forecast.Days), len(forecast.Hours), err)
+	}
+	if got := forecast.Days[8].ForecastKWh; got != 24*500*0.08 {
+		t.Fatalf("tomorrow forecast %v kWh, want %v", got, 24*500*0.08)
+	}
+
+	// Setup checklist: model lacks a yield role, plant has a gateway link but no kWp.
+	checklist, err := service.PlantSetupChecklist(ctx, principal)
+	if err != nil || len(checklist) != 1 || checklist[0].Roles || !checklist[0].DeviceModels || !checklist[0].Gateway || checklist[0].Capacity || len(checklist[0].MissingRoleModels) != 1 {
+		t.Fatalf("checklist=%+v err=%v", checklist, err)
+	}
+	// Register roles: replacing the set clears roles left out of it.
+	roles, err := service.SetDeviceModelRoles(ctx, principal, profile, map[string]string{"AC_POWER": "reg30075"}, nil)
+	if err != nil || len(roles) != 1 || roles["AC_POWER"] != "reg30075" {
+		t.Fatalf("roles=%v err=%v, want only AC_POWER=reg30075", roles, err)
+	}
+	if _, err = service.SetDeviceModelRoles(ctx, principal, profile, map[string]string{"AC_POWER": "reg99999"}, nil); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("unknown address err=%v, want ErrInvalid", err)
+	}
+	if _, err = service.SetDeviceModelRoles(ctx, principal, profile, map[string]string{"NOPE": "reg30075"}, nil); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("unknown role err=%v, want ErrInvalid", err)
 	}
 }
