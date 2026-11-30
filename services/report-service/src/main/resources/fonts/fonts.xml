@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Thai-capable font for PDF export. Tahoma ships with every Windows server, so
+  nothing is bundled; on another OS point these paths at any Thai TTF (for
+  example Sarabun) and keep the family name, or change it in the .jrxml files.
+-->
+<fontFamilies>
+  <fontFamily name="Tahoma">
+    <normal><![CDATA[C:/Windows/Fonts/tahoma.ttf]]></normal>
+    <bold><![CDATA[C:/Windows/Fonts/tahomabd.ttf]]></bold>
+    <pdfEncoding><![CDATA[Identity-H]]></pdfEncoding>
+    <pdfEmbedded><![CDATA[true]]></pdfEmbedded>
+  </fontFamily>
+</fontFamilies>

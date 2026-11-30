@@ -2628,6 +2628,131 @@ paths:
           description: Authentication required
         "404":
           description: Plant is missing or outside the caller's device-read scope
+  /api/v1/plants/{plantId}/tariff:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getPlantTariff
+      summary: Electricity tariff used for billing reports (defaults when not configured)
+      responses:
+        "200":
+          description: Tariff
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlantTariff"
+        "404":
+          description: Plant not found or not readable
+    put:
+      operationId: updatePlantTariff
+      summary: Save the plant tariff (requires plant update)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlantTariff"
+      responses:
+        "200":
+          description: Saved tariff
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlantTariff"
+        "400":
+          description: Invalid currency, negative rate or percentage out of range
+        "404":
+          description: Plant not found or not writable
+  /api/v1/plants/{plantId}/monthly-report:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: month
+        in: query
+        required: true
+        description: YYYY-MM in the plant timezone
+        schema:
+          type: string
+      - name: tz
+        in: query
+        required: false
+        schema:
+          type: string
+    get:
+      operationId: getPlantMonthlyReport
+      summary: Daily energy (TOU split), totals and billing charges for one month
+      responses:
+        "200":
+          description: Report data, the same numbers the PDF/XLSX print
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "400":
+          description: Invalid month or timezone
+        "404":
+          description: Plant not found or not readable
+  /api/v1/plants/{plantId}/monthly-report/{kind}:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [billing, production]
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: format
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [pdf, xlsx]
+      - name: tz
+        in: query
+        required: false
+        schema:
+          type: string
+    get:
+      operationId: renderPlantMonthlyReport
+      summary: Render the monthly billing invoice or production report with JasperReports
+      responses:
+        "200":
+          description: The rendered file
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Unknown kind/format or invalid month
+        "502":
+          description: Report engine failed to render
+        "503":
+          description: Report engine (services/report-service) is not running
   /api/v1/plants/{plantId}/forecast:
     parameters:
       - name: plantId
@@ -3857,6 +3982,21 @@ components:
       in: header
       name: X-Api-Key
   schemas:
+    PlantTariff:
+      type: object
+      properties:
+        currency: { type: string, example: THB }
+        tou: { type: boolean, description: "true = Mon-Fri 09:00-22:00 peak / rest off-peak" }
+        ratePeak: { type: number, description: per kWh; the flat rate when tou is false }
+        rateOffPeak: { type: number }
+        ftRate: { type: number }
+        discountPct: { type: number, minimum: 0, maximum: 100 }
+        vatPct: { type: number, minimum: 0, maximum: 100 }
+        sellerName: { type: string }
+        buyerName: { type: string }
+        buyerAddress: { type: string }
+        contractNo: { type: string }
+        configured: { type: boolean, readOnly: true }
     RegisterRoles:
       type: object
       required: [roles, available]

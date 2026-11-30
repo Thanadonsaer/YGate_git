@@ -205,4 +205,22 @@ VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,'GW-PF',$6,$7,jsonb_build_object('32080
 	if _, err = service.SetDeviceModelRoles(ctx, principal, profile, map[string]string{"NOPE": "reg30075"}, nil); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("unknown role err=%v, want ErrInvalid", err)
 	}
+
+	// Tariff + monthly report: today's two rollup hours (40 + 60 kWh) priced at a flat 4 THB.
+	if tariff, err := service.PlantTariff(ctx, principal, plant); err != nil || tariff.Configured || tariff.VatPct != 7 {
+		t.Fatalf("default tariff=%+v err=%v", tariff, err)
+	}
+	if _, err = service.UpdatePlantTariff(ctx, principal, plant, Tariff{Currency: "thb", RatePeak: 4, VatPct: 7, BuyerName: "Buyer Co."}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.UpdatePlantTariff(ctx, principal, plant, Tariff{Currency: "THB", DiscountPct: 120}, nil); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("discount 120%% err=%v, want ErrInvalid", err)
+	}
+	report, err := service.PlantMonthlyReport(ctx, principal, plant, todayNoon.Format("2006-01"), "Asia/Bangkok", time.Now())
+	if err != nil || report.TotalKWh != 100 || report.PeakKWh+report.OffPeakKWh != 100 || report.Tariff.Currency != "THB" || report.GrandTotal != 428 || report.DaysWithData != 1 {
+		t.Fatalf("report total=%v peak=%v off=%v grand=%v days=%d err=%v", report.TotalKWh, report.PeakKWh, report.OffPeakKWh, report.GrandTotal, report.DaysWithData, err)
+	}
+	if _, err = service.PlantMonthlyReport(ctx, principal, plant, "2026-13", "Asia/Bangkok", time.Now()); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("bad month err=%v", err)
+	}
 }
