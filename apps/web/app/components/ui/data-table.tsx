@@ -1,5 +1,4 @@
 "use client";
-
 import * as React from "react";
 import { DataTable as PrimeDataTable, type DataTableProps, type DataTableValueArray, type SortOrder } from "primereact/datatable";
 import { Column, type ColumnProps } from "primereact/column";
@@ -44,7 +43,7 @@ function tableClasses(striped?: boolean) {
 const columnPt = {
   // The background lives on the cell, not the row: a sticky `th` paints its own
   // background, and a `tr` background does not show through underneath it.
-  headerCell: { className: "sticky top-0 z-[5] whitespace-nowrap bg-[#f7f9fa] px-4 py-2.5 text-left align-middle text-[11px] font-semibold text-ink-soft" },
+  headerCell: { className: "sticky top-0 z-[5] whitespace-nowrap bg-canvas px-4 py-2.5 text-left align-middle text-[11px] font-semibold text-ink-soft" },
   headerContent: { className: "flex items-center gap-1.5" },
   headerTitle: { className: "min-w-0 truncate" },
   bodyCell: { className: "min-w-0 px-4 py-3 align-middle" },

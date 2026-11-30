@@ -1,5 +1,4 @@
 "use client";
-
 import { ArchiveX, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, CheckCircle2, FileUp, Loader2, Pencil, Plus, RefreshCw, RotateCcw, Save, Search, Settings2, Trash2, X } from "lucide-react";
 import { Checkbox, FormMessage, StatusTag, TextInput } from "../../components/ui/form";
 import { type ReactNode, FormEvent, useCallback, useEffect, useMemo, useState } from "react";
@@ -152,7 +151,8 @@ export function MiddlewaresPage({ defaultOrganizationId }: { defaultOrganization
 
   async function hardDeleteGateway(gateway: MiddlewareGateway) {
     const expected = "DELETE";
-    if (window.prompt(`คำสั่งนี้จะลบ Middleware Gateway และ ingestion history ของ client นี้ถาวร\nพิมพ์ ${expected}`) !== expected) return;
+    if (window.prompt(`คำสั่งนี้จะลบ Middleware Gateway และ ingestion history ของ client นี้ถาวร
+พิมพ์ ${expected}`) !== expected) return;
     // Deletes by id from the shared middleware_client row, so the same endpoint
     // the old API Keys page used still applies here — see platform-api's
     // hardDeleteAPIKeyHandler / HardDeleteAPIKey.
@@ -180,12 +180,12 @@ export function MiddlewaresPage({ defaultOrganizationId }: { defaultOrganization
         </div>
       </div>
       {createdKey && (
-        <section className="mb-4 grid grid-cols-[minmax(180px,.8fr)_minmax(0,1.4fr)_auto_36px] items-center gap-3 border border-[#bce6d4] bg-[#ebf8f2] p-3.5">
+        <section className="mb-4 grid grid-cols-[minmax(180px,.8fr)_minmax(0,1.4fr)_auto_36px] items-center gap-3 border border-[var(--success-border)] bg-[var(--success-tint)] p-3.5">
           <div className="grid min-w-0 gap-1">
             <strong className="min-w-0 truncate text-ink">API key ใหม่สำหรับ {createdKey.name}</strong>
-            <small className="min-w-0 truncate text-[11px] text-[#0d6744]">ระบบจะแสดง key เต็มเฉพาะครั้งนี้ ใช้ตั้งค่าที่ site ด้วย -api-key flag หรือ gateway-config</small>
+            <small className="min-w-0 truncate text-[11px] text-[var(--success-ink)]">ระบบจะแสดง key เต็มเฉพาะครั้งนี้ ใช้ตั้งค่าที่ site ด้วย -api-key flag หรือ gateway-config</small>
           </div>
-          <code className="min-w-0 overflow-auto whitespace-nowrap rounded-[var(--radius-sm)] border border-[#bce6d4] bg-white px-2.5 py-2 font-mono text-xs text-[#0d3f2d]">{createdKey.apiKey}</code>
+          <code className="min-w-0 overflow-auto whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--success-border)] bg-surface px-2.5 py-2 font-mono text-xs text-[var(--success-ink)]">{createdKey.apiKey}</code>
           <Button variant="secondary" compact onClick={() => void navigator.clipboard.writeText(createdKey.apiKey)}>คัดลอก</Button>
           <Button variant="icon" onClick={() => setCreatedKey(null)} title="ปิด" aria-label="ปิดข้อความ API key"><X size={17} /></Button>
         </section>
@@ -389,7 +389,7 @@ function PlantsCard({ assignedPlants, unassignedPlants, addPlantId, setAddPlantI
 
 function ConfigCard({ isOnline, pushing, importing, onPush, onImport, canManage }: { isOnline: boolean; pushing: boolean; importing: boolean; onPush: () => void; onImport: () => void; canManage: boolean }) {
   return (
-    <Card title="Push / Pull Config" subtitle={'"ส่ง Config" เขียนทับค่าบน Middleware ด้วยค่าจาก ygate — "ดึง Config" อ่านค่าเดิมจาก Middleware เข้ามาไว้ใน ygate (ใช้ตอน onboard Middleware เก่า) — ไม่ส่งอัตโนมัติ ต้องกดเอง'}>
+    <Card title="Push / Pull Config" subtitle={"\"ส่ง Config\" เขียนทับค่าบน Middleware ด้วยค่าจาก ygate — \"ดึง Config\" อ่านค่าเดิมจาก Middleware เข้ามาไว้ใน ygate (ใช้ตอน onboard Middleware เก่า) — ไม่ส่งอัตโนมัติ ต้องกดเอง"}>
       {canManage ? <div className="flex flex-col gap-2">
         <Button variant="secondary" className="items-center justify-start text-left" disabled={pushing || importing} onClick={onPush}>
           {pushing ? <Loader2 size={17} className="animate-spin shrink-0" /> : <ArrowUpToLine size={17} className="shrink-0" />}

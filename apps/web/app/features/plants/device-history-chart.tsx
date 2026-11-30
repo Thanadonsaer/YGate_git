@@ -1,5 +1,4 @@
 "use client";
-
 import { useEffect, useMemo, useState } from "react";
 import { FormMessage, TextInput } from "../../components/ui/form";
 import { errorMessage, toDatetimeLocal } from "../../lib/api";
@@ -8,6 +7,7 @@ import { toSeries, type Point } from "../../lib/telemetry-math";
 import { SERIES_COLORS, TimeSeriesChart, type ChartSeries } from "../../components/charts/time-series-chart";
 import { MultiSelect } from "../../components/ui/multi-select";
 import type { Device, Plant } from "../../lib/types";
+
 
 function defaultRange() {
   const to = new Date();
@@ -95,7 +95,7 @@ export function DeviceHistoryChart({
               if (!Number.isNaN(+from)) setRange((current) => ({ ...current, from }));
             }}
           />
-          <span className="text-xs text-slate-500">ถึง</span>
+          <span className="text-xs text-ink-soft">ถึง</span>
           <TextInput
             type="datetime-local"
             className="h-10 rounded-[var(--radius-sm)] border border-line px-2 text-sm"

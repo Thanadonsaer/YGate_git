@@ -1,5 +1,4 @@
 "use client";
-
 import { CheckCircle2, KeyRound, Pencil, Plus, RefreshCw, RotateCcw, Save, Trash2, UserX } from "lucide-react";
 import { Checkbox, FormMessage, PasswordInput, StatusTag, TextInput } from "../../components/ui/form";
 import { FormEvent, useCallback, useEffect, useState } from "react";
@@ -12,6 +11,7 @@ import { Button } from "../../components/ui/button";
 import { DataTable, TableColumn } from "../../components/ui/data-table";
 import { usePlatformSession } from "../../components/platform-shell";
 import { can } from "../../lib/permissions";
+
 
 export function UsersPage({ currentUserId, defaultOrganizationId }: { currentUserId: string; defaultOrganizationId?: string }) {
   const { user: currentUser } = usePlatformSession();
@@ -66,7 +66,8 @@ export function UsersPage({ currentUserId, defaultOrganizationId }: { currentUse
 
   async function hardDeleteUser(target: ManagedUser) {
     const expected = "DELETE";
-    if (window.prompt(`ลบ User และข้อมูลที่เป็นเจ้าของแบบถาวร\nพิมพ์ ${expected} เพื่อยืนยัน`) !== expected) return;
+    if (window.prompt(`ลบ User และข้อมูลที่เป็นเจ้าของแบบถาวร
+พิมพ์ ${expected} เพื่อยืนยัน`) !== expected) return;
     try {
       await apiJson(`/api/v1/admin/users/${encodeURIComponent(target.id)}`, {
         method: "DELETE",
@@ -228,7 +229,7 @@ function PasswordResetDialog({ user, onClose, onSaved }: { user: ManagedUser; on
         <DialogBody>
           <form className="plant-editor-form" onSubmit={submit}>
             <label className="full-field">รหัสผ่านใหม่<PasswordInput autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} maxLength={72} required /></label>
-            <p className="full-field text-xs text-slate-500">ทุก session และ reset token ของ User จะถูก revoke</p>
+            <p className="full-field text-xs text-ink-soft">ทุก session และ reset token ของ User จะถูก revoke</p>
             {error && <FormMessage className="full-field">{error}</FormMessage>}
             <div className="editor-actions full-field"><Button type="button" variant="secondary" onClick={onClose} disabled={pending}>ยกเลิก</Button><Button disabled={pending}><KeyRound size={17} /> {pending ? "กำลังบันทึก" : "ตั้งรหัสผ่าน"}</Button></div>
           </form>

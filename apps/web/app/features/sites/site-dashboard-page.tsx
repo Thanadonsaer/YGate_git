@@ -1,5 +1,4 @@
 "use client";
-
 import { Activity, AlertTriangle, Bell, CheckCircle2, Clock, Cpu, Info, MapPin, PauseCircle, RefreshCw, Settings2, WifiOff, Zap, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,6 +16,7 @@ import type { AlarmEvent, DashboardOverview, DashboardPlantStatus, Plant } from 
 import { EnergyFlowDiagram, MODE_LABEL } from "./energy-flow-diagram";
 import { EnergyFlowEditor } from "./energy-flow-editor";
 import { formatEnergy, formatPower } from "./format";
+
 
 export type SiteTab = "dashboard" | "devices" | "alarms";
 
@@ -146,7 +146,7 @@ export function SiteDashboardPage({ siteId, tab }: { siteId: string; tab: SiteTa
           {tab === "dashboard" && can(user, "plant", "update") && (
             <Button variant="secondary" onClick={() => setEditing(true)}><Settings2 size={16} /> ตั้งค่า Energy flow</Button>
           )}
-          <Button variant="secondary" iconOnly onClick={() => { void load(); telemetry.reload(); }} title="รีเฟรช" aria-label="รีเฟรชข้อมูลไซต์"><RefreshCw size={16} /></Button>
+          <Button variant="icon" onClick={() => { void load(); telemetry.reload(); }} title="รีเฟรช" aria-label="รีเฟรชข้อมูลไซต์"><RefreshCw size={16} /></Button>
         </div>
       </div>
 

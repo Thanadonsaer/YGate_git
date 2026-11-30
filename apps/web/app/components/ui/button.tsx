@@ -12,10 +12,10 @@ const base =
   "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] text-sm font-medium transition duration-200 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:shadow-[var(--ring)] focus-visible:outline-1 focus-visible:outline-brand-press";
 
 const variantClass: Record<Variant, string> = {
-  primary: "bg-brand text-on-brand hover:bg-brand-hover hover:shadow-[var(--shadow-glow)] active:bg-brand-press active:text-white",
+  primary: "bg-brand text-on-brand hover:bg-brand-hover hover:shadow-[var(--shadow-glow)] active:brightness-95",
   secondary: "border border-line bg-surface text-ink hover:border-[var(--neutral)] hover:bg-canvas active:border-brand-press active:text-brand-press",
   ghost: "text-ink-soft hover:bg-[var(--neutral-tint)] hover:text-ink",
-  danger: "border border-[#fecaca] bg-surface text-[var(--danger-ink)] hover:bg-[var(--danger-tint)]",
+  danger: "border border-[var(--danger-border)] bg-surface text-[var(--danger-ink)] hover:bg-[var(--danger-tint)]",
   icon: "text-ink-soft hover:bg-[var(--neutral-tint)] hover:text-ink",
   text: "text-brand-press hover:underline",
   // No skin at all -- for buttons whose look already lives in globals.css.

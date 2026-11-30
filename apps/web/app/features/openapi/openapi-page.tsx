@@ -1,5 +1,4 @@
 "use client";
-
 import { Braces, Check, Copy, Download, FileCode2, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { SelectButton } from "primereact/selectbutton";
 import { Button } from "../../components/ui/button";
@@ -9,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { parse } from "yaml";
 import { inputClass } from "../../components/ui";
 import { api, errorMessage, csrfToken } from "../../lib/api";
+
 
 type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
 type Operation = {
@@ -151,10 +151,10 @@ export function OpenAPIPage() {
       {error && <FormMessage>{error}</FormMessage>}
       {parsed.parseError && <FormMessage>อ่าน YAML ไม่สำเร็จ: {parsed.parseError}</FormMessage>}
 
-      <section className="grid gap-px overflow-hidden rounded-md border border-line bg-slate-200 sm:grid-cols-3" aria-label="OpenAPI summary">
-        <div className="bg-white p-4"><span className="flex items-center gap-2 text-xs font-semibold text-ink-soft"><FileCode2 size={16} /> Specification</span><strong className="mt-2 block text-xl text-ink">OpenAPI {parsed.document?.openapi ?? "-"}</strong><small className="text-ink-soft">Version {parsed.document?.info?.version ?? "-"}</small></div>
-        <div className="bg-white p-4"><span className="flex items-center gap-2 text-xs font-semibold text-ink-soft"><Braces size={16} /> Operations</span><strong className="mt-2 block text-xl text-ink">{parsed.operations.length.toLocaleString()}</strong><small className="text-ink-soft">{Object.keys(parsed.document?.paths ?? {}).length.toLocaleString()} unique paths</small></div>
-        <div className="bg-white p-4"><span className="flex items-center gap-2 text-xs font-semibold text-ink-soft"><ShieldCheck size={16} /> Security schemes</span><strong className="mt-2 block text-xl text-ink">{securitySchemeCount.toLocaleString()}</strong><small className="text-ink-soft">ประกาศใน contract</small></div>
+      <section className="grid gap-px overflow-hidden rounded-md border border-line bg-[var(--neutral-tint)] sm:grid-cols-3" aria-label="OpenAPI summary">
+        <div className="bg-surface p-4"><span className="flex items-center gap-2 text-xs font-semibold text-ink-soft"><FileCode2 size={16} /> Specification</span><strong className="mt-2 block text-xl text-ink">OpenAPI {parsed.document?.openapi ?? "-"}</strong><small className="text-ink-soft">Version {parsed.document?.info?.version ?? "-"}</small></div>
+        <div className="bg-surface p-4"><span className="flex items-center gap-2 text-xs font-semibold text-ink-soft"><Braces size={16} /> Operations</span><strong className="mt-2 block text-xl text-ink">{parsed.operations.length.toLocaleString()}</strong><small className="text-ink-soft">{Object.keys(parsed.document?.paths ?? {}).length.toLocaleString()} unique paths</small></div>
+        <div className="bg-surface p-4"><span className="flex items-center gap-2 text-xs font-semibold text-ink-soft"><ShieldCheck size={16} /> Security schemes</span><strong className="mt-2 block text-xl text-ink">{securitySchemeCount.toLocaleString()}</strong><small className="text-ink-soft">ประกาศใน contract</small></div>
       </section>
 
       <div className="border-b border-line">
@@ -168,7 +168,7 @@ export function OpenAPIPage() {
         <>
           <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
             <label className="relative min-w-0 xl:w-96">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" size={17} />
               <span className="sr-only">ค้นหา endpoint</span>
               <TextInput className={`${inputClass} pl-9`} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ค้นหา path, operation ID, summary..." />
             </label>
@@ -179,7 +179,7 @@ export function OpenAPIPage() {
               onChange={(event) => setMethod(event.value as HttpMethod | "all")}
               aria-label="กรอง HTTP method"
               pt={{
-                root: { className: "flex max-w-full overflow-x-auto rounded-md border border-line bg-white p-1" },
+                root: { className: "flex max-w-full overflow-x-auto rounded-md border border-line bg-surface p-1" },
                 button: (options: { context: { selected: boolean } }) => ({
                   className: cn(
                     "grid h-8 shrink-0 cursor-pointer place-items-center rounded px-3 text-xs font-semibold uppercase",
@@ -190,7 +190,7 @@ export function OpenAPIPage() {
             />
           </div>
 
-          <section className="overflow-hidden rounded-md border border-line bg-white" aria-label="OpenAPI endpoints">
+          <section className="overflow-hidden rounded-md border border-line bg-surface" aria-label="OpenAPI endpoints">
             {filtered.map((operation) => (
               <details key={`${operation.method}:${operation.path}`} className="group border-b border-line last:border-b-0">
                 <summary className="grid cursor-pointer list-none grid-cols-[64px_minmax(0,1fr)_40px] items-center gap-3 px-4 py-3 hover:bg-canvas md:grid-cols-[64px_minmax(220px,1.1fr)_minmax(220px,1fr)_180px_40px]">
@@ -198,14 +198,14 @@ export function OpenAPIPage() {
                   <code className="min-w-0 truncate text-sm font-semibold text-ink font-mono">{operation.path}</code>
                   <span className="hidden truncate text-sm text-ink-soft md:block">{operation.summary}</span>
                   <code className="hidden truncate text-xs text-ink-soft md:block font-mono">{operation.operationId}</code>
-                  <span className="text-center text-slate-400 group-open:rotate-90">›</span>
+                  <span className="text-center text-ink-soft group-open:rotate-90">›</span>
                 </summary>
-                <div className="border-t border-slate-100 bg-canvas px-4 py-4 text-sm">
+                <div className="border-t border-line bg-canvas px-4 py-4 text-sm">
                   <div className="min-w-0 space-y-2">
-                    <div><span className="text-xs font-semibold uppercase text-ink-soft">Summary</span><p className="text-slate-800">{operation.summary}</p></div>
-                    {operation.description && <div><span className="text-xs font-semibold uppercase text-ink-soft">Description</span><p className="whitespace-pre-wrap text-slate-800">{operation.description}</p></div>}
-                    <div><span className="text-xs font-semibold uppercase text-ink-soft">Operation ID</span><code className="block truncate text-slate-800 font-mono">{operation.operationId}</code></div>
-                    <div className="flex flex-wrap gap-2">{operation.tags.map((tag) => <span key={tag} className="rounded bg-white px-2 py-1 text-xs font-semibold text-ink-soft">{tag}</span>)}{operation.secured && <span className="inline-flex items-center gap-1 rounded bg-white px-2 py-1 text-xs font-semibold text-ink-soft"><ShieldCheck size={13} /> Authenticated</span>}</div>
+                    <div><span className="text-xs font-semibold uppercase text-ink-soft">Summary</span><p className="text-ink">{operation.summary}</p></div>
+                    {operation.description && <div><span className="text-xs font-semibold uppercase text-ink-soft">Description</span><p className="whitespace-pre-wrap text-ink">{operation.description}</p></div>}
+                    <div><span className="text-xs font-semibold uppercase text-ink-soft">Operation ID</span><code className="block truncate text-ink font-mono">{operation.operationId}</code></div>
+                    <div className="flex flex-wrap gap-2">{operation.tags.map((tag) => <span key={tag} className="rounded bg-surface px-2 py-1 text-xs font-semibold text-ink-soft">{tag}</span>)}{operation.secured && <span className="inline-flex items-center gap-1 rounded bg-surface px-2 py-1 text-xs font-semibold text-ink-soft"><ShieldCheck size={13} /> Authenticated</span>}</div>
                   </div>
                   <OperationConsole operation={operation} />
                 </div>
@@ -276,24 +276,24 @@ function OperationConsole({ operation }: { operation: Operation }) {
   return <div className="mt-4 grid gap-4 border-t border-line pt-4 lg:grid-cols-2">
     <section className="min-w-0 space-y-3">
       <h4 className="font-semibold text-ink">API specification</h4>
-      {operation.parameters.length > 0 && <div><span className="text-xs font-semibold uppercase text-ink-soft">Parameters</span><div className="mt-1 overflow-auto rounded border border-line bg-white">{operation.parameters.map((parameter) => <div key={`${parameter.in}:${parameter.name}`} className="grid grid-cols-[minmax(120px,1fr)_80px_2fr] gap-2 border-b border-slate-100 px-3 py-2 last:border-0"><code>{parameter.name}</code><span className="text-xs font-semibold uppercase text-ink-soft">{parameter.in}</span><span className="text-xs text-ink-soft">{parameter.required ? "required · " : ""}{parameter.description ?? ""}</span></div>)}</div></div>}
+      {operation.parameters.length > 0 && <div><span className="text-xs font-semibold uppercase text-ink-soft">Parameters</span><div className="mt-1 overflow-auto rounded border border-line bg-surface">{operation.parameters.map((parameter) => <div key={`${parameter.in}:${parameter.name}`} className="grid grid-cols-[minmax(120px,1fr)_80px_2fr] gap-2 border-b border-line px-3 py-2 last:border-0"><code>{parameter.name}</code><span className="text-xs font-semibold uppercase text-ink-soft">{parameter.in}</span><span className="text-xs text-ink-soft">{parameter.required ? "required · " : ""}{parameter.description ?? ""}</span></div>)}</div></div>}
       {operation.requestBody != null && <SpecBlock title="Request body" value={operation.requestBody} />}
       {operation.responses != null && <SpecBlock title="Responses" value={operation.responses} />}
     </section>
-    <section className="min-w-0 space-y-3 rounded-md border border-line bg-white p-4">
+    <section className="min-w-0 space-y-3 rounded-md border border-line bg-surface p-4">
       <div><h4 className="font-semibold text-ink">Try it</h4><p className="text-xs text-ink-soft">ส่ง request ไปยัง Gateway ปัจจุบันด้วย session ของผู้ใช้</p></div>
       {operation.parameters.map((parameter) => parameter.name && parameter.in ? <label key={`${parameter.in}:${parameter.name}`} className="block text-xs font-semibold text-ink-soft">{parameter.name} <span className="font-normal">({parameter.in}{parameter.required ? ", required" : ""})</span><TextInput className={`${inputClass} mt-1`} value={values[`${parameter.in}:${parameter.name}`] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [`${parameter.in}:${parameter.name}`]: event.target.value }))} /></label> : null)}
       {operation.securityNames.includes("middlewareApiKey") && <label className="block text-xs font-semibold text-ink-soft">Middleware API Key<PasswordInput className={`${inputClass} mt-1`} autoComplete="off" value={middlewareKey} onChange={(event) => setMiddlewareKey(event.target.value)} placeholder="ใช้เฉพาะ request นี้และไม่บันทึก" /></label>}
-      {operation.requestBody != null && <label className="block text-xs font-semibold text-ink-soft">JSON body<TextArea className="mt-1 min-h-36 w-full rounded-md border border-slate-300 bg-slate-950 p-3 font-mono text-xs text-scada-ink" value={body} onChange={(event) => setBody(event.target.value)} spellCheck={false} /></label>}
+      {operation.requestBody != null && <label className="block text-xs font-semibold text-ink-soft">JSON body<TextArea className="mt-1 min-h-36 w-full rounded-md border border-line bg-slate-950 p-3 font-mono text-xs text-scada-ink" value={body} onChange={(event) => setBody(event.target.value)} spellCheck={false} /></label>}
       <Button variant="primary" type="button" onClick={() => void execute()} disabled={pending}>{pending ? "กำลังส่ง..." : "Execute"}</Button>
       {error && <FormMessage>{error}</FormMessage>}
-      {result && <div className="overflow-hidden rounded border border-line"><div className="bg-slate-100 px-3 py-2 text-xs font-semibold">HTTP {result.status} {result.statusText}</div><pre className="max-h-72 overflow-auto whitespace-pre-wrap bg-slate-950 p-3 text-xs text-scada-ink font-mono">{result.body || "(empty response)"}</pre></div>}
+      {result && <div className="overflow-hidden rounded border border-line"><div className="bg-[var(--neutral-tint)] px-3 py-2 text-xs font-semibold">HTTP {result.status} {result.statusText}</div><pre className="max-h-72 overflow-auto whitespace-pre-wrap bg-slate-950 p-3 text-xs text-scada-ink font-mono">{result.body || "(empty response)"}</pre></div>}
     </section>
   </div>;
 }
 
 function SpecBlock({ title, value }: { title: string; value: unknown }) {
-  return <div><span className="text-xs font-semibold uppercase text-ink-soft">{title}</span><pre className="mt-1 max-h-52 overflow-auto rounded border border-line bg-white p-3 text-xs text-ink">{JSON.stringify(value, null, 2)}</pre></div>;
+  return <div><span className="text-xs font-semibold uppercase text-ink-soft">{title}</span><pre className="mt-1 max-h-52 overflow-auto rounded border border-line bg-surface p-3 text-xs text-ink">{JSON.stringify(value, null, 2)}</pre></div>;
 }
 
 function requestBodyExample(requestBody: unknown) {

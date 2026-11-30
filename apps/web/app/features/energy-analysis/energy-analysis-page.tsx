@@ -49,6 +49,7 @@ import {
   type ScatterPoint,
 } from "../../lib/xy-scatter";
 
+
 const PRESETS = [
   { label: "24 ชม.", hours: 24 },
   { label: "7 วัน", hours: 24 * 7 },
@@ -513,8 +514,7 @@ export function EnergyAnalysisPage() {
       {(loading || deviceIds.join() !== activeDeviceIds.join()) && <div className="analytics-loading" role="status" aria-live="polite"><RefreshCw className="spin" size={20} /> กำลังโหลดข้อมูล...</div>}
       {current.truncated && (
         <p className="ts-truncated">
-          ข้อมูลในช่วงนี้มากเกินไป แสดงเฉพาะส่วนล่าสุด — ลากบนกราฟเพื่อ zoom
-          เข้าไปดูช่วงที่ต้องการ
+          ข้อมูลในช่วงนี้มากเกินไป แสดงเฉพาะส่วนล่าสุด — ลากบนกราฟเพื่อ zoom เข้าไปดูช่วงที่ต้องการ
         </p>
       )}
 

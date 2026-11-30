@@ -1,5 +1,4 @@
 "use client";
-
 import { ArrowLeft, Download, Pencil, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Checkbox, FormMessage, TextArea, TextInput } from "../../components/ui/form";
@@ -153,7 +152,8 @@ export function RegisterMetadataPage() {
 
   async function hardDeleteModel(model: DeviceModelOption) {
     const expected = "DELETE";
-    if (window.prompt(`คำสั่งนี้จะลบ Model, Device ที่ใช้ Model นี้, Metadata และ normalized telemetry ถาวร\nพิมพ์ ${expected}`) !== expected) return;
+    if (window.prompt(`คำสั่งนี้จะลบ Model, Device ที่ใช้ Model นี้, Metadata และ normalized telemetry ถาวร
+พิมพ์ ${expected}`) !== expected) return;
     try {
       await apiJson(`/api/v1/device-models/${encodeURIComponent(model.id)}`, {
         method: "DELETE",
@@ -185,7 +185,7 @@ export function RegisterMetadataPage() {
         </div>
         <div className="heading-actions">
           <label className="relative min-w-0 sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" size={17} />
             <span className="sr-only">ค้นหา</span>
             <TextInput className={`${inputClass} pl-9`} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={selectedModel ? "ค้นหา address, name, unit..." : "ค้นหา brand, type, model..."} />
           </label>
@@ -239,7 +239,7 @@ export function RegisterMetadataPage() {
 
       {error && <FormMessage>{error}</FormMessage>}
 
-      <section className="overflow-hidden rounded-md border border-line bg-white" aria-label={selectedModel ? "Address Metadata" : "Device Models"}>
+      <section className="overflow-hidden rounded-md border border-line bg-surface" aria-label={selectedModel ? "Address Metadata" : "Device Models"}>
         {selectedModel ? (
           <>
             <div className="hidden min-h-11 grid-cols-[minmax(130px,1fr)_minmax(150px,1.2fr)_80px_100px_150px_80px_96px] items-center gap-3 border-b border-line bg-canvas px-4 text-xs font-semibold text-ink-soft lg:grid">
@@ -362,7 +362,7 @@ function DeviceModelDialog({ model, models, onClose, onSaved }: { model: DeviceM
                 )}
             </label>
             <label className={`${labelClass} sm:col-span-2`}>รุ่น<TextInput className={inputClass} value={modelName} onChange={(event) => setModelName(event.target.value)} maxLength={200} required /></label>
-            <label className="flex items-center gap-2 self-end text-sm font-semibold text-slate-800"><Checkbox checked={isActive} onChange={setIsActive} /> เปิดใช้งาน</label>
+            <label className="flex items-center gap-2 self-end text-sm font-semibold text-ink"><Checkbox checked={isActive} onChange={setIsActive} /> เปิดใช้งาน</label>
             {error && <FormMessage className="sm:col-span-2">{error}</FormMessage>}
             <div className="editor-actions sm:col-span-2"><Button variant="secondary" type="button" onClick={onClose} disabled={pending}>ยกเลิก</Button><Button variant="primary" disabled={pending}>{pending ? "กำลังบันทึก" : "บันทึก"}</Button></div>
           </form>
@@ -492,11 +492,11 @@ function AddressMetadataDialog({ model, item, onClose, onSaved }: { model: Devic
             <label className={labelClass}>Scale<TextInput className={inputClass} type="number" step="any" value={scale} onChange={(event) => setScale(event.target.value)} required /></label>
             <label className={labelClass}>Offset<TextInput className={inputClass} type="number" step="any" value={offset} onChange={(event) => setOffset(event.target.value)} required /></label>
             <label className={labelClass}>Decimals<TextInput className={inputClass} type="number" min="0" max="9" value={decimals} onChange={(event) => setDecimals(event.target.value)} required /></label>
-            <label className="flex items-center gap-2 self-end text-sm font-semibold text-slate-800"><Checkbox checked={isEnabled} onChange={setIsEnabled} /> เปิดใช้งาน</label>
+            <label className="flex items-center gap-2 self-end text-sm font-semibold text-ink"><Checkbox checked={isEnabled} onChange={setIsEnabled} /> เปิดใช้งาน</label>
 
             <div className="sm:col-span-2 rounded-md border border-line bg-canvas/50 p-3">
               <div className="flex items-center justify-between gap-3">
-                <label className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Checkbox checked={isAlarm} onChange={setIsAlarm} /> Address นี้เป็น Alarm</label>
+                <label className="flex items-center gap-2 text-sm font-semibold text-ink"><Checkbox checked={isAlarm} onChange={setIsAlarm} /> Address นี้เป็น Alarm</label>
                 <Select value={mappingMode} onValueChange={(value) => setMappingMode(value as "EXACT" | "BITMASK")}>
                   <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="EXACT">Exact value</SelectItem><SelectItem value="BITMASK">Bit mapping</SelectItem></SelectContent>

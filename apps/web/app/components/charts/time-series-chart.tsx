@@ -1,9 +1,10 @@
 "use client";
-
 import * as React from "react";
 import { downsample, nearestIndex, timeTicks, valueTicks, type Point } from "../../lib/telemetry-math";
 
-export const SERIES_COLORS = ["#0e5c73", "#e8a33d", "#16825c", "#a84dd6", "#c0392b", "#1c8fb0"];
+
+// Genesis: orange first series, then distinct hues readable on light and dark.
+export const SERIES_COLORS = ["#e36414", "#20970b", "#3b82f6", "#a855f7", "#ef4444", "#0891b2"];
 
 export type ChartSeries = {
   key: string;

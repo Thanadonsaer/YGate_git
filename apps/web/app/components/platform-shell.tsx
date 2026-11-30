@@ -1,6 +1,5 @@
 "use client";
-
-import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, SunMedium, UserRound, X } from "lucide-react";
+import { LogOut, Menu, Moon, Sun, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, SunMedium, UserRound, X } from "lucide-react";
 import { Button } from "./ui/button";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -16,7 +15,7 @@ import { api, assetURL, csrfToken, onSessionExpired } from "../lib/api";
 import { breadcrumbFor, navHrefFor, navigation, routeRequirement } from "../lib/navigation";
 import { hasPermission } from "../lib/permissions";
 import { useRealtimeSocket } from "../lib/realtime";
-import { applyAccentColor } from "../lib/theme";
+import { applyAccentColor, currentTheme, setTheme, type Theme } from "../lib/theme";
 import type {
   AuthMode,
   ConnectionState,
@@ -27,6 +26,7 @@ import { AuthScreen } from "./auth-screen";
 import { CommandPalette, NavLink } from "./command-palette";
 import { LivePulse } from "./live-pulse";
 import { Toaster } from "./ui/sonner";
+
 
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
   siteName: "YGATE",
@@ -69,6 +69,8 @@ export function PlatformShell({ children }: { children: ReactNode }) {
   const [sessionExpired, setSessionExpired] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [theme, setThemeState] = useState<Theme>("light");
+  useEffect(() => setThemeState(currentTheme()), []);
   const crumbs = breadcrumbFor(pathname);
   const navPath = navHrefFor(pathname);
   const menusRef = useRef<HTMLElement>(null);
@@ -121,8 +123,8 @@ export function PlatformShell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    applyAccentColor(siteSettings.accentColor);
-  }, [siteSettings.accentColor]);
+    applyAccentColor(siteSettings.accentColor, theme);
+  }, [siteSettings.accentColor, theme]);
 
   useEffect(() => {
     if (!user) return;
@@ -186,7 +188,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
 
   if (loading) {
     return (
-      <main className="loading-screen" aria-label="กำลังโหลด">
+      <main className="loading-screen" aria-label="กำลังโหลด" suppressHydrationWarning>
         <LivePulse state="connecting" className="loading-pulse" />
         <span>YGATE Solar SCADA</span>
       </main>
@@ -265,6 +267,15 @@ export function PlatformShell({ children }: { children: ReactNode }) {
                 <LivePulse state={liveState} />
                 <span>{liveState === "connected" ? "Live" : liveState === "connecting" ? "Connecting" : "Offline"}</span>
               </div>
+              <button
+                type="button"
+                className="pref-button"
+                onClick={() => { const next = theme === "dark" ? "light" : "dark"; setTheme(next); setThemeState(next); }}
+                aria-label={theme === "dark" ? "เปลี่ยนเป็นโหมดสว่าง" : "เปลี่ยนเป็นโหมดมืด"}
+                title={theme === "dark" ? "โหมดสว่าง" : "โหมดมืด"}
+              >
+                {theme === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
+              </button>
               <details className="user-menu" onToggle={(event) => { if (event.currentTarget.open) closeMenus(event.currentTarget); }}>
                 <summary aria-label="เมนูบัญชีผู้ใช้" title={user.displayName}><UserRound size={18} /></summary>
                 <div className="menu-panel">

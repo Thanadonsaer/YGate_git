@@ -1,5 +1,4 @@
 "use client";
-
 import type { ConnectionState } from "../lib/types";
 import { cn } from "../lib/cn";
 
@@ -11,7 +10,8 @@ const PATHS: Record<ConnectionState, string> = {
 
 export function LivePulse({ state, className }: { state: ConnectionState; className?: string }) {
   return (
-    <svg
+    // suppressHydrationWarning: the label is translated, and the server always renders Thai.
+    <svg suppressHydrationWarning
       className={cn("live-pulse", `live-pulse-${state}`, className)}
       viewBox="0 0 112 24"
       width="56"

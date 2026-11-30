@@ -1,5 +1,4 @@
 "use client";
-
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import MarkerClusterGroup from "react-leaflet-cluster";
 import { divIcon, point } from "leaflet";
@@ -11,6 +10,7 @@ import { cn } from "../../lib/cn";
 import { apiJson, errorMessage, assetURL } from "../../lib/api";
 import type { DashboardPlantStatus, Plant } from "../../lib/types";
 
+
 type CommunicationStatus = DashboardPlantStatus["communicationStatus"];
 
 const statusLabel: Record<CommunicationStatus, string> = {
@@ -19,7 +19,7 @@ const statusLabel: Record<CommunicationStatus, string> = {
 
 /** Pin colour per status. The legend reads the same map, so the two can't drift. */
 const statusColor: Record<CommunicationStatus | "UNKNOWN", string> = {
-  ONLINE: "#0f6c49", DEGRADED: "#b7791f", OFFLINE: "#b42318", NO_DEVICES: "#6d767d", DISABLED: "#6d767d", UNKNOWN: "#6d767d",
+  ONLINE: "#10b981", DEGRADED: "#f59e0b", OFFLINE: "#ef4444", NO_DEVICES: "#6b7280", DISABLED: "#6b7280", UNKNOWN: "#6b7280",
 };
 
 // {s} subdomains are only valid where the provider actually serves them --
