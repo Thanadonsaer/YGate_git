@@ -20,8 +20,9 @@ type Tariff = {
   currency: string; tou: boolean; ratePeak: number; rateOffPeak: number; ftRate: number; discountPct: number; vatPct: number;
   sellerName: string; buyerName: string; buyerAddress: string; contractNo: string; configured?: boolean;
 };
+type ReportDay = { date: string; peakKwh: number; offPeakKwh: number; totalKwh: number; peakKw: number; specificYield: number | null };
 type MonthlyReport = {
-  plantName: string; month: string; tariff: Tariff; totalKwh: number; peakKwh: number; offPeakKwh: number; maxKw: number; daysWithData: number; days: unknown[];
+  plantName: string; month: string; tariff: Tariff; totalKwh: number; peakKwh: number; offPeakKwh: number; maxKw: number; daysWithData: number; days: ReportDay[];
   amountPeak: number; amountOffPeak: number; amountFt: number; subtotal: number; discountAmount: number; netAmount: number; vatAmount: number; grandTotal: number;
 };
 
@@ -114,6 +115,27 @@ export function MonthlyReportCard({ plants }: { plants: Plant[] }) {
             </table>
             {!report.tariff.configured && <FormMessage severity="warn">{t("Plant นี้ยังไม่ได้ตั้งอัตราค่าไฟ ยอดเงินจึงเป็น 0 กด “อัตราค่าไฟ” เพื่อตั้งค่า")}</FormMessage>}
           </div>
+        )}
+        {report && (
+          <details className="mr-days">
+            <summary>{t("ดูพลังงานรายวัน ({0} วัน)", [report.days.length])}</summary>
+            <div className="table-wrap">
+              <table className="simple-table pf-ranking">
+                <thead><tr><th>{t("วันที่")}</th>{report.tariff.tou && <><th className="num">Peak kWh</th><th className="num">Off-peak kWh</th></>}<th className="num">{t("รวม kWh")}</th><th className="num">Max kW</th><th className="num">kWh/kWp</th></tr></thead>
+                <tbody>
+                  {report.days.map((day) => (
+                    <tr key={day.date} className={day.totalKwh === 0 ? "stale" : undefined}>
+                      <td>{day.date}</td>
+                      {report.tariff.tou && <><td className="num">{day.peakKwh.toLocaleString("en-US", { maximumFractionDigits: 1 })}</td><td className="num">{day.offPeakKwh.toLocaleString("en-US", { maximumFractionDigits: 1 })}</td></>}
+                      <td className="num">{day.totalKwh.toLocaleString("en-US", { maximumFractionDigits: 1 })}</td>
+                      <td className="num">{day.peakKw.toLocaleString("en-US", { maximumFractionDigits: 1 })}</td>
+                      <td className="num">{day.specificYield == null ? "—" : day.specificYield.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
         )}
         <div className="mr-actions">
           <span>{t("ใบแจ้งค่าไฟฟ้า")}</span>

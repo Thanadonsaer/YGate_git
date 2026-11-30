@@ -320,7 +320,7 @@ function niceMax(value: number): number {
   return Math.ceil(value / step) * step;
 }
 
-function PowerCurve({ today, yesterday, peakHour }: { today: number[]; yesterday: number[]; peakHour: number | null }) {
+export function PowerCurve({ today, yesterday, peakHour }: { today: number[]; yesterday: number[]; peakHour: number | null }) {
   const max = niceMax(Math.max(...today, ...yesterday));
   const x = (hour: number) => LEFT + (hour * (W - LEFT - 8)) / 23;
   const y = (kw: number) => H - BOTTOM - (kw / max) * (H - BOTTOM - 12);

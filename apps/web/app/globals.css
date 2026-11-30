@@ -1083,6 +1083,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .pf-donut li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .pf-donut li b { font-family: var(--font-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
 .pf-filter { width: 240px; }
+.st-status { margin-left: 8px; padding: 1px 8px; border-radius: 9999px; font-size: 11px; font-weight: 500; }
+.st-status.ok { background: var(--success-tint); color: var(--success-ink); }
+.st-status.warn { background: var(--warning-tint); color: var(--warning-ink); }
+.st-status.bad { background: var(--danger-tint); color: var(--danger-ink); }
+.st-status.off { background: var(--neutral-tint); color: var(--muted); }
+.pf-ranking .sub { display: block; margin-left: 16px; color: var(--warning-ink); font-size: 12px; }
 .mr-card .card-head > div:first-child { display: grid; gap: 2px; }
 .mr-month { width: 160px; }
 .mr-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; margin-bottom: 16px; }
@@ -1093,6 +1099,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .mr-energy .total dd { color: var(--action-press); }
 .mr-charges td { padding: 6px 0; font-size: 13px; }
 .mr-charges .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.mr-days { margin-bottom: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.mr-days summary { padding: 10px 14px; cursor: pointer; font-size: 13px; font-weight: 500; }
+.mr-days .table-wrap { max-height: 360px; overflow: auto; border-top: 1px solid var(--line); }
 .mr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .mr-actions span { margin-left: 8px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .mr-actions span:first-child { margin-left: 0; }
