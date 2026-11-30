@@ -1,24 +1,41 @@
 "use client";
 
 import { ArrowRight, RefreshCw } from "lucide-react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { FormMessage } from "../../components/ui/form";
+import { MultiSelect } from "../../components/ui/multi-select";
 import { apiJson, errorMessage, formatDate } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { STATUS_CLASS, stackDaily, type StatusClass } from "../../lib/portfolio";
 import { readStoredPlant, storePlant } from "../../lib/scope";
-import type { PortfolioPlant, PortfolioSummary } from "../../lib/types";
+import type { Plant, PortfolioPlant, PortfolioSummary } from "../../lib/types";
 import { formatEnergy, formatPower } from "../sites/format";
-
-// Leaflet owns its DOM once mounted, so the map renders client-only (same as /site-map).
-const PortfolioMap = dynamic(() => import("./portfolio-map").then((mod) => mod.PortfolioMap), { ssr: false, loading: () => <div className="pf-map" /> });
 
 const STATUS_LABEL: Record<StatusClass, string> = { ok: t("ปกติ"), warn: t("ต่ำกว่าเกณฑ์"), bad: t("ผลิตต่ำมาก"), off: t("ไม่มีข้อมูล") };
 const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)"];
+const STATUS_COLOR: Record<StatusClass, string> = { ok: "var(--success)", warn: "var(--warning)", bad: "var(--danger)", off: "var(--offline)" };
+const FILTER_KEY = "ygate.portfolio.plants";
+
+// The site filter is a per-viewer convenience; blocked storage just means "all sites".
+function readFilter(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(FILTER_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeFilter(ids: string[]) {
+  try {
+    localStorage.setItem(FILTER_KEY, JSON.stringify(ids));
+  } catch {
+    // Private mode: the filter just resets on reload.
+  }
+}
 
 /**
  * Portfolio Monitoring ("/"): production KPIs for managers plus plant status
@@ -28,10 +45,18 @@ const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--
 export function PortfolioPage() {
   const [summary, setSummary] = useState<PortfolioSummary | null>(null);
   const [error, setError] = useState("");
+  const [sites, setSites] = useState<Plant[]>([]);
+  // Empty = every site the user can read.
+  const [filter, setFilter] = useState<string[]>(readFilter);
+
+  useEffect(() => {
+    void apiJson<Plant[]>("/api/v1/plants").then((list) => setSites(list.filter((plant) => plant.isActive))).catch(() => undefined);
+  }, []);
 
   const load = useCallback(async () => {
     try {
-      const next = await apiJson<PortfolioSummary>("/api/v1/portfolio/summary", { messages: { 403: t("บัญชีนี้ไม่มีสิทธิ์ดูข้อมูล Device"), default: t("ไม่สามารถโหลดภาพรวม Portfolio ได้") } });
+      const query = filter.length > 0 ? `?plants=${filter.map(encodeURIComponent).join(",")}` : "";
+      const next = await apiJson<PortfolioSummary>(`/api/v1/portfolio/summary${query}`, { messages: { 403: t("บัญชีนี้ไม่มีสิทธิ์ดูข้อมูล Device"), default: t("ไม่สามารถโหลดภาพรวม Portfolio ได้") } });
       // First visit: single-plant pages should open on today's top producer,
       // not whichever plant sorts first. A plant the user picked always wins.
       const top = [...next.plants].sort((a, b) => b.energyTodayKwh - a.energyTodayKwh)[0];
@@ -41,7 +66,7 @@ export function PortfolioPage() {
     } catch (cause) {
       setError(errorMessage(cause));
     }
-  }, []);
+  }, [filter]);
 
   useEffect(() => {
     void load();
@@ -58,6 +83,16 @@ export function PortfolioPage() {
           <div className="header-meta">{summary ? t("อัปเดตล่าสุด {0} · {1}", [formatDate(summary.generatedAt), summary.timezone]) : t("กำลังโหลด…")}</div>
         </div>
         <div className="heading-actions">
+          {sites.length > 1 && (
+            <MultiSelect
+              className="pf-filter"
+              value={filter}
+              onValueChange={(ids) => { setFilter(ids); writeFilter(ids); }}
+              options={sites.map((site) => ({ label: site.name, value: site.id, tag: site.code }))}
+              placeholder={t("ทุก Site")}
+              ariaLabel={t("เลือก Site ที่จะสรุป")}
+            />
+          )}
           <Button variant="icon" onClick={() => void load()} title={t("รีเฟรช")} aria-label={t("รีเฟรชข้อมูล Portfolio")}><RefreshCw size={16} /></Button>
         </div>
       </div>
@@ -96,6 +131,8 @@ function PortfolioBody({ summary }: { summary: PortfolioSummary }) {
         </Kpi>
       </section>
 
+      <Donuts summary={summary} />
+
       <div className="pf-row">
         <section className="card" aria-labelledby="pf-power">
           <div className="card-head"><h2 id="pf-power">{t("กำลังผลิตรวม (kW)")}</h2><AnalyzeLink /></div>
@@ -107,20 +144,73 @@ function PortfolioBody({ summary }: { summary: PortfolioSummary }) {
         <DailyBars summary={summary} />
       </div>
 
-      <div className="pf-row pf-row-map">
-        <section className="card" aria-labelledby="pf-map">
-          <div className="card-head"><h2 id="pf-map">{t("แผนที่ Plant")}</h2><Link className="text-link" href="/site-map">GIS Asset Map</Link></div>
-          <div className="card-body">
-            <PortfolioMap plants={summary.plants} />
-            <div className="pf-legend">
-              {(Object.keys(STATUS_LABEL) as StatusClass[]).map((key) => <span key={key}><i className={`pf-dot ${key}`} />{STATUS_LABEL[key]}</span>)}
-              <span>{t("ขนาดวง = พลังงานวันนี้")}</span>
-            </div>
-          </div>
-        </section>
-        <Ranking plants={summary.plants} />
-      </div>
+      <Ranking plants={summary.plants} />
     </>
+  );
+}
+
+type Slice = { label: string; value: number; color: string };
+
+/** Ring chart: one stroke-dasharray arc per slice, value in the middle, legend beside it. */
+function Donut({ slices, center, caption, format }: { slices: Slice[]; center: string; caption: string; format: (value: number) => string }) {
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+  const r = 40, c = 2 * Math.PI * r;
+  let offset = 0;
+  return (
+    <div className="pf-donut">
+      <svg viewBox="0 0 100 100" role="img" aria-label={`${caption}: ${slices.map((s) => `${s.label} ${format(s.value)}`).join(", ")}`}>
+        <circle cx={50} cy={50} r={r} className="track" />
+        {total > 0 && slices.filter((s) => s.value > 0).map((slice) => {
+          const length = (slice.value / total) * c;
+          const arc = <circle key={slice.label} cx={50} cy={50} r={r} style={{ stroke: slice.color }} strokeDasharray={`${length} ${c - length}`} strokeDashoffset={-offset} transform="rotate(-90 50 50)"><title>{`${slice.label}: ${format(slice.value)}`}</title></circle>;
+          offset += length;
+          return arc;
+        })}
+        <text x={50} y={49} textAnchor="middle" className="value">{center}</text>
+        <text x={50} y={62} textAnchor="middle">{caption}</text>
+      </svg>
+      <ul>
+        {slices.map((slice) => (
+          <li key={slice.label}><i style={{ background: slice.color }} /><span>{slice.label}</span><b>{format(slice.value)}</b></li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Donuts({ summary }: { summary: PortfolioSummary }) {
+  const stacks = useMemo(() => stackDaily(summary.plants), [summary.plants]);
+  // Before sunrise the share for today is all zeros, so show yesterday instead of an empty ring.
+  const day = stacks.some((stack) => stack.values[6] > 0) ? 6 : 5;
+  const shareTotal = stacks.reduce((sum, stack) => sum + stack.values[day], 0);
+  const active = summary.plants.filter((plant) => plant.isActive);
+  const count = (key: StatusClass) => active.filter((plant) => STATUS_CLASS[plant.status] === key).length;
+  const silentDevices = summary.deviceCount - summary.devicesReporting;
+  const reportingPct = summary.deviceCount > 0 ? Math.round((summary.devicesReporting / summary.deviceCount) * 100) : 0;
+  return (
+    <div className="pf-donuts">
+      <section className="card" aria-labelledby="pf-share">
+        <div className="card-head"><h2 id="pf-share">{day === 6 ? t("สัดส่วนพลังงานวันนี้") : t("สัดส่วนพลังงานเมื่อวาน")}</h2></div>
+        <div className="card-body">
+          <Donut slices={stacks.map((stack, k) => ({ label: stack.name, value: stack.values[day], color: SERIES[k] }))} center={formatEnergy(shareTotal)[0]} caption={formatEnergy(shareTotal)[1]} format={(kwh) => formatEnergy(kwh).join(" ")} />
+        </div>
+      </section>
+      <section className="card" aria-labelledby="pf-status">
+        <div className="card-head"><h2 id="pf-status">{t("สถานะ Plant")}</h2></div>
+        <div className="card-body">
+          <Donut slices={(["ok", "warn", "bad", "off"] as StatusClass[]).map((key) => ({ label: STATUS_LABEL[key], value: count(key), color: STATUS_COLOR[key] }))} center={String(active.length)} caption="Plant" format={String} />
+        </div>
+      </section>
+      <section className="card" aria-labelledby="pf-devices">
+        <div className="card-head"><h2 id="pf-devices">{t("Device ที่ส่งข้อมูล")}</h2></div>
+        <div className="card-body">
+          <Donut
+            slices={[{ label: t("ส่งข้อมูล"), value: summary.devicesReporting, color: "var(--success)" }, { label: t("ไม่ส่งข้อมูล"), value: silentDevices, color: "var(--offline)" }]}
+            center={`${reportingPct}%`} caption={`${summary.devicesReporting}/${summary.deviceCount}`} format={String}
+          />
+        </div>
+      </section>
+    </div>
   );
 }
 

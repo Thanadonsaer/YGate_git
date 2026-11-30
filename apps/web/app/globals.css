@@ -998,7 +998,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .pf-kpi .up { color: var(--success-ink); font-weight: 600; }
 .pf-kpi .down, .pf-kpis .down { color: var(--danger-ink); }
 .pf-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; }
-.pf-row-map { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
 .pf-chart { display: block; width: 100%; height: auto; }
 .pf-chart text { fill: var(--muted); font: 11px var(--font-body); }
 .pf-chart text.strong { fill: var(--ink); font-weight: 600; }
@@ -1017,27 +1016,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .pf-dot.warn, .pf-bar i.warn { background: var(--warning); }
 .pf-dot.bad, .pf-bar i.bad { background: var(--danger); }
 .pf-dot.off, .pf-bar i.off { background: var(--offline); }
-.pf-map { height: 340px; border-radius: var(--radius-md); background: var(--diagram); z-index: 0; }
-.leaflet-interactive.pf-bubble { stroke-width: 1.5; fill-opacity: .55; }
-.pf-bubble.ok { fill: var(--success); stroke: var(--success); }
-.pf-bubble.warn { fill: var(--warning); stroke: var(--warning); }
-.pf-bubble.bad { fill: var(--danger); stroke: var(--danger); }
-.pf-bubble.off { fill: var(--offline); stroke: var(--offline); }
 .pf-ranking .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pf-ranking tr.clickable { cursor: pointer; }
 .pf-ranking tr.clickable:hover { background: var(--row-hover, var(--canvas)); }
 .pf-ranking a { color: inherit; text-decoration: none; }
 .pf-ranking td:first-child { white-space: nowrap; }
 .portfolio-content .card-head .text-link { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.pf-row-map { align-items: start; }
 .pf-yield { display: flex; align-items: center; gap: 8px; min-width: 120px; }
 .pf-yield span { font-family: var(--font-mono); font-size: 13px; }
 .pf-bar { position: relative; flex: 1; height: 6px; border-radius: 3px; background: var(--neutral-tint); }
 .pf-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
 .pf-spark { width: 90px; height: 26px; }
+.pf-donuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.pf-donut { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 20px; }
+.pf-donut svg { width: 132px; height: 132px; }
+.pf-donut circle { fill: none; stroke-width: 13; }
+.pf-donut circle.track { stroke: var(--neutral-tint); }
+.pf-donut text { fill: var(--muted); font: 9px var(--font-body); }
+.pf-donut text.value { fill: var(--ink); font: 600 16px var(--font-display); letter-spacing: -0.02em; }
+.pf-donut ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; }
+.pf-donut li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.pf-donut li i { width: 10px; height: 10px; border-radius: 3px; }
+.pf-donut li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.pf-donut li b { font-family: var(--font-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
+.pf-filter { width: 240px; }
+@media (max-width: 1200px) { .pf-donut { grid-template-columns: 1fr; justify-items: center; } }
 .pf-spark polyline { fill: none; stroke: var(--offline); stroke-width: 1.5; }
 @media (max-width: 1200px) { .pf-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 900px) { .pf-row, .pf-row-map { grid-template-columns: 1fr; } .pf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .pf-row, .pf-donuts { grid-template-columns: 1fr; } .pf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .health-bell summary { position: relative; }
 .bell-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--warning); color: var(--on-action); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; }
 .bell-badge.danger { background: var(--danger); color: #fff; }
