@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/netip"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -121,12 +122,41 @@ func (s *Service) SetDeviceModelRoles(ctx context.Context, principal auth.Princi
 	if err = tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("commit register roles update: %w", err)
 	}
+	s.requestReroll()
+	return after, nil
+}
+
+// Re-rolls are coalesced: at most one runs at a time, and saves made while it
+// runs queue exactly one more pass. Repeated PUTs therefore cannot stack up
+// concurrent 8-day rollups against the database.
+var reroll struct {
+	sync.Mutex
+	running, pending bool
+}
+
+func (s *Service) requestReroll() {
+	reroll.Lock()
+	defer reroll.Unlock()
+	if reroll.running {
+		reroll.pending = true
+		return
+	}
+	reroll.running = true
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-		defer cancel()
-		if _, err := s.pool.Exec(ctx, `SELECT telemetry.rollup_hours(now() - interval '8 days', now())`); err != nil {
-			log.Printf("re-rollup after register role change: %v", err)
+		for {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+			if _, err := s.pool.Exec(ctx, `SELECT telemetry.rollup_hours(now() - interval '8 days', now())`); err != nil {
+				log.Printf("re-rollup after register role change: %v", err)
+			}
+			cancel()
+			reroll.Lock()
+			if !reroll.pending {
+				reroll.running = false
+				reroll.Unlock()
+				return
+			}
+			reroll.pending = false
+			reroll.Unlock()
 		}
 	}()
-	return after, nil
 }
