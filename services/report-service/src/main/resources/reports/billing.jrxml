@@ -117,12 +117,12 @@
   </columnHeader>
 
   <detail>
-    <band height="15">
-      <textField><reportElement x="0" y="0" width="123" height="15"/><box leftPadding="6" bottomPadding="0"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{date}]]></textFieldExpression></textField>
-      <textField pattern="#,##0.00"><reportElement style="Num" x="123" y="0" width="100" height="15"/><box rightPadding="6"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{peakKwh}]]></textFieldExpression></textField>
-      <textField pattern="#,##0.00"><reportElement style="Num" x="223" y="0" width="100" height="15"/><box rightPadding="6"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{offPeakKwh}]]></textFieldExpression></textField>
-      <textField pattern="#,##0.00"><reportElement style="Num" x="323" y="0" width="100" height="15"/><box rightPadding="6"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{totalKwh}]]></textFieldExpression></textField>
-      <textField pattern="#,##0.0"><reportElement style="Num" x="423" y="0" width="100" height="15"/><box rightPadding="6"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{peakKw}]]></textFieldExpression></textField>
+    <band height="12">
+      <textField><reportElement x="0" y="0" width="123" height="12"/><box leftPadding="6" bottomPadding="0"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{date}]]></textFieldExpression></textField>
+      <textField pattern="#,##0.00"><reportElement style="Num" x="123" y="0" width="100" height="12"/><box rightPadding="6"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{peakKwh}]]></textFieldExpression></textField>
+      <textField pattern="#,##0.00"><reportElement style="Num" x="223" y="0" width="100" height="12"/><box rightPadding="6"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{offPeakKwh}]]></textFieldExpression></textField>
+      <textField pattern="#,##0.00"><reportElement style="Num" x="323" y="0" width="100" height="12"/><box rightPadding="6"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{totalKwh}]]></textFieldExpression></textField>
+      <textField pattern="#,##0.0"><reportElement style="Num" x="423" y="0" width="100" height="12"/><box rightPadding="6"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{peakKw}]]></textFieldExpression></textField>
     </band>
   </detail>
 
@@ -135,44 +135,44 @@
   </pageFooter>
 
   <summary>
-    <band height="236">
+    <band height="180">
       <staticText><reportElement style="Strong" x="0" y="2" width="123" height="18"/><box leftPadding="6"/><textElement verticalAlignment="Middle"/><text><![CDATA[รวม / Total]]></text></staticText>
       <textField pattern="#,##0.00"><reportElement style="Strong" x="123" y="2" width="100" height="18"/><box rightPadding="6"/><textElement textAlignment="Right" verticalAlignment="Middle"/><textFieldExpression><![CDATA[$P{TotalPeak}]]></textFieldExpression></textField>
       <textField pattern="#,##0.00"><reportElement style="Strong" x="223" y="2" width="100" height="18"/><box rightPadding="6"/><textElement textAlignment="Right" verticalAlignment="Middle"/><textFieldExpression><![CDATA[$P{TotalOffPeak}]]></textFieldExpression></textField>
       <textField pattern="#,##0.00"><reportElement style="Strong" x="323" y="2" width="100" height="18"/><box rightPadding="6"/><textElement textAlignment="Right" verticalAlignment="Middle"/><textFieldExpression><![CDATA[$P{TotalKwh}]]></textFieldExpression></textField>
 
       <frame>
-        <reportElement x="243" y="34" width="280" height="196"/>
-        <staticText><reportElement style="Head" x="0" y="0" width="120" height="18"/><box leftPadding="6"/><text><![CDATA[รายการ / Item]]></text></staticText>
-        <staticText><reportElement style="Head" x="120" y="0" width="70" height="18"/><box rightPadding="6"/><textElement textAlignment="Right"/><text><![CDATA[อัตรา / Rate]]></text></staticText>
-        <textField><reportElement style="Head" x="190" y="0" width="90" height="18"/><box rightPadding="6"/><textElement textAlignment="Right"/><textFieldExpression><![CDATA["จำนวนเงิน (" + $P{Currency} + ")"]]></textFieldExpression></textField>
+        <reportElement x="243" y="24" width="280" height="152"/>
+        <staticText><reportElement style="Head" x="0" y="0" width="120" height="16"/><box leftPadding="6"/><text><![CDATA[รายการ / Item]]></text></staticText>
+        <staticText><reportElement style="Head" x="120" y="0" width="70" height="16"/><box rightPadding="6"/><textElement textAlignment="Right"/><text><![CDATA[อัตรา / Rate]]></text></staticText>
+        <textField><reportElement style="Head" x="190" y="0" width="90" height="16"/><box rightPadding="6"/><textElement textAlignment="Right"/><textFieldExpression><![CDATA["จำนวนเงิน (" + $P{Currency} + ")"]]></textFieldExpression></textField>
 
-        <textField><reportElement x="0" y="20" width="120" height="16"/><box leftPadding="6"/><textFieldExpression><![CDATA[Boolean.TRUE.equals($P{Tou}) ? "ค่าพลังงาน Peak" : "ค่าพลังงาน / Energy"]]></textFieldExpression></textField>
-        <textField pattern="#,##0.0000"><reportElement style="Num" x="120" y="20" width="70" height="16"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{RatePeak}]]></textFieldExpression></textField>
-        <textField pattern="#,##0.00"><reportElement style="Num" x="190" y="20" width="90" height="16"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{AmountPeak}]]></textFieldExpression></textField>
+        <textField><reportElement x="0" y="17" width="120" height="14"/><box leftPadding="6"/><textFieldExpression><![CDATA[Boolean.TRUE.equals($P{Tou}) ? "ค่าพลังงาน Peak" : "ค่าพลังงาน / Energy"]]></textFieldExpression></textField>
+        <textField pattern="#,##0.0000"><reportElement style="Num" x="120" y="17" width="70" height="14"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{RatePeak}]]></textFieldExpression></textField>
+        <textField pattern="#,##0.00"><reportElement style="Num" x="190" y="17" width="90" height="14"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{AmountPeak}]]></textFieldExpression></textField>
 
-        <textField><reportElement x="0" y="36" width="120" height="16"><printWhenExpression><![CDATA[Boolean.TRUE.equals($P{Tou})]]></printWhenExpression></reportElement><box leftPadding="6"/><textFieldExpression><![CDATA["ค่าพลังงาน Off-peak"]]></textFieldExpression></textField>
-        <textField pattern="#,##0.0000"><reportElement style="Num" x="120" y="36" width="70" height="16"><printWhenExpression><![CDATA[Boolean.TRUE.equals($P{Tou})]]></printWhenExpression></reportElement><box rightPadding="6"/><textFieldExpression><![CDATA[$P{RateOffPeak}]]></textFieldExpression></textField>
-        <textField pattern="#,##0.00"><reportElement style="Num" x="190" y="36" width="90" height="16"><printWhenExpression><![CDATA[Boolean.TRUE.equals($P{Tou})]]></printWhenExpression></reportElement><box rightPadding="6"/><textFieldExpression><![CDATA[$P{AmountOffPeak}]]></textFieldExpression></textField>
+        <textField><reportElement x="0" y="31" width="120" height="14"><printWhenExpression><![CDATA[Boolean.TRUE.equals($P{Tou})]]></printWhenExpression></reportElement><box leftPadding="6"/><textFieldExpression><![CDATA["ค่าพลังงาน Off-peak"]]></textFieldExpression></textField>
+        <textField pattern="#,##0.0000"><reportElement style="Num" x="120" y="31" width="70" height="14"><printWhenExpression><![CDATA[Boolean.TRUE.equals($P{Tou})]]></printWhenExpression></reportElement><box rightPadding="6"/><textFieldExpression><![CDATA[$P{RateOffPeak}]]></textFieldExpression></textField>
+        <textField pattern="#,##0.00"><reportElement style="Num" x="190" y="31" width="90" height="14"><printWhenExpression><![CDATA[Boolean.TRUE.equals($P{Tou})]]></printWhenExpression></reportElement><box rightPadding="6"/><textFieldExpression><![CDATA[$P{AmountOffPeak}]]></textFieldExpression></textField>
 
-        <staticText><reportElement x="0" y="52" width="120" height="16"/><box leftPadding="6"/><text><![CDATA[ค่า Ft]]></text></staticText>
-        <textField pattern="#,##0.0000"><reportElement style="Num" x="120" y="52" width="70" height="16"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{FtRate}]]></textFieldExpression></textField>
-        <textField pattern="#,##0.00"><reportElement style="Num" x="190" y="52" width="90" height="16"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{AmountFt}]]></textFieldExpression></textField>
+        <staticText><reportElement x="0" y="45" width="120" height="14"/><box leftPadding="6"/><text><![CDATA[ค่า Ft]]></text></staticText>
+        <textField pattern="#,##0.0000"><reportElement style="Num" x="120" y="45" width="70" height="14"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{FtRate}]]></textFieldExpression></textField>
+        <textField pattern="#,##0.00"><reportElement style="Num" x="190" y="45" width="90" height="14"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{AmountFt}]]></textFieldExpression></textField>
 
-        <staticText><reportElement style="Strong" x="0" y="72" width="190" height="16"/><box leftPadding="6"><topPen lineWidth="0.5" lineColor="#E8E8EC"/></box><text><![CDATA[รวมเงิน / Subtotal]]></text></staticText>
-        <textField pattern="#,##0.00"><reportElement style="Strong" x="190" y="72" width="90" height="16"/><box rightPadding="6"><topPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement textAlignment="Right"/><textFieldExpression><![CDATA[$P{Subtotal}]]></textFieldExpression></textField>
+        <staticText><reportElement style="Strong" x="0" y="62" width="190" height="14"/><box leftPadding="6"><topPen lineWidth="0.5" lineColor="#E8E8EC"/></box><text><![CDATA[รวมเงิน / Subtotal]]></text></staticText>
+        <textField pattern="#,##0.00"><reportElement style="Strong" x="190" y="62" width="90" height="14"/><box rightPadding="6"><topPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement textAlignment="Right"/><textFieldExpression><![CDATA[$P{Subtotal}]]></textFieldExpression></textField>
 
-        <textField><reportElement x="0" y="88" width="190" height="16"/><box leftPadding="6"/><textFieldExpression><![CDATA["ส่วนลด / Discount " + new java.text.DecimalFormat("0.##").format($P{DiscountPct}) + "%"]]></textFieldExpression></textField>
-        <textField pattern="-#,##0.00"><reportElement style="Num" x="190" y="88" width="90" height="16"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{DiscountAmount}]]></textFieldExpression></textField>
+        <textField><reportElement x="0" y="76" width="190" height="14"/><box leftPadding="6"/><textFieldExpression><![CDATA["ส่วนลด / Discount " + new java.text.DecimalFormat("0.##").format($P{DiscountPct}) + "%"]]></textFieldExpression></textField>
+        <textField pattern="-#,##0.00"><reportElement style="Num" x="190" y="76" width="90" height="14"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{DiscountAmount}]]></textFieldExpression></textField>
 
-        <staticText><reportElement x="0" y="104" width="190" height="16"/><box leftPadding="6"/><text><![CDATA[ยอดหลังส่วนลด / Net]]></text></staticText>
-        <textField pattern="#,##0.00"><reportElement style="Num" x="190" y="104" width="90" height="16"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{NetAmount}]]></textFieldExpression></textField>
+        <staticText><reportElement x="0" y="90" width="190" height="14"/><box leftPadding="6"/><text><![CDATA[ยอดหลังส่วนลด / Net]]></text></staticText>
+        <textField pattern="#,##0.00"><reportElement style="Num" x="190" y="90" width="90" height="14"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{NetAmount}]]></textFieldExpression></textField>
 
-        <textField><reportElement x="0" y="120" width="190" height="16"/><box leftPadding="6"/><textFieldExpression><![CDATA["ภาษีมูลค่าเพิ่ม / VAT " + new java.text.DecimalFormat("0.##").format($P{VatPct}) + "%"]]></textFieldExpression></textField>
-        <textField pattern="#,##0.00"><reportElement style="Num" x="190" y="120" width="90" height="16"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{VatAmount}]]></textFieldExpression></textField>
+        <textField><reportElement x="0" y="104" width="190" height="14"/><box leftPadding="6"/><textFieldExpression><![CDATA["ภาษีมูลค่าเพิ่ม / VAT " + new java.text.DecimalFormat("0.##").format($P{VatPct}) + "%"]]></textFieldExpression></textField>
+        <textField pattern="#,##0.00"><reportElement style="Num" x="190" y="104" width="90" height="14"/><box rightPadding="6"/><textFieldExpression><![CDATA[$P{VatAmount}]]></textFieldExpression></textField>
 
         <frame>
-          <reportElement x="0" y="142" width="280" height="30" mode="Opaque" backcolor="#FFF1E7"/>
+          <reportElement x="0" y="122" width="280" height="30" mode="Opaque" backcolor="#FFF1E7"/>
           <box><topPen lineWidth="2" lineColor="#E36414"/></box>
           <staticText><reportElement style="Strong" x="0" y="0" width="150" height="30"/><box leftPadding="6"/><textElement verticalAlignment="Middle"><font size="11"/></textElement><text><![CDATA[ยอดชำระ / Total due]]></text></staticText>
           <textField pattern="#,##0.00"><reportElement style="Strong" x="150" y="0" width="130" height="30" forecolor="#AD4408"/><box rightPadding="6"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="14"/></textElement><textFieldExpression><![CDATA[$P{GrandTotal}]]></textFieldExpression></textField>
@@ -180,7 +180,7 @@
       </frame>
 
       <staticText>
-        <reportElement style="Muted" x="0" y="34" width="230" height="60"/>
+        <reportElement style="Muted" x="0" y="24" width="230" height="60"/>
         <text><![CDATA[TOU: Peak = จันทร์–ศุกร์ 09:00–22:00, Off-peak = นอกเวลาดังกล่าวและวันเสาร์–อาทิตย์ (ไม่รวมวันหยุดนักขัตฤกษ์)]]></text>
       </staticText>
     </band>

@@ -82,7 +82,7 @@
         <staticText><reportElement style="Muted" x="0" y="0" width="109" height="12"/><text><![CDATA[เฉลี่ยต่อวัน]]></text></staticText>
         <textField pattern="#,##0"><reportElement style="KpiValue" x="0" y="16" width="109" height="22"/><textFieldExpression><![CDATA[$P{AvgDailyKwh}]]></textFieldExpression></textField>
         <staticText><reportElement style="Muted" x="0" y="40" width="109" height="12"/><text><![CDATA[kWh/day]]></text></staticText>
-        <textField><reportElement style="Muted" x="0" y="56" width="109" height="24"/><textFieldExpression><![CDATA["กำลังสูงสุด " + new java.text.DecimalFormat("#,##0").format($P{MaxKw} == null ? 0 : $P{MaxKw}) + " kW"]]></textFieldExpression></textField>
+        <textField><reportElement style="Muted" x="0" y="56" width="109" height="12"/><textFieldExpression><![CDATA["กำลังสูงสุด " + new java.text.DecimalFormat("#,##0").format($P{MaxKw} == null ? 0 : $P{MaxKw}) + " kW"]]></textFieldExpression></textField>
       </frame>
       <frame>
         <reportElement x="399" y="52" width="124" height="86" mode="Opaque" backcolor="#F5F6F7"/>
