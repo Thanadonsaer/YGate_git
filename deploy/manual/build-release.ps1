@@ -259,7 +259,13 @@ if ($LASTEXITCODE -ne 0) { throw "Database migration failed." }
 # re-runs the PREVIOUS release. Delete first, so `pm2 start` registers the paths
 # under this release directory.
 Write-Host "Removing any previous YGATE processes..."
+# pm2 writes "not found" to stderr for names that are not running (first
+# deploy, or ygate-report-service on a release built without Maven).
+# Windows PowerShell turns any native stderr into a terminating error under
+# "Stop", so relax it for this one best-effort cleanup.
+$ErrorActionPreference = "Continue"
 & pm2.cmd delete ygate-platform-api ygate-api-gateway ygate-auth-service ygate-web ygate-report-service *> $null
+$ErrorActionPreference = "Stop"
 & pm2.cmd start .\ecosystem.config.cjs --update-env
 if ($LASTEXITCODE -ne 0) { throw "PM2 failed to start YGATE." }
 & pm2.cmd save
