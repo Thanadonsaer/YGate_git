@@ -10,6 +10,7 @@ import { FormMessage } from "../../components/ui/form";
 import { apiJson, errorMessage, formatDate } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { STATUS_CLASS, stackDaily, type StatusClass } from "../../lib/portfolio";
+import { readStoredPlant, storePlant } from "../../lib/scope";
 import type { PortfolioPlant, PortfolioSummary } from "../../lib/types";
 import { formatEnergy, formatPower } from "../sites/format";
 
@@ -30,7 +31,12 @@ export function PortfolioPage() {
 
   const load = useCallback(async () => {
     try {
-      setSummary(await apiJson<PortfolioSummary>("/api/v1/portfolio/summary", { messages: { 403: t("บัญชีนี้ไม่มีสิทธิ์ดูข้อมูล Device"), default: t("ไม่สามารถโหลดภาพรวม Portfolio ได้") } }));
+      const next = await apiJson<PortfolioSummary>("/api/v1/portfolio/summary", { messages: { 403: t("บัญชีนี้ไม่มีสิทธิ์ดูข้อมูล Device"), default: t("ไม่สามารถโหลดภาพรวม Portfolio ได้") } });
+      // First visit: single-plant pages should open on today's top producer,
+      // not whichever plant sorts first. A plant the user picked always wins.
+      const top = [...next.plants].sort((a, b) => b.energyTodayKwh - a.energyTodayKwh)[0];
+      if (!readStoredPlant() && top && top.energyTodayKwh > 0) storePlant(top.plantId);
+      setSummary(next);
       setError("");
     } catch (cause) {
       setError(errorMessage(cause));

@@ -49,13 +49,16 @@ import {
   type ScatterPoint,
 } from "../../lib/xy-scatter";
 import { t, LOCALE } from "../../lib/i18n";
+import { usePlantScope } from "../../lib/scope";
 
 
 const PRESETS = [
   { label: t("24 ชม."), hours: 24 },
   { label: t("7 วัน"), hours: 24 * 7 },
-  { label: t("30 วัน"), hours: 24 * 30 },
 ];
+// Raw telemetry is kept 7 days (PLATFORM_TELEMETRY_RETENTION), so that is
+// both the default and the longest preset.
+const DEFAULT_HOURS = 24 * 7;
 
 /** Past this span an hourly bar chart is unreadable, so bars roll up to days. */
 const DAILY_BARS_AFTER_MS = 2 * 24 * 60 * 60 * 1000;
@@ -84,12 +87,13 @@ type Loaded = { byDevice: SeriesByDevice; truncated: boolean };
 export function EnergyAnalysisPage() {
   const [plants, setPlants] = useState<Plant[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
-  const [plantId, setPlantId] = useState("");
+  const plantIds = useMemo(() => plants.map((entry) => entry.id), [plants]);
+  const [plantId, setPlantId] = usePlantScope(plantIds);
   const [deviceIds, setDeviceIds] = useState<string[]>([]);
   // What the picker shows vs. what has been fetched: everything below the
   // debounce reads activeDeviceIds, so mid-burst clicks never start a load.
   const [activeDeviceIds, setActiveDeviceIds] = useState<string[]>([]);
-  const [range, setRange] = useState(() => rangeOfHours(24));
+  const [range, setRange] = useState(() => rangeOfHours(DEFAULT_HOURS));
   const [compare, setCompare] = useState(false);
   const [analysisView, setAnalysisView] = useState<"trend" | "xy" | "solar">(
     "trend",
@@ -594,7 +598,7 @@ export function EnergyAnalysisPage() {
                   from={range.from.getTime()}
                   to={range.to.getTime()}
                   onZoom={(from, to) => setRange({ from, to })}
-                  onResetZoom={() => setRange(rangeOfHours(24))}
+                  onResetZoom={() => setRange(rangeOfHours(DEFAULT_HOURS))}
                 />
               )}
             </section>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { apiJson, downloadBlob, errorMessage, toDatetimeLocal } from "../../lib/api";
 import { fetchRange, loadRegisterCatalogs } from "../../lib/telemetry-history";
 import { calculatedReportCSV, type CalculatedReportRow } from "../../lib/calculated-report-csv";
@@ -11,6 +11,7 @@ import { Button } from "../../components/ui/button";
 import { FormMessage, TextInput } from "../../components/ui/form";
 import { MultiSelect } from "../../components/ui/multi-select";
 import { t } from "../../lib/i18n";
+import { usePlantScope } from "../../lib/scope";
 
 
 export function ReportsPage() {
@@ -22,6 +23,9 @@ export function ReportsPage() {
   const [from, setFrom] = useState(toDatetimeLocal(new Date(now.getTime() - 24 * 60 * 60 * 1000)));
   const [to, setTo] = useState(toDatetimeLocal(now));
   const [loading, setLoading] = useState(false);
+  // Start on the plant the user was last looking at; the picker stays multi-select.
+  const [scopePlant] = usePlantScope(useMemo(() => plants.map((plant) => plant.id), [plants]));
+  useEffect(() => { if (scopePlant) setPlantIds((current) => (current.length > 0 ? current : [scopePlant])); }, [scopePlant]);
   const [error, setError] = useState("");
 
   useEffect(() => {
