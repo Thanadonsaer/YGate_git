@@ -26,7 +26,7 @@ func reportServiceURL() string {
 
 var reportClient = &http.Client{Timeout: 90 * time.Second}
 
-func writeReportError(w http.ResponseWriter, err error) bool {
+func writePlantReportError(w http.ResponseWriter, err error) bool {
 	switch {
 	case err == nil:
 		return false
@@ -44,7 +44,7 @@ func writeReportError(w http.ResponseWriter, err error) bool {
 func getTariffHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		tariff, err := service.PlantTariff(r.Context(), principal, r.PathValue("plantId"))
-		if !writeReportError(w, err) {
+		if !writePlantReportError(w, err) {
 			writeJSON(w, http.StatusOK, tariff)
 		}
 	}
@@ -57,7 +57,7 @@ func updateTariffHandler(service *core.Service) func(http.ResponseWriter, *http.
 			return
 		}
 		tariff, err := service.UpdatePlantTariff(r.Context(), principal, r.PathValue("plantId"), input, remoteIP(r.RemoteAddr))
-		if !writeReportError(w, err) {
+		if !writePlantReportError(w, err) {
 			writeJSON(w, http.StatusOK, tariff)
 		}
 	}
@@ -66,7 +66,7 @@ func updateTariffHandler(service *core.Service) func(http.ResponseWriter, *http.
 func monthlyReportHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		report, err := service.PlantMonthlyReport(r.Context(), principal, r.PathValue("plantId"), r.URL.Query().Get("month"), portfolioTimezone(r), time.Now())
-		if !writeReportError(w, err) {
+		if !writePlantReportError(w, err) {
 			writeJSON(w, http.StatusOK, report)
 		}
 	}
@@ -85,13 +85,13 @@ func renderMonthlyReportHandler(service *core.Service) func(http.ResponseWriter,
 			return
 		}
 		report, err := service.PlantMonthlyReport(r.Context(), principal, r.PathValue("plantId"), r.URL.Query().Get("month"), portfolioTimezone(r), time.Now())
-		if writeReportError(w, err) {
+		if writePlantReportError(w, err) {
 			return
 		}
 		body, _ := json.Marshal(map[string]any{"parameters": reportParameters(kind, report), "rows": report.Days})
 		request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, fmt.Sprintf("%s/render?template=%s&format=%s", reportServiceURL(), kind, format), bytes.NewReader(body))
 		if err != nil {
-			writeReportError(w, err)
+			writePlantReportError(w, err)
 			return
 		}
 		request.Header.Set("Content-Type", "application/json")
