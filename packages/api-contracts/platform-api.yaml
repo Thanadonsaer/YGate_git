@@ -2753,6 +2753,60 @@ paths:
           description: Report engine failed to render
         "503":
           description: Report engine (services/report-service) is not running
+  /api/v1/plants/{plantId}/summary:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: tz
+        in: query
+        required: false
+        schema:
+          type: string
+    get:
+      operationId: getPlantSummary
+      summary: Site Dashboard trends (hourly power today/yesterday, 7-day energy) and inverter ranking
+      description: >-
+        Inverters are ranked by 7-day kWh per kW of Pmax against the plant median (same site, same
+        weather): ratio < 0.8 is LOW, < 0.6 VERY_LOW. NO_RATED = no RATED_POWER role, NO_DATA = no energy in 7 days.
+      responses:
+        "200":
+          description: Plant summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  plantId: { type: string }
+                  timezone: { type: string }
+                  generatedAt: { type: string, format: date-time }
+                  days: { type: array, items: { type: string, format: date } }
+                  hourlyTodayKw: { type: array, items: { type: number } }
+                  hourlyYesterdayKw: { type: array, items: { type: number } }
+                  dailyKwh: { type: array, items: { type: number } }
+                  inverters:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        deviceId: { type: string }
+                        name: { type: string }
+                        hasPowerRole: { type: boolean }
+                        ratedKw: { type: number, nullable: true }
+                        powerNowKw: { type: number, nullable: true }
+                        lastReceivedAt: { type: string, format: date-time, nullable: true }
+                        energyTodayKwh: { type: number }
+                        dailyKwh: { type: array, items: { type: number } }
+                        yield7d: { type: number, nullable: true }
+                        ratio: { type: number, nullable: true }
+                        status: { type: string, enum: [OK, LOW, VERY_LOW, NO_RATED, NO_DATA] }
+        "400":
+          description: Invalid timezone
+        "404":
+          description: Plant not found or not readable
   /api/v1/plants/{plantId}/forecast:
     parameters:
       - name: plantId

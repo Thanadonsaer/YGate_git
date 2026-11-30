@@ -223,4 +223,13 @@ VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,'GW-PF',$6,$7,jsonb_build_object('32080
 	if _, err = service.PlantMonthlyReport(ctx, principal, plant, "2026-13", "Asia/Bangkok", time.Now()); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("bad month err=%v", err)
 	}
+
+	// Plant summary: today's 100 kWh lands on the one inverter and in the plant totals.
+	plantSummary, err := service.PlantSummary(ctx, principal, plant, "Asia/Bangkok", time.Now())
+	if err != nil || len(plantSummary.Inverters) != 1 || plantSummary.DailyKWh[6] != 100 || plantSummary.Inverters[0].EnergyTodayKWh != 100 || plantSummary.HourlyTodayKW[12] != 40 {
+		t.Fatalf("plant summary=%+v err=%v", plantSummary, err)
+	}
+	if _, err = service.PlantSummary(ctx, principal, "60000000-0000-4000-8000-0000000000ff", "Asia/Bangkok", time.Now()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown plant err=%v", err)
+	}
 }
