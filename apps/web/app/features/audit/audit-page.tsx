@@ -49,8 +49,8 @@ export function AuditPage() {
       <div><p>Append-only activity</p><h2>Audit Log</h2></div>
       <div className="heading-actions">
         <Button variant="icon" onClick={() => void loadEvents()} title="รีเฟรช" aria-label="รีเฟรช Audit Log"><RefreshCw size={18} /></Button>
-        <Button variant={filter === "all" ? "primary" : "secondary"} compact onClick={() => setFilter("all")}>ทั้งหมด</Button>
-        <Button variant={filter === "middleware" ? "primary" : "secondary"} compact onClick={() => setFilter("middleware")}>Middleware Log</Button>
+        <Button variant="secondary" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>ทั้งหมด</Button>
+        <Button variant="secondary" aria-pressed={filter === "middleware"} onClick={() => setFilter("middleware")}>Middleware Log</Button>
         <Button variant="secondary" compact danger onClick={() => void clearAudit()}><Trash2 size={17} /> Clear Audit</Button>
       </div>
     </div>

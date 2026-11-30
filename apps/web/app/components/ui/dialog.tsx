@@ -64,11 +64,11 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function DialogTitle({ className, ...props }: React.ComponentProps<"h2">) {
-  return <h2 className={cn("font-display text-xl font-extrabold text-ink", className)} {...props} />;
+  return <h2 className={cn("font-display text-xl font-semibold text-ink", className)} {...props} />;
 }
 
 function DialogDescription({ className, ...props }: React.ComponentProps<"p">) {
-  return <p className={cn("text-xs font-extrabold uppercase text-ink-soft", className)} {...props} />;
+  return <p className={cn("text-xs font-semibold uppercase text-ink-soft", className)} {...props} />;
 }
 
 function DialogBody({ className, ...props }: React.ComponentProps<"div">) {

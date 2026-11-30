@@ -152,7 +152,7 @@ export function SiteMapPage() {
     <div className="content site-map-content">
       <div className="section-heading">
         <div><p>Site overview</p><h2>แผนที่โรงไฟฟ้า</h2></div>
-        <SelectButton
+        <div className="heading-actions"><SelectButton
           value={layerId}
           options={BASE_LAYERS.map((entry) => ({ label: entry.label, value: entry.id }))}
           optionLabel="label"
@@ -164,12 +164,12 @@ export function SiteMapPage() {
             root: { className: "inline-flex h-10 items-center gap-0.5 rounded-[var(--radius-sm)] border border-line bg-canvas p-1" },
             button: (options: { context: { selected: boolean } }) => ({
               className: cn(
-                "grid h-[30px] cursor-pointer place-items-center rounded-[calc(var(--radius-sm)-2px)] px-3 text-xs font-bold transition",
-                options.context.selected ? "bg-surface text-nav shadow-[var(--shadow-sm)]" : "text-ink-soft hover:text-ink",
+                "grid h-[30px] cursor-pointer place-items-center rounded-[calc(var(--radius-sm)-2px)] px-3 text-xs font-semibold transition",
+                options.context.selected ? "bg-brand-subtle text-brand-press" : "text-ink-soft hover:text-ink",
               ),
             }),
           }}
-        />
+        /></div>
       </div>
       {error && <FormMessage>{error}</FormMessage>}
       {!loading && !error && plants.length === 0 && <p className="site-map-note">บัญชีนี้ไม่มีโรงไฟฟ้าที่เข้าถึงได้เลย (ไม่ใช่ปัญหาพิกัด — ตรวจสิทธิ์ plant:read ของ role)</p>}
@@ -214,7 +214,7 @@ export function SiteMapPage() {
                         </>
                       )}
                     </dl>
-                    <Link href={`/plants?open=${encodeURIComponent(plant.id)}`}>ดู Overview โรงไฟฟ้านี้</Link>
+                    <Link href={`/sites/${encodeURIComponent(plant.id)}`}>เปิด Site Dashboard</Link>
                   </div>
                 </Popup>
               </Marker>

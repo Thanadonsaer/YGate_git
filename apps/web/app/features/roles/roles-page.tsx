@@ -78,7 +78,7 @@ export function RolesPage({ defaultOrganizationId }: { defaultOrganizationId?: s
         </div>
       </div>
       {error && <FormMessage>{error}</FormMessage>}
-      <label className="mb-3 block max-w-sm text-sm font-bold text-ink">Organization
+      <label className="mb-3 block max-w-sm text-sm font-semibold text-ink">Organization
         <Select value={organizationId} onValueChange={setOrganizationId} disabled={!systemAdmin}>
           <SelectTrigger className="mt-1"><SelectValue placeholder="Organization ของคุณ" /></SelectTrigger>
           <SelectContent>{(systemAdmin ? organizations : organizations.filter((organization) => organization.id === defaultOrganizationId)).map((organization) => <SelectItem key={organization.id} value={organization.id}>{organization.name}</SelectItem>)}</SelectContent>

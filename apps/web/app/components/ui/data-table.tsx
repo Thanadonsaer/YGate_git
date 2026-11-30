@@ -28,8 +28,8 @@ function tableClasses(striped?: boolean) {
       root: { className: "flex flex-wrap items-center justify-end gap-1 border-t border-line bg-surface px-3 py-2 text-xs" },
       pageButton: (options?: { context?: { active?: boolean } }) => ({
         className: cn(
-          "inline-grid h-8 min-w-8 place-items-center rounded-[var(--radius-sm)] px-2 font-bold transition",
-          options?.context?.active ? "bg-brand text-white" : "text-ink-soft hover:bg-canvas",
+          "inline-grid h-8 min-w-8 place-items-center rounded-[var(--radius-sm)] px-2 font-semibold transition",
+          options?.context?.active ? "bg-brand text-on-brand" : "text-ink-soft hover:bg-canvas",
         ),
       }),
       firstPageButton: { className: "inline-grid h-8 w-8 place-items-center rounded-[var(--radius-sm)] text-ink-soft transition hover:bg-canvas disabled:opacity-40" },
@@ -44,7 +44,7 @@ function tableClasses(striped?: boolean) {
 const columnPt = {
   // The background lives on the cell, not the row: a sticky `th` paints its own
   // background, and a `tr` background does not show through underneath it.
-  headerCell: { className: "sticky top-0 z-[5] whitespace-nowrap bg-[#f7f9fa] px-4 py-2.5 text-left align-middle text-[11px] font-bold text-ink-soft" },
+  headerCell: { className: "sticky top-0 z-[5] whitespace-nowrap bg-[#f7f9fa] px-4 py-2.5 text-left align-middle text-[11px] font-semibold text-ink-soft" },
   headerContent: { className: "flex items-center gap-1.5" },
   headerTitle: { className: "min-w-0 truncate" },
   bodyCell: { className: "min-w-0 px-4 py-3 align-middle" },

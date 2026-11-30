@@ -7,7 +7,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody } from "../../components/ui/dialog";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../../components/ui/select";
 import { toast } from "../../components/ui/sonner";
-import { iconButtonClass, inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "../../components/ui";
+import { inputClass, labelClass } from "../../components/ui";
 import { api, apiJson, errorMessage, csrfToken, downloadBlob } from "../../lib/api";
 import { MIDDLEWARE_DATA_TYPES, type DeviceModelOption, type DeviceModelRegisterMetadata, type RegisterProfile, type RegisterValueMapping } from "../../lib/types";
 import { usePlatformSession } from "../../components/platform-shell";
@@ -171,34 +171,34 @@ export function RegisterMetadataPage() {
 
   return (
     <div className="content space-y-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex min-w-0 items-start gap-2">
+      <div className="section-heading">
+        <div className="registry-title">
           {selectedModel && (
-            <Button variant="bare" className={iconButtonClass} type="button" onClick={() => { setSelectedModelId(""); setQuery(""); }} title="กลับไป Device Model" aria-label="กลับไป Device Model">
+            <Button variant="ghost" iconOnly type="button" onClick={() => { setSelectedModelId(""); setQuery(""); }} title="กลับไป Device Model" aria-label="กลับไป Device Model">
               <ArrowLeft size={18} />
             </Button>
           )}
           <div className="min-w-0">
-            <p className="text-xs font-extrabold uppercase text-ink-soft">{selectedModel ? `${selectedModel.manufacturer} / ${selectedModel.deviceType}` : "Configuration registry"}</p>
-            <h2 className="truncate text-2xl font-extrabold text-ink">{selectedModel ? selectedModel.model : "Device Models"}</h2>
+            <p>{selectedModel ? `${selectedModel.manufacturer} / ${selectedModel.deviceType}` : "Configuration registry"}</p>
+            <h2 className="truncate">{selectedModel ? selectedModel.model : "Device Models"}</h2>
           </div>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="heading-actions">
           <label className="relative min-w-0 sm:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
             <span className="sr-only">ค้นหา</span>
             <TextInput className={`${inputClass} pl-9`} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={selectedModel ? "ค้นหา address, name, unit..." : "ค้นหา brand, type, model..."} />
           </label>
-          <Button variant="bare" className={iconButtonClass} type="button" onClick={() => void (selectedModel ? loadItems(selectedModel.id) : loadModels())} title="รีเฟรช" aria-label="รีเฟรช">
-            <RefreshCw size={18} />
+          <Button variant="icon" type="button" onClick={() => void (selectedModel ? loadItems(selectedModel.id) : loadModels())} title="รีเฟรช" aria-label="รีเฟรช">
+            <RefreshCw size={16} />
           </Button>
-          <Button variant="bare" className={secondaryButtonClass} type="button" onClick={() => void exportCSV()} title={selectedModel ? "Export CSV (Model นี้)" : "Export CSV (ทุก Model)"}>
+          <Button variant="secondary" type="button" onClick={() => void exportCSV()} title={selectedModel ? "Export CSV (Model นี้)" : "Export CSV (ทุก Model)"}>
             <Download size={16} /> Export CSV
           </Button>
-          <Button variant="bare" className={secondaryButtonClass} type="button" onClick={() => void downloadTemplate()} title="ดาวน์โหลด Template เปล่า">
+          <Button variant="secondary" type="button" onClick={() => void downloadTemplate()} title="ดาวน์โหลด Template เปล่า">
             Template
           </Button>
-          <Button variant="bare" className={secondaryButtonClass} type="button" onClick={() => importInputRef.current?.click()} title="Import CSV (อัปเดตทับของเดิม)">
+          <Button variant="secondary" type="button" onClick={() => importInputRef.current?.click()} title="Import CSV (อัปเดตทับของเดิม)">
             <Upload size={16} /> Import CSV
           </Button>
           <input
@@ -212,7 +212,7 @@ export function RegisterMetadataPage() {
               event.target.value = "";
             }}
           />
-          {can(user, "device_model", "create") && <Button variant="bare" className={primaryButtonClass} type="button" onClick={() => selectedModel ? setAddressDialog("create") : setModelDialog("create")}>
+          {can(user, "device_model", "create") && <Button type="button" onClick={() => selectedModel ? setAddressDialog("create") : setModelDialog("create")}>
             <Plus size={17} /> {selectedModel ? "เพิ่ม Address" : "เพิ่ม Model"}
           </Button>}
         </div>
@@ -231,8 +231,8 @@ export function RegisterMetadataPage() {
             </label>
           </div>
           <div className="flex flex-wrap gap-2">
-            {can(user, "device_model", "update") && <Button variant="bare" className={secondaryButtonClass} type="button" onClick={() => setModelDialog(selectedModel)}><Pencil size={16} /> แก้ไข Model</Button>}
-            {can(user, "device_model", "hard_delete") && <Button variant="bare" className={`${secondaryButtonClass} text-danger`} type="button" onClick={() => void hardDeleteModel(selectedModel)}><Trash2 size={16} /> ลบถาวร</Button>}
+            {can(user, "device_model", "update") && <Button variant="secondary" type="button" onClick={() => setModelDialog(selectedModel)}><Pencil size={16} /> แก้ไข Model</Button>}
+            {can(user, "device_model", "hard_delete") && <Button variant="secondary" danger type="button" onClick={() => void hardDeleteModel(selectedModel)}><Trash2 size={16} /> ลบถาวร</Button>}
           </div>
         </div>
       )}
@@ -242,7 +242,7 @@ export function RegisterMetadataPage() {
       <section className="overflow-hidden rounded-md border border-line bg-white" aria-label={selectedModel ? "Address Metadata" : "Device Models"}>
         {selectedModel ? (
           <>
-            <div className="hidden min-h-11 grid-cols-[minmax(130px,1fr)_minmax(150px,1.2fr)_80px_100px_150px_80px_96px] items-center gap-3 border-b border-line bg-canvas px-4 text-xs font-extrabold text-ink-soft lg:grid">
+            <div className="hidden min-h-11 grid-cols-[minmax(130px,1fr)_minmax(150px,1.2fr)_80px_100px_150px_80px_96px] items-center gap-3 border-b border-line bg-canvas px-4 text-xs font-semibold text-ink-soft lg:grid">
               <span>Address</span><span>Display name</span><span>Unit</span><span>Type</span><span>Transform</span><span>Status</span><span aria-label="คำสั่ง" />
             </div>
             {filteredItems.map((item) => (
@@ -252,17 +252,17 @@ export function RegisterMetadataPage() {
                 <span className="hidden truncate text-ink lg:block">{item.unit || "-"}</span>
                 <span className="hidden truncate text-ink lg:block">{item.modbusDataType || item.dataType}</span>
                 <span className="hidden truncate text-ink lg:block">x{item.scale} + {item.offset}, {item.decimals} dp</span>
-                <span className={`hidden w-fit rounded-full px-2.5 py-1 text-xs font-extrabold lg:block ${item.isEnabled ? "bg-success/10 text-success" : "bg-danger/10 text-danger"}`}>{item.isEnabled ? "เปิด" : "ปิด"}</span>
+                <span className={`hidden w-fit rounded-full px-2.5 py-1 text-xs font-semibold lg:block ${item.isEnabled ? "bg-success/10 text-success" : "bg-danger/10 text-danger"}`}>{item.isEnabled ? "เปิด" : "ปิด"}</span>
                 <div className="row-start-1 flex justify-end gap-1 lg:row-auto">
-                  {can(user, "device_model", "update") && <Button variant="bare" className={iconButtonClass} type="button" onClick={() => setAddressDialog(item)} title="แก้ไข Address" aria-label={`แก้ไข ${item.addressKey}`}><Pencil size={16} /></Button>}
-                  {can(user, "device_model", "update") && <Button variant="bare" className={`${iconButtonClass} text-danger hover:border-danger/30 hover:bg-danger/10`} type="button" onClick={() => void removeAddress(item)} title="ลบ Address" aria-label={`ลบ ${item.addressKey}`}><Trash2 size={16} /></Button>}
+                  {can(user, "device_model", "update") && <Button variant="icon" type="button" onClick={() => setAddressDialog(item)} title="แก้ไข Address" aria-label={`แก้ไข ${item.addressKey}`}><Pencil size={16} /></Button>}
+                  {can(user, "device_model", "update") && <Button variant="icon" danger type="button" onClick={() => void removeAddress(item)} title="ลบ Address" aria-label={`ลบ ${item.addressKey}`}><Trash2 size={16} /></Button>}
                 </div>
               </div>
             ))}
           </>
         ) : (
           <>
-            <div className="hidden min-h-11 grid-cols-[minmax(150px,1fr)_minmax(120px,.8fr)_minmax(180px,1.2fr)_90px_96px] items-center gap-3 border-b border-line bg-canvas px-4 text-xs font-extrabold text-ink-soft md:grid">
+            <div className="hidden min-h-11 grid-cols-[minmax(150px,1fr)_minmax(120px,.8fr)_minmax(180px,1.2fr)_90px_96px] items-center gap-3 border-b border-line bg-canvas px-4 text-xs font-semibold text-ink-soft md:grid">
               <span>Brand</span><span>ชนิด</span><span>รุ่น</span><span>Status</span><span aria-label="คำสั่ง" />
             </div>
             {filteredModels.map((model) => (
@@ -276,10 +276,10 @@ export function RegisterMetadataPage() {
                 <div className="min-w-0"><strong className="block truncate text-ink">{model.manufacturer}</strong><small className="block truncate text-xs text-ink-soft md:hidden">{model.deviceType} · {model.model}</small></div>
                 <span className="hidden truncate text-ink md:block">{model.deviceType}</span>
                 <span className="hidden truncate text-ink md:block">{model.model}</span>
-                <span className={`hidden w-fit rounded-full px-2.5 py-1 text-xs font-extrabold md:block ${model.isActive ? "bg-success/10 text-success" : "bg-danger/10 text-danger"}`}>{model.isActive ? "เปิด" : "ปิด"}</span>
+                <span className={`hidden w-fit rounded-full px-2.5 py-1 text-xs font-semibold md:block ${model.isActive ? "bg-success/10 text-success" : "bg-danger/10 text-danger"}`}>{model.isActive ? "เปิด" : "ปิด"}</span>
                 <div className="flex justify-end gap-1">
-                  {can(user, "device_model", "update") && <Button variant="bare" className={iconButtonClass} type="button" onClick={(event) => { event.stopPropagation(); setModelDialog(model); }} title="แก้ไข Model" aria-label={`แก้ไข ${model.model}`}><Pencil size={16} /></Button>}
-                  {can(user, "device_model", "hard_delete") && <Button variant="bare" className={`${iconButtonClass} text-danger`} type="button" onClick={(event) => { event.stopPropagation(); void hardDeleteModel(model); }} title="ลบ Model ถาวร" aria-label={`ลบ ${model.model} ถาวร`}><Trash2 size={16} /></Button>}
+                  {can(user, "device_model", "update") && <Button variant="icon" type="button" onClick={(event) => { event.stopPropagation(); setModelDialog(model); }} title="แก้ไข Model" aria-label={`แก้ไข ${model.model}`}><Pencil size={16} /></Button>}
+                  {can(user, "device_model", "hard_delete") && <Button variant="icon" danger type="button" onClick={(event) => { event.stopPropagation(); void hardDeleteModel(model); }} title="ลบ Model ถาวร" aria-label={`ลบ ${model.model} ถาวร`}><Trash2 size={16} /></Button>}
                 </div>
               </div>
             ))}
@@ -348,7 +348,7 @@ function DeviceModelDialog({ model, models, onClose, onSaved }: { model: DeviceM
                 ? (
                   <span className="flex gap-2">
                     <TextInput className={inputClass} value={deviceType} onChange={(event) => setDeviceType(event.target.value)} maxLength={100} placeholder="ชนิดอุปกรณ์ใหม่" required autoFocus />
-                    {deviceTypeOptions.length > 0 && <Button variant="bare" type="button" className={`${secondaryButtonClass} shrink-0 text-xs`} onClick={() => selectDeviceType(deviceTypeOptions[0])}>เลือกจากรายการ</Button>}
+                    {deviceTypeOptions.length > 0 && <Button variant="secondary" size="sm" type="button" onClick={() => selectDeviceType(deviceTypeOptions[0])}>เลือกจากรายการ</Button>}
                   </span>
                 )
                 : (
@@ -362,9 +362,9 @@ function DeviceModelDialog({ model, models, onClose, onSaved }: { model: DeviceM
                 )}
             </label>
             <label className={`${labelClass} sm:col-span-2`}>รุ่น<TextInput className={inputClass} value={modelName} onChange={(event) => setModelName(event.target.value)} maxLength={200} required /></label>
-            <label className="flex items-center gap-2 self-end text-sm font-bold text-slate-800"><Checkbox checked={isActive} onChange={setIsActive} /> เปิดใช้งาน</label>
+            <label className="flex items-center gap-2 self-end text-sm font-semibold text-slate-800"><Checkbox checked={isActive} onChange={setIsActive} /> เปิดใช้งาน</label>
             {error && <FormMessage className="sm:col-span-2">{error}</FormMessage>}
-            <div className="flex justify-end gap-2 sm:col-span-2"><Button variant="bare" type="button" className={secondaryButtonClass} onClick={onClose} disabled={pending}>ยกเลิก</Button><Button variant="bare" className={primaryButtonClass} disabled={pending}>{pending ? "กำลังบันทึก" : "บันทึก"}</Button></div>
+            <div className="editor-actions sm:col-span-2"><Button variant="secondary" type="button" onClick={onClose} disabled={pending}>ยกเลิก</Button><Button variant="primary" disabled={pending}>{pending ? "กำลังบันทึก" : "บันทึก"}</Button></div>
           </form>
         </DialogBody>
       </DialogContent>
@@ -444,7 +444,7 @@ function AddressMetadataDialog({ model, item, onClose, onSaved }: { model: Devic
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={submit}>
             <label className={`${labelClass} sm:col-span-2`}>Address / Key<TextInput className={inputClass} autoFocus value={addressKey} onChange={(event) => { setAddressKey(event.target.value); setAddressKeyEdited(true); }} maxLength={200} readOnly={Boolean(item)} required /></label>
 
-            <p className="sm:col-span-2 text-xs font-extrabold uppercase text-ink-soft">Modbus Register</p>
+            <p className="sm:col-span-2 text-xs font-semibold uppercase text-ink-soft">Modbus Register</p>
             <div className="sm:col-span-2 grid grid-cols-2 gap-4 sm:grid-cols-4">
               <Select value={modbusFunctionCode} onValueChange={setModbusFunctionCode}>
                 <SelectTrigger><SelectValue placeholder="-" /></SelectTrigger>
@@ -467,13 +467,13 @@ function AddressMetadataDialog({ model, item, onClose, onSaved }: { model: Devic
                 <SelectTrigger><SelectValue placeholder="Modbus type" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">Modbus type</SelectItem>
-                  {MIDDLEWARE_DATA_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                  {MIDDLEWARE_DATA_TYPES.map((dataType) => <SelectItem key={dataType} value={dataType}>{dataType}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <p className="sm:col-span-2 -mb-2 text-xs text-ink-soft">เว้นว่างทั้งหมดถ้าเป็น display metadata อย่างเดียว ไม่ใช้ poll จริง</p>
 
-            <p className="sm:col-span-2 text-xs font-extrabold uppercase text-ink-soft">Display</p>
+            <p className="sm:col-span-2 text-xs font-semibold uppercase text-ink-soft">Display</p>
             <label className={labelClass}>Display name<TextInput className={inputClass} value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={200} placeholder="Active power" /></label>
             <label className={labelClass}>Unit<TextInput className={inputClass} value={unit} onChange={(event) => setUnit(event.target.value)} maxLength={40} placeholder="kW" /></label>
             {modbusDataType === "" && (
@@ -492,11 +492,11 @@ function AddressMetadataDialog({ model, item, onClose, onSaved }: { model: Devic
             <label className={labelClass}>Scale<TextInput className={inputClass} type="number" step="any" value={scale} onChange={(event) => setScale(event.target.value)} required /></label>
             <label className={labelClass}>Offset<TextInput className={inputClass} type="number" step="any" value={offset} onChange={(event) => setOffset(event.target.value)} required /></label>
             <label className={labelClass}>Decimals<TextInput className={inputClass} type="number" min="0" max="9" value={decimals} onChange={(event) => setDecimals(event.target.value)} required /></label>
-            <label className="flex items-center gap-2 self-end text-sm font-bold text-slate-800"><Checkbox checked={isEnabled} onChange={setIsEnabled} /> เปิดใช้งาน</label>
+            <label className="flex items-center gap-2 self-end text-sm font-semibold text-slate-800"><Checkbox checked={isEnabled} onChange={setIsEnabled} /> เปิดใช้งาน</label>
 
             <div className="sm:col-span-2 rounded-md border border-line bg-canvas/50 p-3">
               <div className="flex items-center justify-between gap-3">
-                <label className="flex items-center gap-2 text-sm font-bold text-slate-800"><Checkbox checked={isAlarm} onChange={setIsAlarm} /> Address นี้เป็น Alarm</label>
+                <label className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Checkbox checked={isAlarm} onChange={setIsAlarm} /> Address นี้เป็น Alarm</label>
                 <Select value={mappingMode} onValueChange={(value) => setMappingMode(value as "EXACT" | "BITMASK")}>
                   <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="EXACT">Exact value</SelectItem><SelectItem value="BITMASK">Bit mapping</SelectItem></SelectContent>
@@ -518,13 +518,13 @@ function AddressMetadataDialog({ model, item, onClose, onSaved }: { model: Devic
                   <TextInput className={inputClass} placeholder="Display value เช่น Model A" value={mapping.displayValue} onChange={(event) => setMappings((current) => current.map((entry, row) => row === index ? { ...entry, displayValue: event.target.value } : entry))} />
                   <Button variant="icon" type="button" danger onClick={() => setMappings((current) => current.filter((_, row) => row !== index))} aria-label="ลบ mapping"><Trash2 size={16} /></Button>
                 </div>)}
-                <Button variant="bare" type="button" className={secondaryButtonClass} onClick={() => setMappings((current) => [...current, { matchValueText: "", bitIndexText: "", displayValue: "", severity: isAlarm ? "warning" : null }])}><Plus size={15} /> เพิ่ม Mapping</Button>
+                <Button variant="secondary" type="button" onClick={() => setMappings((current) => [...current, { matchValueText: "", bitIndexText: "", displayValue: "", severity: isAlarm ? "warning" : null }])}><Plus size={15} /> เพิ่ม Mapping</Button>
               </div>
             </div>
 
             <label className={`${labelClass} sm:col-span-2`}>Notes<TextArea className={`${inputClass} min-h-24 py-2`} value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={500} /></label>
             {error && <FormMessage className="sm:col-span-2">{error}</FormMessage>}
-            <div className="flex justify-end gap-2 sm:col-span-2"><Button variant="bare" type="button" className={secondaryButtonClass} onClick={onClose} disabled={pending}>ยกเลิก</Button><Button variant="bare" className={primaryButtonClass} disabled={pending}>{pending ? "กำลังบันทึก" : "บันทึก Address"}</Button></div>
+            <div className="editor-actions sm:col-span-2"><Button variant="secondary" type="button" onClick={onClose} disabled={pending}>ยกเลิก</Button><Button variant="primary" disabled={pending}>{pending ? "กำลังบันทึก" : "บันทึก Address"}</Button></div>
           </form>
         </DialogBody>
       </DialogContent>

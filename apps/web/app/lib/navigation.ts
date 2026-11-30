@@ -65,6 +65,32 @@ export const navRequirements: Record<string, string> = Object.fromEntries(
   navigation.flatMap(({ items }) => items.filter((item) => item.requires).map((item) => [item.href, item.requires as string])),
 );
 
+// Site dashboards (/sites/:id/...) are drilled into from Portfolio Monitoring,
+// so that menu entry stays highlighted and gates them with plant:read.
+const isSitePath = (pathname: string) => pathname.startsWith("/sites/");
+
+/** The menu href to highlight for pathname. */
+export function navHrefFor(pathname: string): string {
+  return isSitePath(pathname) ? "/" : pathname;
+}
+
+export function routeRequirement(pathname: string): string | undefined {
+  return isSitePath(pathname) ? "plant:read" : navRequirements[pathname];
+}
+
+export type Crumb = { label: string; href?: string };
+
+// Breadcrumb trail for the topbar. Pages outside the menu (profile) fall back
+// to "Account".
+export function breadcrumbFor(pathname: string): Crumb[] {
+  if (isSitePath(pathname)) return [{ label: "Monitoring" }, { label: "Portfolio Monitoring", href: "/" }, { label: "Site Dashboard" }];
+  for (const { group, items } of navigation) {
+    const item = items.find((entry) => entry.href === pathname);
+    if (item) return [{ label: group }, { label: item.label }];
+  }
+  return [{ label: "Account" }, { label: titles[pathname] ?? "YGATE" }];
+}
+
 export const titles: Record<string, string> = {
   "/": "Portfolio Monitoring",
   "/plants": "Plant & Asset Manager",

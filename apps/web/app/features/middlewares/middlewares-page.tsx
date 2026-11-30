@@ -343,7 +343,7 @@ function Card({ title, subtitle, className, children }: { title: string; subtitl
   return (
     <section className={cn("rounded-[var(--radius-md)] border border-line bg-surface p-4", className)}>
       <header className="mb-3">
-        <h3 className="text-sm font-bold text-ink">{title}</h3>
+        <h3 className="text-sm font-semibold text-ink">{title}</h3>
         {subtitle && <p className="mt-1 text-xs text-ink-soft">{subtitle}</p>}
       </header>
       {children}
@@ -450,7 +450,7 @@ function SoftwareCard({ softwareVersion, patches, selectedPatchId, setSelectedPa
           </Select>
           {canCreatePatch && <label
             className={cn(
-              "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-line bg-surface px-2.5 py-1.5 text-xs font-bold text-ink transition hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
               lifecycleBusy && "pointer-events-none opacity-48",
             )}
           >
@@ -472,10 +472,10 @@ function SoftwareCard({ softwareVersion, patches, selectedPatchId, setSelectedPa
         </div>
 
         {canUpdatePatch && <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-sm)] border border-dashed border-line bg-canvas/40 p-2.5">
-          <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ink-soft text-[10px] font-bold text-white">1</span>
+          <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ink-soft text-[10px] font-semibold text-white">1</span>
           <Button variant="secondary" compact disabled={!selectedPatchId || lifecycleBusy} onClick={onStage}>{staging ? "กำลังส่งไปยัง Middleware..." : "Send to middleware"}</Button>
           <ArrowRight size={14} className="shrink-0 text-ink-soft" />
-          <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ink-soft text-[10px] font-bold text-white">2</span>
+          <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ink-soft text-[10px] font-semibold text-white">2</span>
           <Button compact disabled={lifecycleBusy} onClick={onApply}>{applying ? "กำลัง Apply..." : "Apply"}</Button>
           <span className="text-[11px] text-ink-soft">ต้องส่ง patch ไปยัง Middleware ก่อน — Apply จะ restart service</span>
         </div>}

@@ -61,9 +61,9 @@ export function ScadaViewerPage() {
   }
 
   return <div className="content scada-content scada-viewer">
-    <div className="scada-viewer-head">
+    <div className="section-heading scada-viewer-head">
       <div><p>Control room</p><h2>{active ? active.name : "SCADA Viewer"}</h2></div>
-      {active && <div className={`live-chip ${liveState}`}><LivePulse state={liveState} /><span>{liveState === "connected" ? "Live" : liveState === "connecting" ? "Connecting" : "Offline"}</span></div>}
+      {active && <div className={`live-chip ${liveState}`} role="status"><LivePulse state={liveState} /><span>{liveState === "connected" ? "Live" : liveState === "connecting" ? "Connecting" : "Offline"}</span></div>}
     </div>
     {(error || telemetryError) && <FormMessage>{error || telemetryError}</FormMessage>}
     {loading && <div className="table-state">กำลังโหลด SCADA Screens</div>}
@@ -71,7 +71,7 @@ export function ScadaViewerPage() {
       <div className="table-state scada-viewer-empty">
         <Radio size={22} />
         <p>ยังไม่มี Screen ที่ Publish</p>
-        <Link href="/scada" className="inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-line bg-surface px-2.5 py-1.5 text-xs font-bold text-ink transition hover:bg-canvas focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"><FilePlus2 size={16} /> ไปที่ SCADA Builder</Link>
+        <Link href="/scada" className="inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-canvas focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"><FilePlus2 size={16} /> ไปที่ SCADA Builder</Link>
       </div>
     )}
     {screens.length > 0 && (

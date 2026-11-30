@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Building2, ChartLine, Cpu, GripVertical, Pencil, RefreshCw, RotateCcw, Save, Settings2, Trash2, Upload, Wifi, WifiOff } from "lucide-react";
 import { FormMessage, StatusTag, TextInput } from "../../components/ui/form";
 import { FormEvent, useCallback, useEffect, useState } from "react";
@@ -196,7 +197,7 @@ function DashboardCanvas({ dashboard, dashboardError, onRefresh }: { dashboard: 
           }
         >
           <TableColumn field="name" header="โรงไฟฟ้า" sortable body={(plant: DashboardPlantStatus) => (
-            <div className="grid gap-1"><strong>{plant.name}</strong><small className="block text-[11px] text-ink-soft">{plant.code} · {plant.timezone}</small></div>
+            <div className="grid gap-1"><Link href={`/sites/${plant.plantId}`} className="font-semibold text-ink hover:text-brand-press hover:underline">{plant.name}</Link><small className="block text-[11px] text-ink-soft">{plant.code} · {plant.timezone}</small></div>
           )} />
           <TableColumn header="Device" body={(plant: DashboardPlantStatus) => (
             <div className="grid gap-1"><span>{plant.activeDeviceCount.toLocaleString()} active</span><small className="block text-[11px] text-ink-soft">{plant.deviceCount.toLocaleString()} ทั้งหมด</small></div>
@@ -383,23 +384,23 @@ function TimeseriesConfigEditor({ initial, slot, onClose, onSave }: { initial?: 
         </DialogHeader>
         <DialogBody>
           <form className="grid grid-cols-2 gap-4" onSubmit={submit}>
-            <label className="grid gap-1.5 text-xs font-bold text-ink">Plant
+            <label className="grid gap-1.5 text-xs font-semibold text-ink">Plant
               <Select value={plantId} onValueChange={(value) => { setPlantId(value); setDeviceId(""); setPointKey(""); }}>
                 <SelectTrigger><SelectValue placeholder="เลือก Plant" /></SelectTrigger>
                 <SelectContent>{plants.map((plant) => <SelectItem key={plant.id} value={plant.id}>{plant.name} ({plant.code})</SelectItem>)}</SelectContent>
               </Select>
             </label>
-            <label className="grid gap-1.5 text-xs font-bold text-ink">Device
+            <label className="grid gap-1.5 text-xs font-semibold text-ink">Device
               <Select value={deviceId} onValueChange={(value) => { setDeviceId(value); setPointKey(""); }} disabled={!plantId}>
                 <SelectTrigger><SelectValue placeholder="เลือก Device" /></SelectTrigger>
                 <SelectContent>{devices.map((device) => <SelectItem key={device.id} value={device.id}>{device.name} ({device.externalId})</SelectItem>)}</SelectContent>
               </Select>
             </label>
-            <label className="col-span-2 grid gap-1.5 text-xs font-bold text-ink">Point key
+            <label className="col-span-2 grid gap-1.5 text-xs font-semibold text-ink">Point key
               <TextInput className="h-10 rounded-[var(--radius-sm)] border border-line px-3 text-sm" list="timeseries-point-keys" value={pointKey} onChange={(event) => setPointKey(event.target.value)} maxLength={200} required />
               <datalist id="timeseries-point-keys">{pointOptions.map((key) => <option key={key} value={key} />)}</datalist>
             </label>
-            <label className="grid gap-1.5 text-xs font-bold text-ink">ช่วงเวลา
+            <label className="grid gap-1.5 text-xs font-semibold text-ink">ช่วงเวลา
               <Select value={String(timeRangeHours)} onValueChange={(value) => setTimeRangeHours(Number(value) as 1 | 6 | 24 | 168)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -410,10 +411,10 @@ function TimeseriesConfigEditor({ initial, slot, onClose, onSave }: { initial?: 
                 </SelectContent>
               </Select>
             </label>
-            <label className="grid gap-1.5 text-xs font-bold text-ink">Unit<TextInput className="h-10 rounded-[var(--radius-sm)] border border-line px-3 text-sm" value={unit} onChange={(event) => setUnit(event.target.value)} maxLength={20} placeholder="kW" /></label>
-            <label className="grid gap-1.5 text-xs font-bold text-ink">Decimals<TextInput className="h-10 rounded-[var(--radius-sm)] border border-line px-3 text-sm" type="number" min="0" max="6" value={String(decimals)} onChange={(event) => setDecimals(Number(event.target.value))} required /></label>
+            <label className="grid gap-1.5 text-xs font-semibold text-ink">Unit<TextInput className="h-10 rounded-[var(--radius-sm)] border border-line px-3 text-sm" value={unit} onChange={(event) => setUnit(event.target.value)} maxLength={20} placeholder="kW" /></label>
+            <label className="grid gap-1.5 text-xs font-semibold text-ink">Decimals<TextInput className="h-10 rounded-[var(--radius-sm)] border border-line px-3 text-sm" type="number" min="0" max="6" value={String(decimals)} onChange={(event) => setDecimals(Number(event.target.value))} required /></label>
             {(error || telemetryError) && <FormMessage className="col-span-2">{error || telemetryError}</FormMessage>}
-            <div className="col-span-2 flex justify-end gap-2"><Button type="button" variant="secondary" onClick={onClose}>ยกเลิก</Button><Button><Save size={17} /> บันทึกการตั้งค่า</Button></div>
+            <div className="editor-actions col-span-2"><Button type="button" variant="secondary" onClick={onClose}>ยกเลิก</Button><Button><Save size={17} /> บันทึกการตั้งค่า</Button></div>
           </form>
         </DialogBody>
       </DialogContent>

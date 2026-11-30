@@ -1,15 +1,26 @@
 import type { AccentColor } from "./types";
 
-export const ACCENT_PRESETS: Record<AccentColor, { label: string; action: string; focus: string }> = {
-  teal: { label: "Teal (ค่าเริ่มต้น)", action: "#0e5c73", focus: "#1c8fb0" },
-  indigo: { label: "Indigo", action: "#3730a3", focus: "#4f46e5" },
-  emerald: { label: "Emerald", action: "#0d6b4f", focus: "#17936b" },
-  amber: { label: "Amber", action: "#92590b", focus: "#b9770e" },
-  rose: { label: "Rose", action: "#9f2b56", focus: "#c2447a" },
+type Preset = { label: string; action: string; hover: string; press: string; subtle: string; onAction: string };
+
+// "teal" is the stored default key (DB constraint), so it now carries the
+// Genesis brand orange; renaming the key would need a migration.
+export const ACCENT_PRESETS: Record<AccentColor, Preset> = {
+  teal: { label: "Genesis Orange (ค่าเริ่มต้น)", action: "#e36414", hover: "#f4782a", press: "#ad4408", subtle: "#fff1e7", onAction: "#0a0a0a" },
+  indigo: { label: "Indigo", action: "#3730a3", hover: "#4338ca", press: "#312e81", subtle: "#eef2ff", onAction: "#ffffff" },
+  emerald: { label: "Emerald", action: "#0d6b4f", hover: "#17936b", press: "#064e3b", subtle: "#ecfdf5", onAction: "#ffffff" },
+  amber: { label: "Amber", action: "#92590b", hover: "#b9770e", press: "#78350f", subtle: "#fffbeb", onAction: "#ffffff" },
+  rose: { label: "Rose", action: "#9f2b56", hover: "#c2447a", press: "#831843", subtle: "#fff1f2", onAction: "#ffffff" },
 };
 
 export function applyAccentColor(accentColor: AccentColor) {
   const preset = ACCENT_PRESETS[accentColor] ?? ACCENT_PRESETS.teal;
-  document.documentElement.style.setProperty("--action", preset.action);
-  document.documentElement.style.setProperty("--focus", preset.focus);
+  const style = document.documentElement.style;
+  style.setProperty("--action", preset.action);
+  style.setProperty("--energy", preset.action);
+  style.setProperty("--focus", preset.action);
+  style.setProperty("--action-hover", preset.hover);
+  style.setProperty("--action-press", preset.press);
+  style.setProperty("--action-subtle", preset.subtle);
+  style.setProperty("--nav-active", preset.subtle);
+  style.setProperty("--on-action", preset.onAction);
 }

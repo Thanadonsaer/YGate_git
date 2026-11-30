@@ -68,7 +68,7 @@ export function checkboxPt(className?: string) {
     box: (options: { context: { checked: boolean; disabled: boolean } }) => ({
       className: cn(
         "grid h-[18px] w-[18px] place-items-center rounded-[4px] border transition",
-        options.context.checked ? "border-brand bg-brand text-white" : "border-line bg-surface",
+        options.context.checked ? "border-brand bg-brand text-on-brand" : "border-line bg-surface",
         options.context.disabled && "opacity-48",
       ),
     }),
