@@ -437,35 +437,58 @@ export type DashboardOverview = {
   plants: DashboardPlantStatus[];
 };
 
-export type DashboardWidget = { id: string; type: string; title: string };
-export type DashboardLayoutItem = { i: string; x: number; y: number; w: number; h: number };
-export type DashboardLayouts = Record<"lg" | "md" | "sm", DashboardLayoutItem[]>;
-export type TimeseriesWidgetConfig = {
-  version: 1;
-  dataBinding: { plantId: string; deviceId: string; pointKey: string; timeRangeHours: 1 | 6 | 24 | 168 };
-  display: { unit: string; decimals: number };
+// GET /api/v1/portfolio/summary (platform-api core/portfolio.go).
+export type PortfolioPlantStatus = "OK" | "LOW" | "VERY_LOW" | "NO_DATA" | "NO_DEVICES" | "DISABLED";
+export type PortfolioPlant = {
+  plantId: string;
+  code: string;
+  name: string;
+  latitude: number | null;
+  longitude: number | null;
+  isActive: boolean;
+  deviceCount: number;
+  devicesReporting: number;
+  faultDevices: number;
+  lastReceivedAt: string | null;
+  capacityKw: number | null;
+  capacitySource: "installed" | "rated_power" | "";
+  powerNowKw: number;
+  energyTodayKwh: number;
+  energyYesterdayKwh: number;
+  dailyKwh: number[];
+  specificYieldToday: number | null;
+  yieldRatio: number | null;
+  status: PortfolioPlantStatus;
 };
-export type DashboardWidgetConfigs = { "timeseries-line"?: TimeseriesWidgetConfig; "energy-line"?: TimeseriesWidgetConfig };
-export type DashboardLayout = {
-  id?: string | null;
-  version: number;
-  registryVersion: number;
-  widgets: DashboardWidget[];
-  layouts: DashboardLayouts;
-  widgetConfigs: DashboardWidgetConfigs;
-  canEdit: boolean;
-  canPublish: boolean;
-  updatedAt?: string | null;
+export type HealthSignal = {
+  kind: "COMM_LOST" | "LOW_PERFORMANCE" | "INVERTER_FAULT" | "OPEN_ALARMS";
+  severity: "danger" | "warning";
+  plantId: string;
+  plantName: string;
+  count?: number;
+  ratio?: number;
 };
-export type PublishedDashboardLayout = {
-  id?: string | null;
-  version: number;
-  sourceVersion: number;
-  registryVersion: number;
-  widgets: DashboardWidget[];
-  layouts: DashboardLayouts;
-  widgetConfigs: DashboardWidgetConfigs;
-  publishedAt?: string | null;
+export type HealthSignalList = { generatedAt: string; signals: HealthSignal[] };
+export type PortfolioSummary = {
+  generatedAt: string;
+  timezone: string;
+  days: string[];
+  energyTodayKwh: number;
+  energyYesterdayKwh: number;
+  energy7dKwh: number;
+  powerNowKw: number;
+  peakTodayKw: number;
+  peakTodayHour: number | null;
+  capacityKw: number;
+  specificYieldToday: number | null;
+  plantCount: number;
+  plantsReporting: number;
+  deviceCount: number;
+  devicesReporting: number;
+  hourlyTodayKw: number[];
+  hourlyYesterdayKw: number[];
+  plants: PortfolioPlant[];
+  signals: HealthSignal[];
 };
 export type MiddlewareGateway = {
   id: string;

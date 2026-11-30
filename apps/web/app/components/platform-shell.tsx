@@ -26,6 +26,7 @@ import type {
 } from "../lib/types";
 import { AuthScreen } from "./auth-screen";
 import { CommandPalette, NavLink } from "./command-palette";
+import { HealthBell } from "./health-bell";
 import { LivePulse } from "./live-pulse";
 import { Toaster } from "./ui/sonner";
 import { t } from "../lib/i18n";
@@ -283,6 +284,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
               >
                 {theme === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
               </button>
+              {hasPermission(user, "device:read") && <HealthBell onOpen={closeMenus} onNavigate={() => closeMenus()} />}
               <details className="user-menu" onToggle={(event) => { if (event.currentTarget.open) closeMenus(event.currentTarget); }}>
                 <summary aria-label={t("เมนูบัญชีผู้ใช้")} title={user.displayName}><UserRound size={18} /></summary>
                 <div className="menu-panel">

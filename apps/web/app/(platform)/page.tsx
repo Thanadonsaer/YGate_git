@@ -1,5 +1,5 @@
-import { OverviewPage } from "../features/dashboard/overview-page";
+import { PortfolioPage } from "../features/dashboard/portfolio-page";
 
 export default function Page() {
-  return <OverviewPage />;
+  return <PortfolioPage />;
 }
