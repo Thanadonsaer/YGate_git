@@ -971,4 +971,7 @@ export const EN: Record<string, string> = {
   "Device ที่ส่งข้อมูล": "Devices reporting",
   "ส่งข้อมูล": "Reporting",
   "ไม่ส่งข้อมูล": "Not reporting",
+  "{0}% ของพลังงานเมื่อวาน": "{0}% of yesterday's energy",
+  "ผลิตอยู่ {0}% ของกำลังติดตั้ง": "Producing at {0}% of installed capacity",
+  "ผลิตอยู่ {0}% ของ {1} {2}": "Producing at {0}% of {1} {2}",
 };

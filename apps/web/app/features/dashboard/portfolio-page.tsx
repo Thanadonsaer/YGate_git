@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, RefreshCw } from "lucide-react";
+import { ArrowRight, CalendarDays, Gauge, RadioTower, RefreshCw, SunMedium, Zap, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -97,7 +97,7 @@ export function PortfolioPage() {
         </div>
       </div>
       {error && <FormMessage>{error}</FormMessage>}
-      {summary && <PortfolioBody summary={summary} />}
+      {summary ? <PortfolioBody summary={summary} /> : !error && <PortfolioSkeleton />}
     </div>
   );
 }
@@ -111,21 +111,28 @@ function PortfolioBody({ summary }: { summary: PortfolioSummary }) {
   const [week, weekUnit] = formatEnergy(summary.energy7dKwh);
   const [capacity, capacityUnit] = formatPower(summary.capacityKw);
   const silent = summary.plantCount - summary.plantsReporting;
+  const dailyTotals = summary.days.map((_, day) => summary.plants.reduce((sum, plant) => sum + (plant.dailyKwh[day] ?? 0), 0));
+  const utilisation = summary.capacityKw > 0 ? (summary.powerNowKw / summary.capacityKw) * 100 : null;
+  const versusYesterday = summary.energyYesterdayKwh > 0 ? (summary.energyTodayKwh / summary.energyYesterdayKwh) * 100 : null;
 
   return (
     <>
       <section className="pf-kpis" aria-label={t("ตัวชี้วัดหลัก")}>
-        <Kpi label={t("พลังงานวันนี้")} value={today} unit={todayUnit}>
+        <Kpi hero icon={SunMedium} label={t("พลังงานวันนี้")} value={today} unit={todayUnit}
+          visual={versusYesterday != null && <Meter percent={versusYesterday} label={t("{0}% ของพลังงานเมื่อวาน", [versusYesterday.toFixed(0)])} />}>
           {change != null && <span className={change >= 0 ? "up" : "down"}>{change >= 0 ? "▲" : "▼"} {Math.abs(change).toFixed(0)}%</span>} {t("เทียบเมื่อวาน {0} {1}", [yesterday, yesterdayUnit])}
         </Kpi>
-        <Kpi label={t("กำลังผลิตตอนนี้")} value={now} unit={nowUnit}>
+        <Kpi icon={Zap} label={t("กำลังผลิตตอนนี้")} value={now} unit={nowUnit} visual={<MiniArea values={summary.hourlyTodayKw} />}>
           {summary.peakTodayHour != null ? t("Peak วันนี้ {0} {1} @{2}:00", [peak, peakUnit, String(summary.peakTodayHour).padStart(2, "0")]) : t("ยังไม่มี Peak วันนี้")}
         </Kpi>
-        <Kpi label={t("Specific yield วันนี้")} value={summary.specificYieldToday == null ? "—" : summary.specificYieldToday.toFixed(2)} unit={summary.specificYieldToday == null ? "" : "kWh/kWp"}>
-          {summary.capacityKw > 0 ? t("กำลังติดตั้งรวม {0} {1}", [capacity, capacityUnit]) : t("ยังไม่มีข้อมูลกำลังติดตั้ง")}
+        <Kpi icon={Gauge} label={t("Specific yield วันนี้")} value={summary.specificYieldToday == null ? "—" : summary.specificYieldToday.toFixed(2)} unit={summary.specificYieldToday == null ? "" : "kWh/kWp"}
+          visual={utilisation != null && <Meter percent={utilisation} label={t("ผลิตอยู่ {0}% ของกำลังติดตั้ง", [utilisation.toFixed(0)])} />}>
+          {utilisation != null ? t("ผลิตอยู่ {0}% ของ {1} {2}", [utilisation.toFixed(0), capacity, capacityUnit]) : t("ยังไม่มีข้อมูลกำลังติดตั้ง")}
         </Kpi>
-        <Kpi label={t("พลังงาน 7 วัน")} value={week} unit={weekUnit}>{t("เฉลี่ย {0} ต่อวัน", [formatEnergy(summary.energy7dKwh / 7).join(" ")])}</Kpi>
-        <Kpi label={t("Plant ที่ส่งข้อมูล")} value={String(summary.plantsReporting)} unit={`/ ${summary.plantCount}`}>
+        <Kpi icon={CalendarDays} label={t("พลังงาน 7 วัน")} value={week} unit={weekUnit} visual={<MiniBars values={dailyTotals} labels={summary.days} />}>
+          {t("เฉลี่ย {0} ต่อวัน", [formatEnergy(summary.energy7dKwh / 7).join(" ")])}
+        </Kpi>
+        <Kpi icon={RadioTower} label={t("Plant ที่ส่งข้อมูล")} value={String(summary.plantsReporting)} unit={`/ ${summary.plantCount}`} visual={<StatusStrip plants={summary.plants} />}>
           Device {summary.devicesReporting}/{summary.deviceCount}
           {silent > 0 && <> · <span className="down">{t("{0} plant ไม่มีข้อมูล", [silent])}</span></>}
         </Kpi>
@@ -171,7 +178,7 @@ function Donut({ slices, center, caption, format }: { slices: Slice[]; center: s
       </svg>
       <ul>
         {slices.map((slice) => (
-          <li key={slice.label}><i style={{ background: slice.color }} /><span>{slice.label}</span><b>{format(slice.value)}</b></li>
+          <li key={slice.label}><i style={{ background: slice.color }} /><span>{slice.label}</span><b>{format(slice.value)}</b><em>{total > 0 ? `${Math.round((slice.value / total) * 100)}%` : "—"}</em></li>
         ))}
       </ul>
     </div>
@@ -214,12 +221,85 @@ function Donuts({ summary }: { summary: PortfolioSummary }) {
   );
 }
 
-function Kpi({ label, value, unit, children }: { label: string; value: string; unit: string; children: React.ReactNode }) {
+function Kpi({ icon: Icon, label, value, unit, hero, visual, children }: { icon: LucideIcon; label: string; value: string; unit: string; hero?: boolean; visual?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="card pf-kpi">
-      <span className="kpi-label">{label}</span>
+    <div className={hero ? "card pf-kpi hero" : "card pf-kpi"}>
+      <span className="pf-kpi-head"><span className="pf-kpi-icon"><Icon size={16} aria-hidden /></span><span className="kpi-label">{label}</span></span>
       <span className="kpi-value"><b>{value}</b>{unit && <span>{unit}</span>}</span>
+      <span className="pf-kpi-visual">{visual}</span>
       <small>{children}</small>
+    </div>
+  );
+}
+
+/** Horizontal fill, capped at 100% (a day can beat yesterday). */
+function Meter({ percent, label }: { percent: number; label: string }) {
+  return <span className="pf-meter" role="img" aria-label={label} title={label}><i style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} /></span>;
+}
+
+/** Today's hourly power so far; trailing empty hours are cut so the line ends at "now". */
+function MiniArea({ values }: { values: number[] }) {
+  let last = values.length - 1;
+  while (last > 0 && values[last] <= 0) last--;
+  const shown = values.slice(0, last + 1);
+  if (shown.length < 2) return null;
+  const max = Math.max(...shown) || 1;
+  const x = (i: number) => (i * 118) / 23 + 1;
+  const y = (v: number) => 30 - (v / max) * 26;
+  const line = shown.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("");
+  return (
+    <svg className="pf-mini" viewBox="0 0 120 32" preserveAspectRatio="none" aria-hidden>
+      <path d={`${line}L${x(last).toFixed(1)} 31L1 31Z`} className="area" />
+      <path d={line} className="line" />
+    </svg>
+  );
+}
+
+function MiniBars({ values, labels }: { values: number[]; labels: string[] }) {
+  const max = Math.max(...values) || 1;
+  const slot = 120 / values.length;
+  return (
+    <svg className="pf-mini" viewBox="0 0 120 32" preserveAspectRatio="none" aria-hidden>
+      {values.map((v, i) => {
+        const height = Math.max(1, (v / max) * 28);
+        return (
+          <rect key={labels[i]} x={i * slot + slot * 0.18} width={slot * 0.64} y={31 - height} height={height} rx={1.5} className={i === values.length - 1 ? "current" : undefined}>
+            <title>{`${labels[i]} · ${formatEnergy(v).join(" ")}`}</title>
+          </rect>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** One tick per active plant, coloured by status, worst first. */
+function StatusStrip({ plants }: { plants: PortfolioPlant[] }) {
+  const order: StatusClass[] = ["bad", "off", "warn", "ok"];
+  const rows = plants.filter((plant) => plant.isActive).sort((a, b) => order.indexOf(STATUS_CLASS[a.status]) - order.indexOf(STATUS_CLASS[b.status]));
+  return (
+    <span className="pf-strip">
+      {rows.map((plant) => <i key={plant.plantId} className={STATUS_CLASS[plant.status]} title={`${plant.name} · ${STATUS_LABEL[STATUS_CLASS[plant.status]]}`} />)}
+    </span>
+  );
+}
+
+/** Same grid as the loaded page, so nothing jumps when data lands. */
+function PortfolioSkeleton() {
+  const line = (width: string | number, height: number) => <span className="skeleton" style={{ width, height }} />;
+  return (
+    <div className="pf-skeleton" aria-hidden>
+      <div className="pf-kpis">
+        {[0, 1, 2, 3, 4].map((k) => <div key={k} className="card pf-kpi">{line("60%", 12)}{line("75%", 34)}{line("100%", 28)}{line("85%", 10)}</div>)}
+      </div>
+      <div className="pf-donuts">
+        {[0, 1, 2].map((k) => (
+          <div key={k} className="card"><div className="card-body pf-donut"><span className="skeleton round" style={{ width: 132, height: 132 }} /><span className="pf-skeleton-lines">{line("90%", 10)}{line("70%", 10)}{line("80%", 10)}</span></div></div>
+        ))}
+      </div>
+      <div className="pf-row">
+        <div className="card"><div className="card-body">{line("100%", 220)}</div></div>
+        <div className="card"><div className="card-body">{line("100%", 220)}</div></div>
+      </div>
     </div>
   );
 }

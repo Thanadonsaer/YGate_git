@@ -9,8 +9,8 @@ import {
   errorMessage,
   toDatetimeLocal,
 } from "../../lib/api";
+import { fetchAggregates } from "../../lib/telemetry-aggregate";
 import {
-  fetchRanges,
   loadRegisterCatalogs,
   pointMeta,
   type PointMeta,
@@ -181,7 +181,7 @@ export function EnergyAnalysisPage() {
     setError("");
     void (async () => {
       try {
-        const pages = await fetchRanges(
+        const pages = await fetchAggregates(
           plantId,
           activeDeviceIds,
           range.from,
@@ -192,14 +192,14 @@ export function EnergyAnalysisPage() {
           byDevice: Object.fromEntries(
             activeDeviceIds.map((id, index) => [
               id,
-              toSeries(pages[index].readings),
+              toSeries(pages[index]),
             ]),
           ),
-          truncated: pages.some((page) => page.truncated),
+          truncated: false,
         });
         if (compare) {
           const window = previousPeriod(range.from, range.to);
-          const before = await fetchRanges(
+          const before = await fetchAggregates(
             plantId,
             activeDeviceIds,
             window.from,
@@ -210,7 +210,7 @@ export function EnergyAnalysisPage() {
             Object.fromEntries(
               activeDeviceIds.map((id, index) => [
                 id,
-                toSeries(before[index].readings),
+                toSeries(before[index]),
               ]),
             ),
           );
@@ -516,7 +516,7 @@ export function EnergyAnalysisPage() {
       {error && <FormMessage>{error}</FormMessage>}
       {/* Also while the picker is still settling, otherwise the 400ms before a
           fetch starts reads as the click having done nothing. */}
-      {(loading || deviceIds.join() !== activeDeviceIds.join()) && <div className="analytics-loading" role="status" aria-live="polite"><RefreshCw className="spin" size={20} /> {t("กำลังโหลดข้อมูล...")}</div>}
+      {(loading || deviceIds.join() !== activeDeviceIds.join()) && <div className="analytics-loading" role="status" aria-live="polite"><span className="ts-loading-track" aria-hidden="true"><i /></span>{t("กำลังโหลดข้อมูล...")}</div>}
       {current.truncated && (
         <p className="ts-truncated">
           {t("ข้อมูลในช่วงนี้มากเกินไป แสดงเฉพาะส่วนล่าสุด — ลากบนกราฟเพื่อ zoom เข้าไปดูช่วงที่ต้องการ")}

@@ -192,9 +192,13 @@ export function PlatformShell({ children }: { children: ReactNode }) {
 
   if (loading) {
     return (
-      <main className="loading-screen" aria-label={t("กำลังโหลด")} suppressHydrationWarning>
-        <LivePulse state="connecting" className="loading-pulse" />
-        <span>YGATE Solar SCADA</span>
+      <main className="loading-screen" role="status" aria-label={t("กำลังโหลด")} suppressHydrationWarning>
+        <div className="boot">
+          <span className="boot-mark"><SunMedium size={30} aria-hidden /></span>
+          <strong>YGATE</strong>
+          <small>Solar SCADA</small>
+          <span className="boot-track" aria-hidden><i /></span>
+        </div>
       </main>
     );
   }
