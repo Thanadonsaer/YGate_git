@@ -51,7 +51,34 @@ func (s *Service) EnergyFlow(ctx context.Context, principal auth.Principal, plan
 	if err != nil {
 		return EnergyFlowConfig{}, err
 	}
-	return readEnergyFlow(ctx, s.pool, plant.ID)
+	config, err := readEnergyFlow(ctx, s.pool, plant.ID)
+	if err != nil || config.Configured {
+		return config, err
+	}
+	// Nothing saved yet: suggest PV = every active device's AC_POWER register
+	// (register roles, migration 000058). configured stays false, so the
+	// editor still asks someone to confirm; grid/load/ESS have no role to
+	// infer from and stay empty.
+	rows, err := s.pool.Query(ctx, `
+SELECT k.device_id::text, k.address_key
+FROM telemetry.device_role_key k
+JOIN plant.device d ON d.organization_id = k.organization_id AND d.id = k.device_id
+WHERE k.plant_id = $1 AND k.role = 'AC_POWER' AND d.is_active
+ORDER BY d.name, d.id`, plant.ID)
+	if err != nil {
+		return EnergyFlowConfig{}, fmt.Errorf("suggest energy flow: %w", err)
+	}
+	config.PV, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (EnergyFlowBinding, error) {
+		var binding EnergyFlowBinding
+		return binding, row.Scan(&binding.DeviceID, &binding.PointKey)
+	})
+	if err != nil {
+		return EnergyFlowConfig{}, fmt.Errorf("scan energy flow suggestion: %w", err)
+	}
+	if config.PV == nil {
+		config.PV = []EnergyFlowBinding{}
+	}
+	return config, nil
 }
 
 func (s *Service) UpdateEnergyFlow(ctx context.Context, principal auth.Principal, plantID string, input EnergyFlowConfig, sourceIP *netip.Addr) (EnergyFlowConfig, error) {

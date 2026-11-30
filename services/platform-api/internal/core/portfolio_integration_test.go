@@ -81,7 +81,7 @@ VALUES ($1,$2,$3,$4,$5,$6,$6,12)`, device, hour.at, org, plant, hour.kwh, hour.a
 
 	service := New(pool, gatewayhub.New())
 	principal := auth.Principal{UserID: mustUUID(t, admin), OrganizationID: mustUUID(t, org)}
-	summary, err := service.PortfolioSummary(ctx, principal, "Asia/Bangkok", time.Now())
+	summary, err := service.PortfolioSummary(ctx, principal, "Asia/Bangkok", nil, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,41 @@ VALUES ($1,$2,$3,$4,$5,$6,$6,12)`, device, hour.at, org, plant, hour.kwh, hour.a
 	if summary.SpecificYieldToday == nil || *summary.SpecificYieldToday != 1 {
 		t.Fatalf("specific yield=%v, want 1 kWh/kWp", summary.SpecificYieldToday)
 	}
-	if _, err = service.PortfolioSummary(ctx, principal, "Not/AZone", time.Now()); err != ErrInvalid {
+	if _, err = service.PortfolioSummary(ctx, principal, "Not/AZone", nil, time.Now()); err != ErrInvalid {
 		t.Fatalf("bad timezone err=%v, want ErrInvalid", err)
+	}
+
+	// Site filter: another plant's id matches nothing; a malformed id is rejected.
+	filtered, err := service.PortfolioSummary(ctx, principal, "Asia/Bangkok", []string{"60000000-0000-4000-8000-0000000000ff"}, time.Now())
+	if err != nil || len(filtered.Plants) != 0 || filtered.EnergyTodayKWh != 0 {
+		t.Fatalf("filtered=%+v err=%v, want no plants", filtered.Plants, err)
+	}
+	if _, err = service.PortfolioSummary(ctx, principal, "Asia/Bangkok", []string{"nope"}, time.Now()); err != ErrInvalid {
+		t.Fatalf("bad plant id err=%v, want ErrInvalid", err)
+	}
+
+	// Overnight the gateway only sends a heartbeat. With a 1h heartbeat a
+	// 50-minute-old delivery is still "reporting"; without a gateway link the
+	// 30-minute floor applies and it is not.
+	if _, err = pool.Exec(ctx, `UPDATE telemetry.raw_register_reading SET received_at = now() - interval '50 minutes' WHERE device_id = $1`, device); err != nil {
+		t.Fatal(err)
+	}
+	if summary, err = service.PortfolioSummary(ctx, principal, "Asia/Bangkok", nil, time.Now()); err != nil || summary.Plants[0].DevicesReporting != 0 {
+		t.Fatalf("no gateway link: reporting=%d err=%v, want 0", summary.Plants[0].DevicesReporting, err)
+	}
+	if _, err = pool.Exec(ctx, `UPDATE auth.middleware_client SET idle_heartbeat_seconds = 3600 WHERE id = $1`, gateway); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, `INSERT INTO middleware_gateway.middleware_plant(middleware_client_id, organization_id, plant_id) VALUES ($1, $2, $3)`, gateway, org, plant); err != nil {
+		t.Fatal(err)
+	}
+	if summary, err = service.PortfolioSummary(ctx, principal, "Asia/Bangkok", nil, time.Now()); err != nil || summary.Plants[0].DevicesReporting != 1 {
+		t.Fatalf("1h heartbeat: reporting=%d err=%v, want 1", summary.Plants[0].DevicesReporting, err)
+	}
+
+	// No saved energy flow: PV is suggested from the AC_POWER register role.
+	flow, err := service.EnergyFlow(ctx, principal, plant)
+	if err != nil || flow.Configured || len(flow.PV) != 1 || flow.PV[0].DeviceID != device || flow.PV[0].PointKey != "reg32080" {
+		t.Fatalf("flow=%+v err=%v, want one suggested reg32080 PV binding", flow, err)
 	}
 }

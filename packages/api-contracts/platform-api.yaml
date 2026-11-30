@@ -2565,7 +2565,7 @@ paths:
         - cookieAuth: []
       responses:
         "200":
-          description: Stored topology, or defaults with configured=false when none is saved yet
+          description: Stored topology, or with configured=false a suggestion (PV = every active device's AC_POWER register role) when none is saved yet
           content:
             application/json:
               schema:
@@ -3328,6 +3328,12 @@ paths:
             type: string
             default: Asia/Bangkok
           description: IANA timezone for "today" and the 7-day day boundaries
+        - name: plants
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Comma-separated plant ids; narrows the summary to these sites (default every readable plant)
       responses:
         "200":
           description: Portfolio summary
@@ -3336,7 +3342,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/PortfolioSummary"
         "400":
-          description: Unknown timezone
+          description: Unknown timezone or malformed plant id
         "401":
           description: Authentication required
         "403":

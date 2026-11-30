@@ -12,9 +12,11 @@ import (
 	"ygate/platform-api/internal/database/dbgen"
 )
 
-// A device with no delivery (received_at) for this long is not reporting.
-// The Middleware polls every 5 min, so 30 min means several missed polls.
-const portfolioSilentAfter = 30 * time.Minute
+// A device is "reporting" while its last delivery (received_at) is younger
+// than its gateway's idle heartbeat + poll interval + 10 min of slack, and
+// never less than 30 min. Overnight the Middleware skips unchanged readings
+// and only sends a heartbeat (default 30 min), so a flat 30 min cut-off
+// flagged every healthy plant as COMM_LOST at night.
 
 type PortfolioSummary struct {
 	GeneratedAt        time.Time        `json:"generatedAt"`
@@ -77,12 +79,18 @@ type HealthSignalList struct {
 const portfolioPlantsSQL = `
 SELECT p.id::text, p.code, p.name, p.latitude, p.longitude, p.is_active, p.installed_ac_kw::float8,
        (count(d.id) FILTER (WHERE d.is_active))::int,
-       (count(d.id) FILTER (WHERE d.is_active AND l.received_at >= $2))::int,
+       (count(d.id) FILTER (WHERE d.is_active AND l.received_at >= $2::timestamptz - gw.silent_after))::int,
        max(l.received_at) FILTER (WHERE d.is_active),
        COALESCE(sum(r.rated_kw) FILTER (WHERE d.is_active), 0)::float8,
-       COALESCE(sum(r.power_kw) FILTER (WHERE d.is_active AND l.received_at >= $2), 0)::float8,
-       (count(d.id) FILTER (WHERE d.is_active AND l.received_at >= $2 AND r.fault <> 0))::int
+       COALESCE(sum(r.power_kw) FILTER (WHERE d.is_active AND l.received_at >= $2::timestamptz - gw.silent_after), 0)::float8,
+       (count(d.id) FILTER (WHERE d.is_active AND l.received_at >= $2::timestamptz - gw.silent_after AND r.fault <> 0))::int
 FROM plant.plant p
+LEFT JOIN LATERAL (
+    SELECT make_interval(secs => greatest(1800, COALESCE(max(mc.idle_heartbeat_seconds + mc.poll_interval_seconds), 0) + 600)) AS silent_after
+    FROM middleware_gateway.middleware_plant mp
+    JOIN auth.middleware_client mc ON mc.id = mp.middleware_client_id
+    WHERE mp.plant_id = p.id
+) gw ON true
 LEFT JOIN plant.device d ON d.organization_id = p.organization_id AND d.plant_id = p.id
 LEFT JOIN telemetry.raw_register_reading_latest l ON l.organization_id = d.organization_id AND l.device_id = d.id
 LEFT JOIN LATERAL (
@@ -93,6 +101,7 @@ LEFT JOIN LATERAL (
     WHERE k.organization_id = d.organization_id AND k.device_id = d.id
 ) r ON true
 WHERE auth.has_permission($1, 'read', 'device', p.organization_id, p.id)
+  AND ($3::uuid[] IS NULL OR p.id = ANY($3))
 GROUP BY p.id
 ORDER BY p.name, p.id
 LIMIT 200`
@@ -103,6 +112,7 @@ FROM telemetry.device_hourly h
 JOIN plant.plant p ON p.organization_id = h.organization_id AND p.id = h.plant_id
 WHERE h.hour_start >= $3 AND h.hour_start < $4
   AND auth.has_permission($1, 'read', 'device', p.organization_id, p.id)
+  AND ($5::uuid[] IS NULL OR p.id = ANY($5))
 GROUP BY 1, 2`
 
 const portfolioHourlySQL = `
@@ -111,6 +121,7 @@ FROM telemetry.device_hourly h
 JOIN plant.plant p ON p.organization_id = h.organization_id AND p.id = h.plant_id
 WHERE h.hour_start >= $3 AND h.hour_start < $4 AND p.is_active
   AND auth.has_permission($1, 'read', 'device', p.organization_id, p.id)
+  AND ($5::uuid[] IS NULL OR p.id = ANY($5))
 GROUP BY 1, 2`
 
 const portfolioOpenAlarmsSQL = `
@@ -119,11 +130,23 @@ FROM alarm.alarm_event e
 JOIN plant.plant p ON p.id = e.plant_id
 WHERE e.cleared_at IS NULL
   AND auth.has_permission($1, 'read', 'alarm', p.organization_id, p.id)
+  AND ($2::uuid[] IS NULL OR p.id = ANY($2))
 GROUP BY e.plant_id`
 
-func (s *Service) PortfolioSummary(ctx context.Context, principal auth.Principal, timezone string, now time.Time) (PortfolioSummary, error) {
+// PortfolioSummary covers every plant the caller can read, or only plantIDs
+// when given (the page's site filter). Unknown or unauthorized ids simply
+// match nothing.
+func (s *Service) PortfolioSummary(ctx context.Context, principal auth.Principal, timezone string, plantIDs []string, now time.Time) (PortfolioSummary, error) {
 	if timezone == "" {
 		return PortfolioSummary{}, ErrInvalid
+	}
+	var only []pgtype.UUID // nil = no filter (SQL NULL)
+	for _, raw := range plantIDs {
+		id, err := parseUUID(raw)
+		if err != nil {
+			return PortfolioSummary{}, ErrInvalid
+		}
+		only = append(only, id)
 	}
 	location, err := time.LoadLocation(timezone)
 	if err != nil {
@@ -142,13 +165,13 @@ func (s *Service) PortfolioSummary(ctx context.Context, principal auth.Principal
 		GeneratedAt: now.UTC(), Timezone: timezone, Days: days,
 		HourlyTodayKW: make([]float64, 24), HourlyYesterdayKW: make([]float64, 24),
 	}
-	plants, err := s.portfolioPlants(ctx, principal.UserID, now.Add(-portfolioSilentAfter))
+	plants, err := s.portfolioPlants(ctx, principal.UserID, now, only)
 	if err != nil {
 		return PortfolioSummary{}, err
 	}
 
 	daily := map[string]map[string]float64{}
-	rows, err := s.pool.Query(ctx, portfolioDailySQL, principal.UserID, timezone, start, end)
+	rows, err := s.pool.Query(ctx, portfolioDailySQL, principal.UserID, timezone, start, end, only)
 	if err != nil {
 		return PortfolioSummary{}, fmt.Errorf("portfolio daily energy: %w", err)
 	}
@@ -166,7 +189,7 @@ func (s *Service) PortfolioSummary(ctx context.Context, principal auth.Principal
 	}
 	rows.Close()
 
-	rows, err = s.pool.Query(ctx, portfolioHourlySQL, principal.UserID, timezone, start.AddDate(0, 0, 5), end)
+	rows, err = s.pool.Query(ctx, portfolioHourlySQL, principal.UserID, timezone, start.AddDate(0, 0, 5), end, only)
 	if err != nil {
 		return PortfolioSummary{}, fmt.Errorf("portfolio hourly power: %w", err)
 	}
@@ -188,7 +211,7 @@ func (s *Service) PortfolioSummary(ctx context.Context, principal auth.Principal
 	rows.Close()
 
 	openAlarms := map[string]int{}
-	rows, err = s.pool.Query(ctx, portfolioOpenAlarmsSQL, principal.UserID)
+	rows, err = s.pool.Query(ctx, portfolioOpenAlarmsSQL, principal.UserID, only)
 	if err != nil {
 		return PortfolioSummary{}, fmt.Errorf("portfolio open alarms: %w", err)
 	}
@@ -253,15 +276,15 @@ func (s *Service) PortfolioSummary(ctx context.Context, principal auth.Principal
 // ponytail: computes the full summary; split out a lighter query if the bell's
 // poll shows up in DB load.
 func (s *Service) HealthSignals(ctx context.Context, principal auth.Principal, timezone string, now time.Time) (HealthSignalList, error) {
-	summary, err := s.PortfolioSummary(ctx, principal, timezone, now)
+	summary, err := s.PortfolioSummary(ctx, principal, timezone, nil, now)
 	if err != nil {
 		return HealthSignalList{}, err
 	}
 	return HealthSignalList{GeneratedAt: summary.GeneratedAt, Signals: summary.Signals}, nil
 }
 
-func (s *Service) portfolioPlants(ctx context.Context, userID pgtype.UUID, silentBefore time.Time) ([]PortfolioPlant, error) {
-	rows, err := s.pool.Query(ctx, portfolioPlantsSQL, userID, silentBefore)
+func (s *Service) portfolioPlants(ctx context.Context, userID pgtype.UUID, now time.Time, only []pgtype.UUID) ([]PortfolioPlant, error) {
+	rows, err := s.pool.Query(ctx, portfolioPlantsSQL, userID, now, only)
 	if err != nil {
 		return nil, fmt.Errorf("portfolio plants: %w", err)
 	}
