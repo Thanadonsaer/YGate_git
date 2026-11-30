@@ -28,6 +28,8 @@ type Config struct {
 	PublicBaseURL          string
 	TelemetryRetention     time.Duration
 	TelemetryRetentionScan time.Duration
+	RollupInterval         time.Duration
+	RollupRetention        time.Duration
 }
 
 func Load() (Config, error) {
@@ -64,6 +66,13 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.TelemetryRetentionScan, err = durationEnv("PLATFORM_TELEMETRY_RETENTION_SCAN", time.Hour); err != nil {
+		return Config{}, err
+	}
+	// Hourly rollups outlive raw telemetry so Portfolio Summary can show months.
+	if cfg.RollupInterval, err = durationEnv("PLATFORM_ROLLUP_INTERVAL", 5*time.Minute); err != nil {
+		return Config{}, err
+	}
+	if cfg.RollupRetention, err = durationEnv("PLATFORM_ROLLUP_RETENTION", 730*24*time.Hour); err != nil {
 		return Config{}, err
 	}
 	if cfg.PasswordResetTTL, err = durationEnv("PLATFORM_PASSWORD_RESET_TTL", 30*time.Minute); err != nil {

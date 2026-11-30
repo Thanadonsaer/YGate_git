@@ -21,6 +21,7 @@ import (
 	"ygate/platform-api/internal/ingestion"
 	"ygate/platform-api/internal/notify"
 	"ygate/platform-api/internal/retention"
+	"ygate/platform-api/internal/rollup"
 )
 
 var version = "dev"
@@ -61,6 +62,8 @@ func main() {
 	// Bounds telemetry growth; see migration 000040. Started before the server
 	// so the first sweep happens at boot, not an hour in.
 	go retention.Run(ctx, pool, cfg.TelemetryRetention, cfg.TelemetryRetentionScan)
+	// Hourly portfolio rollups (migration 000058); the first tick backfills.
+	go rollup.Run(ctx, pool, cfg.RollupInterval, cfg.RollupRetention)
 
 	server := &http.Server{
 		Addr:              cfg.ListenAddr,

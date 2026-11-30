@@ -135,6 +135,8 @@ func New(version string, ready func(context.Context) error, pool *pgxpool.Pool, 
 		mux.HandleFunc("GET /api/v1/plants/{plantId}/alarms/logbook", authenticated(pool, sessionIdleTimeout, false, listEventLogbookHandler(registryService)))
 		mux.HandleFunc("POST /api/v1/plants/{plantId}/alarms/logbook", authenticated(pool, sessionIdleTimeout, true, createEventLogbookHandler(registryService)))
 		mux.HandleFunc("GET /api/v1/dashboard/overview", authenticated(pool, sessionIdleTimeout, false, dashboardOverviewHandler(registryService)))
+		mux.HandleFunc("GET /api/v1/portfolio/summary", authenticated(pool, sessionIdleTimeout, false, portfolioSummaryHandler(registryService)))
+		mux.HandleFunc("GET /api/v1/health-signals", authenticated(pool, sessionIdleTimeout, false, healthSignalsHandler(registryService)))
 		mux.HandleFunc("POST /api/v1/reports/export", authenticated(pool, sessionIdleTimeout, false, exportReportHandler(registryService)))
 		mux.HandleFunc("GET /api/v1/scada/screens", authenticated(pool, sessionIdleTimeout, false, listScadaScreensHandler(registryService)))
 		mux.HandleFunc("POST /api/v1/scada/screens", authenticated(pool, sessionIdleTimeout, true, createScadaScreenHandler(registryService)))

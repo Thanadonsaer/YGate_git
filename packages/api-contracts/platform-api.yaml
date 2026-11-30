@@ -3314,6 +3314,59 @@ paths:
           description: Authentication required
         "403":
           description: Missing Device read permission
+  /api/v1/portfolio/summary:
+    get:
+      operationId: getPortfolioSummary
+      summary: Return permission-scoped portfolio KPIs, 24h power curves, 7-day energy per plant and health signals from telemetry.device_hourly
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: tz
+          in: query
+          required: false
+          schema:
+            type: string
+            default: Asia/Bangkok
+          description: IANA timezone for "today" and the 7-day day boundaries
+      responses:
+        "200":
+          description: Portfolio summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortfolioSummary"
+        "400":
+          description: Unknown timezone
+        "401":
+          description: Authentication required
+        "403":
+          description: Caller lacks device:read
+  /api/v1/health-signals:
+    get:
+      operationId: getHealthSignals
+      summary: Return the topbar bell's signals (communication lost, low performance, inverter fault, open alarms), danger first
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: tz
+          in: query
+          required: false
+          schema:
+            type: string
+            default: Asia/Bangkok
+      responses:
+        "200":
+          description: Active signals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSignalList"
+        "400":
+          description: Unknown timezone
+        "401":
+          description: Authentication required
+        "403":
+          description: Caller lacks device:read
   /api/v1/reports/export:
     post:
       operationId: exportReport
@@ -5732,6 +5785,68 @@ components:
         publishedVersion:
           type: integer
           minimum: 1
+    HealthSignal:
+      type: object
+      required: [kind, severity, plantId, plantName]
+      properties:
+        kind: { type: string, enum: [COMM_LOST, LOW_PERFORMANCE, INVERTER_FAULT, OPEN_ALARMS] }
+        severity: { type: string, enum: [danger, warning] }
+        plantId: { type: string, format: uuid }
+        plantName: { type: string }
+        count: { type: integer, description: Devices or alarms involved }
+        ratio: { type: number, description: Specific yield divided by the portfolio median (LOW_PERFORMANCE only) }
+    HealthSignalList:
+      type: object
+      required: [generatedAt, signals]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        signals: { type: array, items: { $ref: "#/components/schemas/HealthSignal" } }
+    PortfolioPlant:
+      type: object
+      required: [plantId, code, name, isActive, deviceCount, devicesReporting, faultDevices, capacitySource, powerNowKw, energyTodayKwh, energyYesterdayKwh, dailyKwh, status]
+      properties:
+        plantId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+        isActive: { type: boolean }
+        deviceCount: { type: integer }
+        devicesReporting: { type: integer }
+        faultDevices: { type: integer }
+        lastReceivedAt: { type: string, format: date-time, nullable: true }
+        capacityKw: { type: number, nullable: true }
+        capacitySource: { type: string, enum: [installed, rated_power, ""] }
+        powerNowKw: { type: number }
+        energyTodayKwh: { type: number }
+        energyYesterdayKwh: { type: number }
+        dailyKwh: { type: array, items: { type: number }, description: Aligned with PortfolioSummary.days }
+        specificYieldToday: { type: number, nullable: true }
+        yieldRatio: { type: number, nullable: true }
+        status: { type: string, enum: [OK, LOW, VERY_LOW, NO_DATA, NO_DEVICES, DISABLED] }
+    PortfolioSummary:
+      type: object
+      required: [generatedAt, timezone, days, energyTodayKwh, energyYesterdayKwh, energy7dKwh, powerNowKw, peakTodayKw, capacityKw, plantCount, plantsReporting, deviceCount, devicesReporting, hourlyTodayKw, hourlyYesterdayKw, plants, signals]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        timezone: { type: string }
+        days: { type: array, items: { type: string, format: date }, description: 7 local dates, oldest first; the last is today }
+        energyTodayKwh: { type: number }
+        energyYesterdayKwh: { type: number }
+        energy7dKwh: { type: number }
+        powerNowKw: { type: number }
+        peakTodayKw: { type: number }
+        peakTodayHour: { type: integer, nullable: true }
+        capacityKw: { type: number }
+        specificYieldToday: { type: number, nullable: true }
+        plantCount: { type: integer }
+        plantsReporting: { type: integer }
+        deviceCount: { type: integer }
+        devicesReporting: { type: integer }
+        hourlyTodayKw: { type: array, items: { type: number }, minItems: 24, maxItems: 24 }
+        hourlyYesterdayKw: { type: array, items: { type: number }, minItems: 24, maxItems: 24 }
+        plants: { type: array, items: { $ref: "#/components/schemas/PortfolioPlant" } }
+        signals: { type: array, items: { $ref: "#/components/schemas/HealthSignal" } }
     DashboardOverview:
       type: object
       additionalProperties: false

@@ -1,0 +1,105 @@
+package core
+
+import (
+	"context"
+	"os"
+	"testing"
+	"time"
+
+	"ygate/platform-api/internal/auth"
+	"ygate/platform-api/internal/gatewayhub"
+	"ygate/platform-api/internal/testdb"
+)
+
+func TestPortfolioSummaryAgainstPostgreSQL(t *testing.T) {
+	databaseURL := os.Getenv("PLATFORM_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("PLATFORM_TEST_DATABASE_URL is not set")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	pool := testdb.Disposable(t, ctx, databaseURL)
+
+	const (
+		org     = "60000000-0000-4000-8000-000000000001"
+		admin   = "60000000-0000-4000-8000-000000000011"
+		gateway = "60000000-0000-4000-8000-000000000002"
+		plant   = "60000000-0000-4000-8000-000000000003"
+		profile = "60000000-0000-4000-8000-000000000004"
+		device  = "60000000-0000-4000-8000-000000000005"
+		batch   = "60000000-0000-4000-8000-000000000006"
+	)
+	const setup = `
+INSERT INTO organization(id,code,name) VALUES ('` + org + `','PORTFOLIO','Portfolio Test');
+INSERT INTO auth.app_user(id,organization_id,email,display_name,password_hash)
+VALUES ('` + admin + `','` + org + `','admin@portfolio.invalid','Admin','unused');
+INSERT INTO auth.user_role(id,organization_id,user_id,role_id)
+VALUES ('60000000-0000-4000-8000-000000000021',NULL,'` + admin + `','00000000-0000-4000-8000-000000000201');
+INSERT INTO auth.middleware_client(id,organization_id,name,key_prefix,key_hash,auto_onboard)
+VALUES ('` + gateway + `','` + org + `','Portfolio Gateway','ygm_pppppppp','\x00'::bytea,true);
+INSERT INTO plant.plant(id,organization_id,code,name,timezone,latitude,longitude)
+VALUES ('` + plant + `','` + org + `','PF-PLANT','Portfolio Plant','Asia/Bangkok',13.7,100.5);
+INSERT INTO plant.register_profile(id,organization_id,name) VALUES ('` + profile + `','` + org + `','Portfolio Profile');
+INSERT INTO plant.register_profile_address(id,organization_id,profile_id,address_key,display_name,unit,scale,role) VALUES
+ (gen_random_uuid(),'` + org + `','` + profile + `','reg32080','Active power','W',1,'AC_POWER'),
+ (gen_random_uuid(),'` + org + `','` + profile + `','reg30075','Pmax','kW',1,'RATED_POWER');
+INSERT INTO plant.device_model(id,organization_id,manufacturer,model,device_type,register_profile_id)
+VALUES ('` + profile + `','` + org + `','Test','PF-1','Inverter','` + profile + `');
+INSERT INTO plant.device(id,organization_id,plant_id,device_model_id,external_id,name)
+VALUES ('` + device + `','` + org + `','` + plant + `','` + profile + `','PF-INV-1','Portfolio Inverter');
+INSERT INTO telemetry.telemetry_ingest_batch(id,organization_id,middleware_client_id,idempotency_key,payload_hash,received_at)
+VALUES ('` + batch + `','` + org + `','` + gateway + `','pf-batch','\x00'::bytea,now());
+`
+	if _, err := pool.Exec(ctx, setup); err != nil {
+		t.Fatal(err)
+	}
+
+	bangkok, _ := time.LoadLocation("Asia/Bangkok")
+	local := time.Now().In(bangkok)
+	todayNoon := time.Date(local.Year(), local.Month(), local.Day(), 12, 0, 0, 0, bangkok)
+	// Latest reading: 50 kW of a 100 kW inverter, received just now.
+	if _, err := pool.Exec(ctx, `
+INSERT INTO telemetry.raw_register_reading(
+    id,organization_id,plant_id,device_id,middleware_client_id,ingest_batch_id,
+    gateway_id,external_key,observed_at,register_address_map,parameter_count)
+VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,'GW-PF','pf-1',now() - interval '1 minute','{"32080": 50000, "30075": 100}'::jsonb,2)`,
+		org, plant, device, gateway, batch); err != nil {
+		t.Fatal(err)
+	}
+	// Two rollup hours "today" (local 12:00 and 13:00). They are inserted
+	// directly, so the test does not depend on the wall-clock hour.
+	for _, hour := range []struct {
+		at         time.Time
+		kwh, avgKW float64
+	}{{todayNoon, 40, 40}, {todayNoon.Add(time.Hour), 60, 60}} {
+		if _, err := pool.Exec(ctx, `
+INSERT INTO telemetry.device_hourly(device_id,hour_start,organization_id,plant_id,energy_kwh,power_avg_kw,power_max_kw,samples)
+VALUES ($1,$2,$3,$4,$5,$6,$6,12)`, device, hour.at, org, plant, hour.kwh, hour.avgKW); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	service := New(pool, gatewayhub.New())
+	principal := auth.Principal{UserID: mustUUID(t, admin), OrganizationID: mustUUID(t, org)}
+	summary, err := service.PortfolioSummary(ctx, principal, "Asia/Bangkok", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(summary.Plants) != 1 {
+		t.Fatalf("plants=%+v", summary.Plants)
+	}
+	p := summary.Plants[0]
+	if p.EnergyTodayKWh != 100 || p.CapacitySource != "rated_power" || p.CapacityKW == nil || *p.CapacityKW != 100 ||
+		p.PowerNowKW != 50 || p.DevicesReporting != 1 || p.Latitude == nil || *p.Latitude != 13.7 {
+		t.Fatalf("plant=%+v", p)
+	}
+	if summary.HourlyTodayKW[13] != 60 || summary.PeakTodayKW != 60 || summary.PeakTodayHour == nil || *summary.PeakTodayHour != 13 {
+		t.Fatalf("hourly=%v peak=%v@%v", summary.HourlyTodayKW, summary.PeakTodayKW, summary.PeakTodayHour)
+	}
+	if summary.SpecificYieldToday == nil || *summary.SpecificYieldToday != 1 {
+		t.Fatalf("specific yield=%v, want 1 kWh/kWp", summary.SpecificYieldToday)
+	}
+	if _, err = service.PortfolioSummary(ctx, principal, "Not/AZone", time.Now()); err != ErrInvalid {
+		t.Fatalf("bad timezone err=%v, want ErrInvalid", err)
+	}
+}
