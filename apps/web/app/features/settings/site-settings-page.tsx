@@ -10,6 +10,8 @@ import type { AccentColor, SiteSettings } from "../../lib/types";
 import { toast } from "../../components/ui/sonner";
 import { Button } from "../../components/ui/button";
 import { can } from "../../lib/permissions";
+import { t } from "../../lib/i18n";
+
 
 export function SiteSettingsPage() {
   const { siteSettings, updateSiteSettings, user } = usePlatformSession();
@@ -28,9 +30,9 @@ export function SiteSettingsPage() {
       updateSiteSettings(await apiJson<SiteSettings>("/api/v1/site-settings", {
         method: "PUT",
         body: { siteName, accentColor },
-        messages: { 403: "เฉพาะ Platform Admin เท่านั้นที่แก้ไข Site Branding ได้", default: "ไม่สามารถบันทึก Site Branding ได้" },
+        messages: { 403: t("เฉพาะ Platform Admin เท่านั้นที่แก้ไข Site Branding ได้"), default: t("ไม่สามารถบันทึก Site Branding ได้") },
       }));
-      toast.success("บันทึก Site Branding แล้ว");
+      toast.success(t("บันทึก Site Branding แล้ว"));
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -52,9 +54,9 @@ export function SiteSettingsPage() {
         headers: { "X-CSRF-Token": csrfToken() },
         body: form,
       });
-      if (!response.ok) throw new Error(response.status === 400 ? "ไฟล์ต้องเป็นรูปภาพ (png/jpeg/svg/webp/gif) ขนาดไม่เกิน 2 MB" : response.status === 403 ? "เฉพาะ Platform Admin เท่านั้นที่แก้ไข logo ได้" : "อัปโหลด logo ไม่สำเร็จ");
+      if (!response.ok) throw new Error(response.status === 400 ? t("ไฟล์ต้องเป็นรูปภาพ (png/jpeg/svg/webp/gif) ขนาดไม่เกิน 2 MB") : response.status === 403 ? t("เฉพาะ Platform Admin เท่านั้นที่แก้ไข logo ได้") : t("อัปโหลด logo ไม่สำเร็จ"));
       updateSiteSettings((await response.json()) as SiteSettings);
-      toast.success("อัปโหลด logo แล้ว");
+      toast.success(t("อัปโหลด logo แล้ว"));
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -66,8 +68,8 @@ export function SiteSettingsPage() {
     setLogoPending(true);
     setError("");
     try {
-      updateSiteSettings(await apiJson<SiteSettings>("/api/v1/site-settings/logo", { method: "DELETE", messages: { default: "ลบ logo ไม่สำเร็จ" } }));
-      toast.success("ลบ logo แล้ว");
+      updateSiteSettings(await apiJson<SiteSettings>("/api/v1/site-settings/logo", { method: "DELETE", messages: { default: t("ลบ logo ไม่สำเร็จ") } }));
+      toast.success(t("ลบ logo แล้ว"));
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -78,23 +80,23 @@ export function SiteSettingsPage() {
   return <div className="content settings-content">
     <div className="section-heading"><div><p>Site-wide</p><h2>Site Branding</h2></div></div>
     <section className="profile-card">
-      <header><Palette size={20} /><div><h3>โลโก้ ชื่อเว็บ และสีหลัก</h3><p>ใช้กับทุกหน้าในระบบ ทั้งหน้า Login และ Sidebar</p></div></header>
+      <header><Palette size={20} /><div><h3>{t("โลโก้ ชื่อเว็บ และสีหลัก")}</h3><p>{t("ใช้กับทุกหน้าในระบบ ทั้งหน้า Login และ Sidebar")}</p></div></header>
       <div className="settings-form-body">
         <div className="logo-preview">
           <span className="brand-mark">{siteSettings.logoUrl ? <img src={assetURL(siteSettings.logoUrl)} alt="" /> : <ImageIcon size={18} />}</span>
           {canUpdateSettings && <div className="logo-preview-actions">
-            <label className="secondary-button compact" style={{ cursor: "pointer" }} aria-label="อัปโหลด logo">
-              {logoPending ? "กำลังอัปโหลด..." : <><Upload size={15} /> อัปโหลด logo</>}
+            <label className="secondary-button compact" style={{ cursor: "pointer" }} aria-label={t("อัปโหลด logo")}>
+              {logoPending ? t("กำลังอัปโหลด...") : <><Upload size={15} /> {t("อัปโหลด logo")}</>}
               <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" disabled={logoPending} style={{ display: "none" }} onChange={(event) => void uploadLogo(event)} />
             </label>
-            {siteSettings.logoUrl && <Button type="button" variant="text" danger compact disabled={logoPending} onClick={() => void removeLogo()}><Trash2 size={15} /> ลบ logo</Button>}
-            <small>PNG/JPEG/SVG/WEBP/GIF ไม่เกิน 2 MB</small>
+            {siteSettings.logoUrl && <Button type="button" variant="text" danger compact disabled={logoPending} onClick={() => void removeLogo()}><Trash2 size={15} /> {t("ลบ logo")}</Button>}
+            <small>{t("PNG/JPEG/SVG/WEBP/GIF ไม่เกิน 2 MB")}</small>
           </div>}
         </div>
         <form className="plant-editor-form settings-form" onSubmit={submit}>
-          <label className="full-field">ชื่อเว็บไซต์<TextInput value={siteName} onChange={(event) => setSiteName(event.target.value)} maxLength={100} required disabled={!canUpdateSettings} /></label>
+          <label className="full-field">{t("ชื่อเว็บไซต์")}<TextInput value={siteName} onChange={(event) => setSiteName(event.target.value)} maxLength={100} required disabled={!canUpdateSettings} /></label>
           <div className="full-field">
-            <p className="field-label">สีหลักของเว็บ</p>
+            <p className="field-label">{t("สีหลักของเว็บ")}</p>
             <div className="accent-swatches">
               {(Object.keys(ACCENT_PRESETS) as AccentColor[]).map((key) => (
                 <Button variant="bare" type="button" key={key} className={accentColor === key ? "accent-swatch active" : "accent-swatch"} onClick={() => setAccentColor(key)} disabled={!canUpdateSettings}>
@@ -106,7 +108,7 @@ export function SiteSettingsPage() {
             </div>
           </div>
           {error && <FormMessage className="full-field">{error}</FormMessage>}
-          {canUpdateSettings && <div className="editor-actions full-field"><Button disabled={pending}><Save size={17} /> {pending ? "กำลังบันทึก" : "บันทึก"}</Button></div>}
+          {canUpdateSettings && <div className="editor-actions full-field"><Button disabled={pending}><Save size={17} /> {pending ? t("กำลังบันทึก") : t("บันทึก")}</Button></div>}
         </form>
       </div>
     </section>

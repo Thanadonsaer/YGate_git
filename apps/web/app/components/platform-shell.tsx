@@ -1,4 +1,5 @@
 "use client";
+
 import { LogOut, Menu, Moon, Sun, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, SunMedium, UserRound, X } from "lucide-react";
 import { Button } from "./ui/button";
 import Link from "next/link";
@@ -16,6 +17,7 @@ import { breadcrumbFor, navHrefFor, navigation, routeRequirement } from "../lib/
 import { hasPermission } from "../lib/permissions";
 import { useRealtimeSocket } from "../lib/realtime";
 import { applyAccentColor, currentTheme, setTheme, type Theme } from "../lib/theme";
+import { LANG, setLang } from "../lib/i18n";
 import type {
   AuthMode,
   ConnectionState,
@@ -26,6 +28,7 @@ import { AuthScreen } from "./auth-screen";
 import { CommandPalette, NavLink } from "./command-palette";
 import { LivePulse } from "./live-pulse";
 import { Toaster } from "./ui/sonner";
+import { t } from "../lib/i18n";
 
 
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -188,7 +191,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
 
   if (loading) {
     return (
-      <main className="loading-screen" aria-label="กำลังโหลด" suppressHydrationWarning>
+      <main className="loading-screen" aria-label={t("กำลังโหลด")} suppressHydrationWarning>
         <LivePulse state="connecting" className="loading-pulse" />
         <span>YGATE Solar SCADA</span>
       </main>
@@ -202,7 +205,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
         gatewayOnline={gatewayOnline}
         siteSettings={siteSettings}
         initialError={
-          sessionExpired ? "เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง" : ""
+          sessionExpired ? t("เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง") : ""
         }
         onModeChange={setAuthMode}
         onLogin={(nextUser) => {
@@ -232,9 +235,9 @@ export function PlatformShell({ children }: { children: ReactNode }) {
       <Toaster />
       <main className="app-shell" data-collapsed={collapsed}>
         {/* Sidebar on desktop, drawer on mobile. */}
-        <aside className={navOpen ? "sidebar sidebar-open" : "sidebar"} aria-label="เมนูหลัก">
+        <aside className={navOpen ? "sidebar sidebar-open" : "sidebar"} aria-label={t("เมนูหลัก")}>
           <Brand siteSettings={siteSettings} />
-          <Button variant="bare" className="mobile-close" onClick={() => setNavOpen(false)} title="ปิดเมนู" aria-label="ปิดเมนู"><X size={20} /></Button>
+          <Button variant="bare" className="mobile-close" onClick={() => setNavOpen(false)} title={t("ปิดเมนู")} aria-label={t("ปิดเมนู")}><X size={20} /></Button>
           <nav>
             {visibleNav.map(({ group, items }) => (
               <div className="nav-group" key={group}>
@@ -244,45 +247,49 @@ export function PlatformShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="sidebar-foot">
-            <Button variant="bare" className="collapse-button" onClick={toggleCollapsed} title={collapsed ? "ขยายเมนู" : "ย่อเมนู"} aria-label={collapsed ? "ขยายเมนู" : "ย่อเมนู"} aria-expanded={!collapsed}>
+            <Button variant="bare" className="collapse-button" onClick={toggleCollapsed} title={collapsed ? t("ขยายเมนู") : t("ย่อเมนู")} aria-label={collapsed ? t("ขยายเมนู") : t("ย่อเมนู")} aria-expanded={!collapsed}>
               {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
             </Button>
           </div>
         </aside>
-        {navOpen && <Button variant="bare" className="nav-scrim" onClick={() => setNavOpen(false)} aria-label="ปิดเมนู" />}
+        {navOpen && <Button variant="bare" className="nav-scrim" onClick={() => setNavOpen(false)} aria-label={t("ปิดเมนู")} />}
 
         <section className="workspace">
           <header className="topbar" ref={menusRef}>
-            <Button variant="bare" className="menu-button" onClick={() => setNavOpen(true)} title="เปิดเมนู" aria-label="เปิดเมนู"><Menu size={20} /></Button>
+            <Button variant="bare" className="menu-button" onClick={() => setNavOpen(true)} title={t("เปิดเมนู")} aria-label={t("เปิดเมนู")}><Menu size={20} /></Button>
             <ol className="breadcrumb" aria-label="Breadcrumb">
               {crumbs.map((crumb, index) => index === crumbs.length - 1
                 ? <li key={crumb.label} aria-current="page">{crumb.label}</li>
                 : <li key={crumb.label}>{crumb.href ? <Link href={crumb.href}>{crumb.label}</Link> : crumb.label}</li>)}
             </ol>
             <div className="topbar-actions">
-              <button type="button" className="search-trigger" onClick={() => setPaletteOpen(true)} aria-label="ค้นหาหน้า (Ctrl+K)">
-                <Search size={16} aria-hidden /><span>ค้นหาหน้า…</span><kbd>Ctrl K</kbd>
+              <button type="button" className="search-trigger" onClick={() => setPaletteOpen(true)} aria-label={t("ค้นหาหน้า (Ctrl+K)")}>
+                <Search size={16} aria-hidden /><span>{t("ค้นหาหน้า…")}</span><kbd>Ctrl K</kbd>
               </button>
               <div className={`live-chip ${liveState}`} role="status" title={`Realtime: ${liveState}`} aria-label={`Realtime: ${liveState}`}>
                 <LivePulse state={liveState} />
                 <span>{liveState === "connected" ? "Live" : liveState === "connecting" ? "Connecting" : "Offline"}</span>
               </div>
+              <div className="pref" role="group" aria-label={t("ภาษา")}>
+                <button type="button" lang="th" aria-pressed={LANG === "th"} onClick={() => LANG !== "th" && setLang("th")}>TH</button>
+                <button type="button" lang="en" aria-pressed={LANG === "en"} onClick={() => LANG !== "en" && setLang("en")}>EN</button>
+              </div>
               <button
                 type="button"
                 className="pref-button"
                 onClick={() => { const next = theme === "dark" ? "light" : "dark"; setTheme(next); setThemeState(next); }}
-                aria-label={theme === "dark" ? "เปลี่ยนเป็นโหมดสว่าง" : "เปลี่ยนเป็นโหมดมืด"}
-                title={theme === "dark" ? "โหมดสว่าง" : "โหมดมืด"}
+                aria-label={theme === "dark" ? t("เปลี่ยนเป็นโหมดสว่าง") : t("เปลี่ยนเป็นโหมดมืด")}
+                title={theme === "dark" ? t("โหมดสว่าง") : t("โหมดมืด")}
               >
                 {theme === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
               </button>
               <details className="user-menu" onToggle={(event) => { if (event.currentTarget.open) closeMenus(event.currentTarget); }}>
-                <summary aria-label="เมนูบัญชีผู้ใช้" title={user.displayName}><UserRound size={18} /></summary>
+                <summary aria-label={t("เมนูบัญชีผู้ใช้")} title={user.displayName}><UserRound size={18} /></summary>
                 <div className="menu-panel">
                   <div className="menu-head"><strong>{user.displayName}</strong><small>{user.email}</small></div>
                   <Link className="nav-item" href="/profile" onClick={() => closeMenus()}><UserRound size={16} aria-hidden /><span>My Profile</span></Link>
                   {hasPermission(user, "session:read") && <Link className="nav-item" href="/sessions" onClick={() => closeMenus()}><ShieldCheck size={16} aria-hidden /><span>My Sessions</span></Link>}
-                  <button type="button" className="nav-item danger" onClick={() => void logout()}><LogOut size={16} aria-hidden /><span>ออกจากระบบ</span></button>
+                  <button type="button" className="nav-item danger" onClick={() => void logout()}><LogOut size={16} aria-hidden /><span>{t("ออกจากระบบ")}</span></button>
                 </div>
               </details>
             </div>

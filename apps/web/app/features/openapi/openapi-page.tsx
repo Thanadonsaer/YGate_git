@@ -1,4 +1,5 @@
 "use client";
+
 import { Braces, Check, Copy, Download, FileCode2, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { SelectButton } from "primereact/selectbutton";
 import { Button } from "../../components/ui/button";
@@ -8,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { parse } from "yaml";
 import { inputClass } from "../../components/ui";
 import { api, errorMessage, csrfToken } from "../../lib/api";
+import { t } from "../../lib/i18n";
 
 
 type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
@@ -65,8 +67,8 @@ export function OpenAPIPage() {
     setError("");
     try {
       const response = await api("/api/v1/admin/openapi");
-      if (response.status === 403) throw new Error("บัญชีนี้ไม่มีสิทธิ์ดู OpenAPI");
-      if (!response.ok) throw new Error("ไม่สามารถโหลด OpenAPI contract ได้");
+      if (response.status === 403) throw new Error(t("บัญชีนี้ไม่มีสิทธิ์ดู OpenAPI"));
+      if (!response.ok) throw new Error(t("ไม่สามารถโหลด OpenAPI contract ได้"));
       setSource(await response.text());
     } catch (cause) {
       setError(errorMessage(cause));
@@ -95,7 +97,7 @@ export function OpenAPIPage() {
             method: currentMethod,
             path,
             operationId: operation.operationId ?? "-",
-            summary: operation.summary ?? "ไม่มีคำอธิบาย",
+            summary: operation.summary ?? t("ไม่มีคำอธิบาย"),
             tags: operation.tags ?? [],
             secured: Boolean(operation.security?.length),
             description: operation.description ?? "",
@@ -108,7 +110,7 @@ export function OpenAPIPage() {
       );
       return { document, operations, parseError: "" };
     } catch (cause) {
-      return { document: null, operations: [] as Operation[], parseError: cause instanceof Error ? cause.message : "YAML ไม่ถูกต้อง" };
+      return { document: null, operations: [] as Operation[], parseError: cause instanceof Error ? cause.message : t("YAML ไม่ถูกต้อง") };
     }
   }, [source]);
 
@@ -140,21 +142,21 @@ export function OpenAPIPage() {
         <div>
           <p>API contract registry</p>
           <h2>{parsed.document?.info?.title ?? "Platform API"}</h2>
-          <div className="header-meta">สำรวจ endpoint และดาวน์โหลด contract ที่ใช้งานอยู่</div>
+          <div className="header-meta">{t("สำรวจ endpoint และดาวน์โหลด contract ที่ใช้งานอยู่")}</div>
         </div>
         <div className="heading-actions">
-          <Button variant="icon" type="button" onClick={() => void loadDocument()} title="รีเฟรช Contract" aria-label="รีเฟรช Contract"><RefreshCw size={16} /></Button>
-          <Button type="button" onClick={download} disabled={!source}><Download size={16} /> ดาวน์โหลด YAML</Button>
+          <Button variant="icon" type="button" onClick={() => void loadDocument()} title={t("รีเฟรช Contract")} aria-label={t("รีเฟรช Contract")}><RefreshCw size={16} /></Button>
+          <Button type="button" onClick={download} disabled={!source}><Download size={16} /> {t("ดาวน์โหลด YAML")}</Button>
         </div>
       </div>
 
       {error && <FormMessage>{error}</FormMessage>}
-      {parsed.parseError && <FormMessage>อ่าน YAML ไม่สำเร็จ: {parsed.parseError}</FormMessage>}
+      {parsed.parseError && <FormMessage>{t("อ่าน YAML ไม่สำเร็จ:")} {parsed.parseError}</FormMessage>}
 
       <section className="grid gap-px overflow-hidden rounded-md border border-line bg-[var(--neutral-tint)] sm:grid-cols-3" aria-label="OpenAPI summary">
         <div className="bg-surface p-4"><span className="flex items-center gap-2 text-xs font-semibold text-ink-soft"><FileCode2 size={16} /> Specification</span><strong className="mt-2 block text-xl text-ink">OpenAPI {parsed.document?.openapi ?? "-"}</strong><small className="text-ink-soft">Version {parsed.document?.info?.version ?? "-"}</small></div>
         <div className="bg-surface p-4"><span className="flex items-center gap-2 text-xs font-semibold text-ink-soft"><Braces size={16} /> Operations</span><strong className="mt-2 block text-xl text-ink">{parsed.operations.length.toLocaleString()}</strong><small className="text-ink-soft">{Object.keys(parsed.document?.paths ?? {}).length.toLocaleString()} unique paths</small></div>
-        <div className="bg-surface p-4"><span className="flex items-center gap-2 text-xs font-semibold text-ink-soft"><ShieldCheck size={16} /> Security schemes</span><strong className="mt-2 block text-xl text-ink">{securitySchemeCount.toLocaleString()}</strong><small className="text-ink-soft">ประกาศใน contract</small></div>
+        <div className="bg-surface p-4"><span className="flex items-center gap-2 text-xs font-semibold text-ink-soft"><ShieldCheck size={16} /> Security schemes</span><strong className="mt-2 block text-xl text-ink">{securitySchemeCount.toLocaleString()}</strong><small className="text-ink-soft">{t("ประกาศใน contract")}</small></div>
       </section>
 
       <div className="border-b border-line">
@@ -169,15 +171,15 @@ export function OpenAPIPage() {
           <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
             <label className="relative min-w-0 xl:w-96">
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" size={17} />
-              <span className="sr-only">ค้นหา endpoint</span>
-              <TextInput className={`${inputClass} pl-9`} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ค้นหา path, operation ID, summary..." />
+              <span className="sr-only">{t("ค้นหา endpoint")}</span>
+              <TextInput className={`${inputClass} pl-9`} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("ค้นหา path, operation ID, summary...")} />
             </label>
             <SelectButton
               value={method}
               options={["all", ...methods]}
               allowEmpty={false}
               onChange={(event) => setMethod(event.value as HttpMethod | "all")}
-              aria-label="กรอง HTTP method"
+              aria-label={t("กรอง HTTP method")}
               pt={{
                 root: { className: "flex max-w-full overflow-x-auto rounded-md border border-line bg-surface p-1" },
                 button: (options: { context: { selected: boolean } }) => ({
@@ -211,17 +213,17 @@ export function OpenAPIPage() {
                 </div>
               </details>
             ))}
-            {loading && <div className="table-state">กำลังโหลด OpenAPI contract</div>}
-            {!loading && filtered.length === 0 && <div className="table-state">ไม่พบ endpoint ที่ตรงกับตัวกรอง</div>}
+            {loading && <div className="table-state">{t("กำลังโหลด OpenAPI contract")}</div>}
+            {!loading && filtered.length === 0 && <div className="table-state">{t("ไม่พบ endpoint ที่ตรงกับตัวกรอง")}</div>}
           </section>
         </>
       ) : (
         <section className="overflow-hidden rounded-md border border-line bg-slate-950">
           <div className="flex items-center justify-between border-b border-slate-700 px-4 py-2 text-xs font-semibold text-scada-ink">
             <span>platform-api.yaml</span>
-            <Button variant="bare" className="inline-flex items-center gap-2 rounded px-2 py-1 hover:bg-slate-800" type="button" onClick={() => void copy(source)} disabled={!source}>{copied === source ? <Check size={15} /> : <Copy size={15} />} คัดลอก</Button>
+            <Button variant="bare" className="inline-flex items-center gap-2 rounded px-2 py-1 hover:bg-slate-800" type="button" onClick={() => void copy(source)} disabled={!source}>{copied === source ? <Check size={15} /> : <Copy size={15} />} {t("คัดลอก")}</Button>
           </div>
-          <pre className="max-h-[65vh] overflow-auto p-4 text-xs leading-6 text-scada-ink font-mono">{source || "กำลังโหลด OpenAPI contract"}</pre>
+          <pre className="max-h-[65vh] overflow-auto p-4 text-xs leading-6 text-scada-ink font-mono">{source || t("กำลังโหลด OpenAPI contract")}</pre>
         </section>
       )}
     </div>
@@ -241,7 +243,7 @@ function OperationConsole({ operation }: { operation: Operation }) {
   const [error, setError] = useState("");
 
   async function execute() {
-    if (operation.method !== "get" && !window.confirm(`ส่ง ${operation.method.toUpperCase()} request จริงไปยัง ${operation.path}?`)) return;
+    if (operation.method !== "get" && !window.confirm(t("ส่ง {0} request จริงไปยัง {1}?", [operation.method.toUpperCase(), operation.path]))) return;
     setPending(true);
     setError("");
     setResult(null);
@@ -252,7 +254,7 @@ function OperationConsole({ operation }: { operation: Operation }) {
       for (const parameter of operation.parameters) {
         if (!parameter.name || !parameter.in) continue;
         const value = values[`${parameter.in}:${parameter.name}`]?.trim() ?? "";
-        if (parameter.required && !value) throw new Error(`กรุณาระบุ ${parameter.name}`);
+        if (parameter.required && !value) throw new Error(t("กรุณาระบุ {0}", [parameter.name]));
         if (!value) continue;
         if (parameter.in === "path") path = path.replaceAll(`{${parameter.name}}`, encodeURIComponent(value));
         if (parameter.in === "query") query.set(parameter.name, value);
@@ -267,7 +269,7 @@ function OperationConsole({ operation }: { operation: Operation }) {
       });
       setResult({ status: response.status, statusText: response.statusText, body: await response.text() });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "เรียก API ไม่สำเร็จ");
+      setError(cause instanceof Error ? cause.message : t("เรียก API ไม่สำเร็จ"));
     } finally {
       setPending(false);
     }
@@ -281,11 +283,11 @@ function OperationConsole({ operation }: { operation: Operation }) {
       {operation.responses != null && <SpecBlock title="Responses" value={operation.responses} />}
     </section>
     <section className="min-w-0 space-y-3 rounded-md border border-line bg-surface p-4">
-      <div><h4 className="font-semibold text-ink">Try it</h4><p className="text-xs text-ink-soft">ส่ง request ไปยัง Gateway ปัจจุบันด้วย session ของผู้ใช้</p></div>
+      <div><h4 className="font-semibold text-ink">Try it</h4><p className="text-xs text-ink-soft">{t("ส่ง request ไปยัง Gateway ปัจจุบันด้วย session ของผู้ใช้")}</p></div>
       {operation.parameters.map((parameter) => parameter.name && parameter.in ? <label key={`${parameter.in}:${parameter.name}`} className="block text-xs font-semibold text-ink-soft">{parameter.name} <span className="font-normal">({parameter.in}{parameter.required ? ", required" : ""})</span><TextInput className={`${inputClass} mt-1`} value={values[`${parameter.in}:${parameter.name}`] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [`${parameter.in}:${parameter.name}`]: event.target.value }))} /></label> : null)}
-      {operation.securityNames.includes("middlewareApiKey") && <label className="block text-xs font-semibold text-ink-soft">Middleware API Key<PasswordInput className={`${inputClass} mt-1`} autoComplete="off" value={middlewareKey} onChange={(event) => setMiddlewareKey(event.target.value)} placeholder="ใช้เฉพาะ request นี้และไม่บันทึก" /></label>}
+      {operation.securityNames.includes("middlewareApiKey") && <label className="block text-xs font-semibold text-ink-soft">Middleware API Key<PasswordInput className={`${inputClass} mt-1`} autoComplete="off" value={middlewareKey} onChange={(event) => setMiddlewareKey(event.target.value)} placeholder={t("ใช้เฉพาะ request นี้และไม่บันทึก")} /></label>}
       {operation.requestBody != null && <label className="block text-xs font-semibold text-ink-soft">JSON body<TextArea className="mt-1 min-h-36 w-full rounded-md border border-line bg-slate-950 p-3 font-mono text-xs text-scada-ink" value={body} onChange={(event) => setBody(event.target.value)} spellCheck={false} /></label>}
-      <Button variant="primary" type="button" onClick={() => void execute()} disabled={pending}>{pending ? "กำลังส่ง..." : "Execute"}</Button>
+      <Button variant="primary" type="button" onClick={() => void execute()} disabled={pending}>{pending ? t("กำลังส่ง...") : "Execute"}</Button>
       {error && <FormMessage>{error}</FormMessage>}
       {result && <div className="overflow-hidden rounded border border-line"><div className="bg-[var(--neutral-tint)] px-3 py-2 text-xs font-semibold">HTTP {result.status} {result.statusText}</div><pre className="max-h-72 overflow-auto whitespace-pre-wrap bg-slate-950 p-3 text-xs text-scada-ink font-mono">{result.body || "(empty response)"}</pre></div>}
     </section>

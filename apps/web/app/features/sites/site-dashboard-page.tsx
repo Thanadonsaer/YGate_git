@@ -1,4 +1,5 @@
 "use client";
+
 import { Activity, AlertTriangle, Bell, CheckCircle2, Clock, Cpu, Info, MapPin, PauseCircle, RefreshCw, Settings2, WifiOff, Zap, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,6 +17,7 @@ import type { AlarmEvent, DashboardOverview, DashboardPlantStatus, Plant } from 
 import { EnergyFlowDiagram, MODE_LABEL } from "./energy-flow-diagram";
 import { EnergyFlowEditor } from "./energy-flow-editor";
 import { formatEnergy, formatPower } from "./format";
+import { t } from "../../lib/i18n";
 
 
 export type SiteTab = "dashboard" | "devices" | "alarms";
@@ -25,11 +27,11 @@ function Badge({ tone, icon: Icon, children }: { tone: Tone; icon: LucideIcon; c
   return <span className={`badge badge-${tone}`}><Icon size={14} aria-hidden />{children}</span>;
 }
 const COMM: Record<DashboardPlantStatus["communicationStatus"], { label: string; tone: Tone; icon: LucideIcon }> = {
-  ONLINE: { label: "ปกติ", tone: "success", icon: CheckCircle2 },
-  DEGRADED: { label: "ไม่สมบูรณ์", tone: "warning", icon: AlertTriangle },
-  OFFLINE: { label: "ออฟไลน์", tone: "neutral", icon: WifiOff },
-  NO_DEVICES: { label: "ไม่มีอุปกรณ์", tone: "neutral", icon: Info },
-  DISABLED: { label: "ปิดใช้งาน", tone: "neutral", icon: PauseCircle },
+  ONLINE: { label: t("ปกติ"), tone: "success", icon: CheckCircle2 },
+  DEGRADED: { label: t("ไม่สมบูรณ์"), tone: "warning", icon: AlertTriangle },
+  OFFLINE: { label: t("ออฟไลน์"), tone: "neutral", icon: WifiOff },
+  NO_DEVICES: { label: t("ไม่มีอุปกรณ์"), tone: "neutral", icon: Info },
+  DISABLED: { label: t("ปิดใช้งาน"), tone: "neutral", icon: PauseCircle },
 };
 const SEVERITY: Record<AlarmEvent["severity"], { label: string; tone: Tone }> = {
   critical: { label: "Critical", tone: "danger" }, major: { label: "Major", tone: "danger" }, warning: { label: "Warning", tone: "warning" },
@@ -72,7 +74,7 @@ export function SiteDashboardPage({ siteId, tab }: { siteId: string; tab: SiteTa
     const base = `/api/v1/plants/${encodeURIComponent(siteId)}`;
     try {
       const [nextPlant, nextPlants, nextOverview, nextFlow, nextAlarms] = await Promise.all([
-        apiJson<Plant>(base, { messages: { 404: "ไม่พบไซต์นี้ หรือบัญชีนี้ไม่มีสิทธิ์เข้าถึง", default: "ไม่สามารถโหลดข้อมูลไซต์ได้" } }),
+        apiJson<Plant>(base, { messages: { 404: t("ไม่พบไซต์นี้ หรือบัญชีนี้ไม่มีสิทธิ์เข้าถึง"), default: t("ไม่สามารถโหลดข้อมูลไซต์ได้") } }),
         apiJson<Plant[]>("/api/v1/plants").catch(() => [] as Plant[]),
         apiJson<DashboardOverview>("/api/v1/dashboard/overview").catch(() => null),
         apiJson<EnergyFlowConfig>(`${base}/energy-flow`).catch(() => EMPTY_ENERGY_FLOW),
@@ -114,7 +116,7 @@ export function SiteDashboardPage({ siteId, tab }: { siteId: string; tab: SiteTa
     return (
       <div className="content">
         <FormMessage>{error}</FormMessage>
-        <Link className="secondary-button" href="/" style={{ marginTop: 16 }}>กลับไปภาพรวม</Link>
+        <Link className="secondary-button" href="/" style={{ marginTop: 16 }}>{t("กลับไปภาพรวม")}</Link>
       </div>
     );
   }
@@ -124,7 +126,7 @@ export function SiteDashboardPage({ siteId, tab }: { siteId: string; tab: SiteTa
   const capacityFactor = pvNode?.kw != null && plant?.installedAcKw ? calculateCapacityFactor(pvNode.kw, plant.installedAcKw) : null;
   const tabs: [SiteTab, string, LucideIcon, string][] = [
     ["dashboard", "Dashboard", Activity, ""],
-    ["devices", "อุปกรณ์", Cpu, "/devices"],
+    ["devices", t("อุปกรณ์"), Cpu, "/devices"],
     ...(canAlarms ? [["alarms", "Alarms", Bell, "/alarms"] as [SiteTab, string, LucideIcon, string]] : []),
   ];
 
@@ -133,24 +135,24 @@ export function SiteDashboardPage({ siteId, tab }: { siteId: string; tab: SiteTa
       <div className="section-heading">
         <div>
           <p>Site · {plant?.code ?? "…"}</p>
-          <h2>{plant?.name ?? "กำลังโหลด…"}</h2>
+          <h2>{plant?.name ?? t("กำลังโหลด…")}</h2>
           {plant && <div className="header-meta"><MapPin size={14} aria-hidden /> {plant.organizationName} · {plant.timezone}</div>}
         </div>
         <div className="heading-actions">
           {plants.length > 1 && (
             <Select value={siteId} onValueChange={(id) => router.push(`/sites/${id}${tabs.find(([key]) => key === tab)?.[3] ?? ""}`)}>
-              <SelectTrigger className="w-56" aria-label="เปลี่ยนไซต์"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-56" aria-label={t("เปลี่ยนไซต์")}><SelectValue /></SelectTrigger>
               <SelectContent>{plants.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent>
             </Select>
           )}
           {tab === "dashboard" && can(user, "plant", "update") && (
-            <Button variant="secondary" onClick={() => setEditing(true)}><Settings2 size={16} /> ตั้งค่า Energy flow</Button>
+            <Button variant="secondary" onClick={() => setEditing(true)}><Settings2 size={16} /> {t("ตั้งค่า Energy flow")}</Button>
           )}
-          <Button variant="icon" onClick={() => { void load(); telemetry.reload(); }} title="รีเฟรช" aria-label="รีเฟรชข้อมูลไซต์"><RefreshCw size={16} /></Button>
+          <Button variant="icon" onClick={() => { void load(); telemetry.reload(); }} title={t("รีเฟรช")} aria-label={t("รีเฟรชข้อมูลไซต์")}><RefreshCw size={16} /></Button>
         </div>
       </div>
 
-      <nav className="site-tabs" aria-label="หน้าของไซต์">
+      <nav className="site-tabs" aria-label={t("หน้าของไซต์")}>
         {tabs.map(([key, label, Icon, path]) => (
           <Link key={key} href={`/sites/${siteId}${path}`} aria-current={tab === key ? "page" : undefined}><Icon size={16} aria-hidden />{label}</Link>
         ))}
@@ -161,75 +163,75 @@ export function SiteDashboardPage({ siteId, tab }: { siteId: string; tab: SiteTa
 
       {tab === "dashboard" && (
         <>
-          <div className="status-strip" role="group" aria-label="สถานะไซต์">
+          <div className="status-strip" role="group" aria-label={t("สถานะไซต์")}>
             <div>
-              <span className="label">การสื่อสาร</span>
+              <span className="label">{t("การสื่อสาร")}</span>
               {comm ? <Badge tone={comm.tone} icon={comm.icon}>{comm.label}</Badge> : <span>—</span>}
               <span className={status?.communicationStatus === "ONLINE" ? "label" : "stale"}>
-                {status?.lastObservedAt ? `ข้อมูลล่าสุด ${formatDate(status.lastObservedAt)}` : "ยังไม่มีข้อมูล"}
+                {status?.lastObservedAt ? t("ข้อมูลล่าสุด {0}", [formatDate(status.lastObservedAt)]) : t("ยังไม่มีข้อมูล")}
               </span>
             </div>
             {essNode && (
-              <div><span className="label">สถานะ ESS</span><Badge tone={ESS_TONE[essNode.mode] ?? "neutral"} icon={essNode.state === "offline" ? WifiOff : Zap}>{MODE_LABEL[essNode.mode]}</Badge></div>
+              <div><span className="label">{t("สถานะ ESS")}</span><Badge tone={ESS_TONE[essNode.mode] ?? "neutral"} icon={essNode.state === "offline" ? WifiOff : Zap}>{MODE_LABEL[essNode.mode]}</Badge></div>
             )}
-            {status && <div><span className="label">อุปกรณ์รายงาน</span><b>{status.reportingDeviceCount}/{status.activeDeviceCount}</b></div>}
-            <div className="right"><span className="label">ทำงานปลอดภัยต่อเนื่อง</span><b>—</b><span className="label">ยังไม่มีบันทึก</span></div>
+            {status && <div><span className="label">{t("อุปกรณ์รายงาน")}</span><b>{status.reportingDeviceCount}/{status.activeDeviceCount}</b></div>}
+            <div className="right"><span className="label">{t("ทำงานปลอดภัยต่อเนื่อง")}</span><b>—</b><span className="label">{t("ยังไม่มีบันทึก")}</span></div>
           </div>
 
           <div className="site-hero">
             <section className="card flow-card" aria-labelledby="flow-title">
               <div className="card-head">
-                <h2 id="flow-title">Energy flow สด</h2>
-                <span className="header-meta">{flowPaused ? <><AlertTriangle size={14} aria-hidden /> หยุดแสดง flow · ข้อมูลค้าง</> : <><Clock size={14} aria-hidden /> อัปเดตอัตโนมัติ</>}</span>
+                <h2 id="flow-title">{t("Energy flow สด")}</h2>
+                <span className="header-meta">{flowPaused ? <><AlertTriangle size={14} aria-hidden /> {t("หยุดแสดง flow · ข้อมูลค้าง")}</> : <><Clock size={14} aria-hidden /> {t("อัปเดตอัตโนมัติ")}</>}</span>
               </div>
               {hasFlowNodes(flowConfig) ? (
                 <EnergyFlowDiagram nodes={nodes} paused={flowPaused} />
               ) : (
                 <div className="table-state">
                   <div style={{ display: "grid", gap: 8, justifyItems: "center" }}>
-                    <strong>ยังไม่ได้ตั้งค่า Energy flow</strong>
-                    <span>ระบุว่าจุดวัดไหนคือ PV, โหลด, Grid และแบตเตอรี่ของไซต์นี้ แผนภาพจึงจะแสดงค่าจริง</span>
-                    {can(user, "plant", "update") && <Button variant="secondary" size="sm" onClick={() => setEditing(true)}><Settings2 size={16} /> ตั้งค่าตอนนี้</Button>}
+                    <strong>{t("ยังไม่ได้ตั้งค่า Energy flow")}</strong>
+                    <span>{t("ระบุว่าจุดวัดไหนคือ PV, โหลด, Grid และแบตเตอรี่ของไซต์นี้ แผนภาพจึงจะแสดงค่าจริง")}</span>
+                    {can(user, "plant", "update") && <Button variant="secondary" size="sm" onClick={() => setEditing(true)}><Settings2 size={16} /> {t("ตั้งค่าตอนนี้")}</Button>}
                   </div>
                 </div>
               )}
             </section>
             <section className="card kpi-card" aria-labelledby="kpi-title">
-              <div className="card-head"><h2 id="kpi-title">ประสิทธิภาพไซต์</h2></div>
+              <div className="card-head"><h2 id="kpi-title">{t("ประสิทธิภาพไซต์")}</h2></div>
               <div className="card-body">
                 <div className="kpi-group">
-                  <h3>การผลิต</h3>
+                  <h3>{t("การผลิต")}</h3>
                   <div className="kpi-grid">
-                    <Metric label="กำลังผลิต PV ตอนนี้" value={pvValue} unit={pvUnit} note={pvNode ? undefined : "ยังไม่ได้ผูกจุดวัด PV"} />
-                    <Metric label="Capacity factor" value={capacityFactor == null ? "—" : capacityFactor.toFixed(1)} unit={capacityFactor == null ? undefined : "%"} note="เทียบกับกำลังติดตั้ง AC" />
-                    <Metric label="กำลังติดตั้ง DC" value={plant?.installedDcKw != null ? plant.installedDcKw.toLocaleString("en-US") : "—"} unit={plant?.installedDcKw != null ? "kWp" : undefined} />
-                    <Metric label="กำลังติดตั้ง AC" value={plant?.installedAcKw != null ? plant.installedAcKw.toLocaleString("en-US") : "—"} unit={plant?.installedAcKw != null ? "kW" : undefined} />
+                    <Metric label={t("กำลังผลิต PV ตอนนี้")} value={pvValue} unit={pvUnit} note={pvNode ? undefined : t("ยังไม่ได้ผูกจุดวัด PV")} />
+                    <Metric label="Capacity factor" value={capacityFactor == null ? "—" : capacityFactor.toFixed(1)} unit={capacityFactor == null ? undefined : "%"} note={t("เทียบกับกำลังติดตั้ง AC")} />
+                    <Metric label={t("กำลังติดตั้ง DC")} value={plant?.installedDcKw != null ? plant.installedDcKw.toLocaleString("en-US") : "—"} unit={plant?.installedDcKw != null ? "kWp" : undefined} />
+                    <Metric label={t("กำลังติดตั้ง AC")} value={plant?.installedAcKw != null ? plant.installedAcKw.toLocaleString("en-US") : "—"} unit={plant?.installedAcKw != null ? "kW" : undefined} />
                   </div>
                 </div>
                 {essNode && (
                   <div className="kpi-group">
-                    <h3>แบตเตอรี่ (ESS)</h3>
+                    <h3>{t("แบตเตอรี่ (ESS)")}</h3>
                     <div className="kpi-grid">
                       <Metric label="SOC" value={essNode.socPercent == null ? "—" : String(Math.round(essNode.socPercent))} unit={essNode.socPercent == null ? undefined : "%"} />
-                      <Metric label="พลังงานที่เก็บอยู่" value={formatEnergy(essNode.storedKWh)[0]} unit={formatEnergy(essNode.storedKWh)[1]} note="ค่าที่อุปกรณ์รายงาน" />
+                      <Metric label={t("พลังงานที่เก็บอยู่")} value={formatEnergy(essNode.storedKWh)[0]} unit={formatEnergy(essNode.storedKWh)[1]} note={t("ค่าที่อุปกรณ์รายงาน")} />
                     </div>
                   </div>
                 )}
                 <div className="kpi-group">
-                  <h3>อุปกรณ์</h3>
+                  <h3>{t("อุปกรณ์")}</h3>
                   <div className="kpi-grid">
-                    <Metric label="รายงานข้อมูล" value={status ? `${status.reportingDeviceCount}` : "—"} unit={status ? `/ ${status.activeDeviceCount}` : undefined} />
-                    <Metric label="Alarm ที่ยังเปิดอยู่" value={canAlarms ? String(openAlarms.length) : "—"} />
+                    <Metric label={t("รายงานข้อมูล")} value={status ? `${status.reportingDeviceCount}` : "—"} unit={status ? `/ ${status.activeDeviceCount}` : undefined} />
+                    <Metric label={t("Alarm ที่ยังเปิดอยู่")} value={canAlarms ? String(openAlarms.length) : "—"} />
                   </div>
                 </div>
-                <p className="kpi-footnote">Power factor, พลังงานสะสม ESS และรายได้ จะแสดงเมื่อมีแหล่งข้อมูลจาก backend (ยังไม่ประมาณค่าเอง)</p>
+                <p className="kpi-footnote">{t("Power factor, พลังงานสะสม ESS และรายได้ จะแสดงเมื่อมีแหล่งข้อมูลจาก backend (ยังไม่ประมาณค่าเอง)")}</p>
               </div>
             </section>
           </div>
 
           {canAlarms && (
             <section className="card" aria-labelledby="ra-title">
-              <div className="card-head"><h2 id="ra-title">Alarm ล่าสุด</h2><Link className="text-link" href={`/sites/${siteId}/alarms`}>ดูทั้งหมด</Link></div>
+              <div className="card-head"><h2 id="ra-title">{t("Alarm ล่าสุด")}</h2><Link className="text-link" href={`/sites/${siteId}/alarms`}>{t("ดูทั้งหมด")}</Link></div>
               <AlarmTable events={alarms.slice(0, 5)} deviceName={deviceName} />
             </section>
           )}
@@ -240,9 +242,9 @@ export function SiteDashboardPage({ siteId, tab }: { siteId: string; tab: SiteTa
         <section className="card">
           <div className="table-wrap">
             <table className="simple-table">
-              <thead><tr><th>อุปกรณ์</th><th>ประเภท</th><th>Model</th><th>สถานะ</th><th>ข้อมูลล่าสุด</th></tr></thead>
+              <thead><tr><th>{t("อุปกรณ์")}</th><th>{t("ประเภท")}</th><th>Model</th><th>{t("สถานะ")}</th><th>{t("ข้อมูลล่าสุด")}</th></tr></thead>
               <tbody>
-                {telemetry.devices.length === 0 && <tr><td colSpan={5} className="table-state">{telemetry.loading ? "กำลังโหลดข้อมูล" : "ไซต์นี้ยังไม่มีอุปกรณ์"}</td></tr>}
+                {telemetry.devices.length === 0 && <tr><td colSpan={5} className="table-state">{telemetry.loading ? t("กำลังโหลดข้อมูล") : t("ไซต์นี้ยังไม่มีอุปกรณ์")}</td></tr>}
                 {telemetry.devices.map((device) => {
                   const reading = telemetry.latestByDevice[device.id];
                   const fresh = reading && now - Date.parse(reading.observedAt) <= staleAfterMs;
@@ -251,7 +253,7 @@ export function SiteDashboardPage({ siteId, tab }: { siteId: string; tab: SiteTa
                       <td><strong>{device.name}</strong><span className="sub">{device.externalId}</span></td>
                       <td>{device.deviceType}</td>
                       <td>{device.manufacturer} {device.model}</td>
-                      <td>{!device.isActive ? <Badge tone="neutral" icon={PauseCircle}>ปิดใช้งาน</Badge> : fresh ? <Badge tone="success" icon={CheckCircle2}>ออนไลน์</Badge> : <Badge tone="neutral" icon={WifiOff}>{reading ? "ข้อมูลค้าง" : "ไม่มีข้อมูล"}</Badge>}</td>
+                      <td>{!device.isActive ? <Badge tone="neutral" icon={PauseCircle}>{t("ปิดใช้งาน")}</Badge> : fresh ? <Badge tone="success" icon={CheckCircle2}>{t("ออนไลน์")}</Badge> : <Badge tone="neutral" icon={WifiOff}>{reading ? t("ข้อมูลค้าง") : t("ไม่มีข้อมูล")}</Badge>}</td>
                       <td className={fresh ? undefined : "stale"}>{reading ? formatDate(reading.observedAt) : "—"}</td>
                     </tr>
                   );
@@ -264,7 +266,7 @@ export function SiteDashboardPage({ siteId, tab }: { siteId: string; tab: SiteTa
 
       {tab === "alarms" && canAlarms && (
         <section className="card">
-          <div className="card-head"><h2>Alarm ของไซต์นี้</h2><Link className="text-link" href="/alarms">จัดการใน Alarms & Event Logbook</Link></div>
+          <div className="card-head"><h2>{t("Alarm ของไซต์นี้")}</h2><Link className="text-link" href="/alarms">{t("จัดการใน Alarms & Event Logbook")}</Link></div>
           <AlarmTable events={alarms} deviceName={deviceName} />
         </section>
       )}
@@ -284,18 +286,18 @@ export function SiteDashboardPage({ siteId, tab }: { siteId: string; tab: SiteTa
 }
 
 function AlarmTable({ events, deviceName }: { events: AlarmEvent[]; deviceName: (id: string) => string }) {
-  if (events.length === 0) return <div className="table-state">ไม่มี Alarm ของไซต์นี้</div>;
+  if (events.length === 0) return <div className="table-state">{t("ไม่มี Alarm ของไซต์นี้")}</div>;
   return (
     <div className="table-wrap">
       <table className="simple-table">
-        <thead><tr><th>เวลา</th><th>อุปกรณ์</th><th>Severity</th><th>สถานะ</th></tr></thead>
+        <thead><tr><th>{t("เวลา")}</th><th>{t("อุปกรณ์")}</th><th>Severity</th><th>{t("สถานะ")}</th></tr></thead>
         <tbody>
           {events.map((event) => (
             <tr key={event.id}>
               <td>{formatDate(event.breachedAt)}</td>
               <td><strong>{deviceName(event.deviceId)}</strong>{event.registerSnapshot && <span className="sub">{event.registerSnapshot.displayValue}</span>}</td>
               <td><Badge tone={SEVERITY[event.severity].tone} icon={AlertTriangle}>{SEVERITY[event.severity].label}</Badge></td>
-              <td>{event.clearedAt ? <Badge tone="success" icon={CheckCircle2}>หายแล้ว</Badge> : event.acknowledgedAt ? <Badge tone="neutral" icon={CheckCircle2}>รับทราบแล้ว</Badge> : <Badge tone="danger" icon={Bell}>ยังเกิดอยู่</Badge>}</td>
+              <td>{event.clearedAt ? <Badge tone="success" icon={CheckCircle2}>{t("หายแล้ว")}</Badge> : event.acknowledgedAt ? <Badge tone="neutral" icon={CheckCircle2}>{t("รับทราบแล้ว")}</Badge> : <Badge tone="danger" icon={Bell}>{t("ยังเกิดอยู่")}</Badge>}</td>
             </tr>
           ))}
         </tbody>

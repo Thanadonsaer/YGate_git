@@ -5,6 +5,7 @@ import { Dropdown } from "primereact/dropdown";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { collectByType } from "./collect-children";
 import { cn } from "../../lib/cn";
+import { t } from "../../lib/i18n";
 
 function SelectValue(_props: { placeholder?: string }) {
   return null;
@@ -79,7 +80,7 @@ function Select({
       // just noise; it earns its place once the list stops fitting on screen.
       filter={options.length > 7}
       filterBy="label"
-      filterPlaceholder="ค้นหา..."
+      filterPlaceholder={t("ค้นหา...")}
       resetFilterOnHide
       // filterIcon={<Search size={14} />}
       value={value}

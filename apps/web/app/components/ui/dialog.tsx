@@ -4,6 +4,7 @@ import * as React from "react";
 import { Dialog as PrimeDialog } from "primereact/dialog";
 import { X } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { t } from "../../lib/i18n";
 
 type DialogContextValue = { onOpenChange?: (open: boolean) => void };
 const DialogContext = React.createContext<DialogContextValue>({});
@@ -49,8 +50,8 @@ function DialogContent({
           type="button"
           onClick={() => onOpenChange?.(false)}
           className="absolute right-4 top-4 rounded-[var(--radius-sm)] p-1.5 text-ink-soft transition hover:bg-canvas focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-          aria-label="ปิด"
-          title="ปิด"
+          aria-label={t("ปิด")}
+          title={t("ปิด")}
         >
           <X size={18} />
         </button>

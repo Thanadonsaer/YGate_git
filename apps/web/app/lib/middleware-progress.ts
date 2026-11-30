@@ -1,3 +1,5 @@
+
+import { t } from "./i18n.ts";
 export type MiddlewareProgressState = {
   uploading: boolean;
   staging: boolean;
@@ -35,10 +37,10 @@ export function estimateRemainingMs(items: Array<{ status: string; durationMs?: 
 }
 
 export function middlewareProgressLabel(state: MiddlewareProgressState): string | null {
-  if (state.uploading) return "กำลัง Upload patch...";
-  if (state.staging) return "กำลังส่งไปยัง Middleware...";
-  if (state.applying) return "กำลัง Apply patch...";
-  if (state.rollingBack) return "กำลัง Rollback...";
-  if (state.restarting) return "กำลัง Restart service...";
+  if (state.uploading) return t("กำลัง Upload patch...");
+  if (state.staging) return t("กำลังส่งไปยัง Middleware...");
+  if (state.applying) return t("กำลัง Apply patch...");
+  if (state.rollingBack) return t("กำลัง Rollback...");
+  if (state.restarting) return t("กำลัง Restart service...");
   return null;
 }

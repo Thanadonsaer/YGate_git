@@ -3,11 +3,12 @@
 import { Battery, Building2, Sun, UtilityPole, type LucideIcon } from "lucide-react";
 import type { FlowMode, FlowNode, FlowNodeKey } from "../../lib/energy-flow";
 import { formatEnergy, formatPower } from "./format";
+import { t } from "../../lib/i18n";
 
-export const NODE_LABEL: Record<FlowNodeKey, string> = { load: "อาคาร / โหลด", pv: "Solar PV", ess: "แบตเตอรี่ (ESS)", grid: "การไฟฟ้า (Grid)" };
+export const NODE_LABEL: Record<FlowNodeKey, string> = { load: t("อาคาร / โหลด"), pv: "Solar PV", ess: t("แบตเตอรี่ (ESS)"), grid: t("การไฟฟ้า (Grid)") };
 export const MODE_LABEL: Record<FlowMode, string> = {
-  consuming: "กำลังใช้ไฟ", generating: "กำลังผลิต", import: "ซื้อไฟ (Import)", export: "ขายไฟ (Export)",
-  charging: "กำลังชาร์จ", discharging: "กำลังจ่ายไฟ", standby: "สแตนด์บาย", idle: "ไม่มีการไหล", offline: "ไม่มีข้อมูล",
+  consuming: t("กำลังใช้ไฟ"), generating: t("กำลังผลิต"), import: t("ซื้อไฟ (Import)"), export: t("ขายไฟ (Export)"),
+  charging: t("กำลังชาร์จ"), discharging: t("กำลังจ่ายไฟ"), standby: t("สแตนด์บาย"), idle: t("ไม่มีการไหล"), offline: t("ไม่มีข้อมูล"),
 };
 const ICON: Record<FlowNodeKey, LucideIcon> = { load: Building2, pv: Sun, ess: Battery, grid: UtilityPole };
 
@@ -53,7 +54,7 @@ function NodeText({ node }: { node: FlowNode }) {
   const g = GEOM[node.key];
   const [value, unit] = formatPower(node.kw);
   const extra = node.key === "ess" && (node.socPercent !== undefined || node.storedKWh !== undefined)
-    ? [node.socPercent !== undefined && `SOC ${node.socPercent == null ? "—" : `${Math.round(node.socPercent)}%`}`, node.storedKWh !== undefined && `${formatEnergy(node.storedKWh).join(" ")} ที่เก็บอยู่`].filter(Boolean).join(" · ")
+    ? [node.socPercent !== undefined && `SOC ${node.socPercent == null ? "—" : `${Math.round(node.socPercent)}%`}`, node.storedKWh !== undefined && t("{0} ที่เก็บอยู่", [formatEnergy(node.storedKWh).join(" ")])].filter(Boolean).join(" · ")
     : "";
   return (
     <>
@@ -69,7 +70,7 @@ function NodeText({ node }: { node: FlowNode }) {
 }
 
 export function EnergyFlowDiagram({ nodes, paused }: { nodes: FlowNode[]; paused: boolean }) {
-  const summary = nodes.map((n) => `${NODE_LABEL[n.key]}: ${n.kw == null ? "ไม่มีข้อมูล" : formatPower(n.kw).join(" ")} ${MODE_LABEL[n.mode]}`).join("; ");
+  const summary = nodes.map((n) => `${NODE_LABEL[n.key]}: ${n.kw == null ? t("ไม่มีข้อมูล") : formatPower(n.kw).join(" ")} ${MODE_LABEL[n.mode]}`).join("; ");
   return (
     <div className={paused ? "flow-paused" : undefined}>
       <svg className="flow-svg" viewBox="0 0 640 400" role="img" aria-label={summary}>
@@ -80,7 +81,7 @@ export function EnergyFlowDiagram({ nodes, paused }: { nodes: FlowNode[]; paused
         </defs>
         {nodes.map((n) => <FlowPath key={n.key} node={n} />)}
         <rect x={240} y={208} width={160} height={44} rx={22} fill="var(--surface)" stroke="var(--line)" strokeWidth={2} />
-        <text x={320} y={235} textAnchor="middle" fontSize={12} fontWeight={500} fill="var(--muted)">ตู้จ่ายไฟ AC</text>
+        <text x={320} y={235} textAnchor="middle" fontSize={12} fontWeight={500} fill="var(--muted)">{t("ตู้จ่ายไฟ AC")}</text>
         {nodes.map((n) => <NodeArt key={n.key} node={n} />)}
         {nodes.map((n) => <NodeText key={n.key} node={n} />)}
       </svg>
@@ -96,7 +97,7 @@ export function EnergyFlowDiagram({ nodes, paused }: { nodes: FlowNode[]; paused
                 <strong>{NODE_LABEL[n.key]}</strong>
                 <small>
                   {MODE_LABEL[n.mode]}
-                  {n.state === "active" && (n.toBus ? " · จ่ายเข้า bus →" : " · ← รับจาก bus")}
+                  {n.state === "active" && (n.toBus ? t(" · จ่ายเข้า bus →") : t(" · ← รับจาก bus"))}
                   {n.key === "ess" && n.socPercent != null && ` · SOC ${Math.round(n.socPercent)}%`}
                 </small>
               </div>
@@ -106,9 +107,9 @@ export function EnergyFlowDiagram({ nodes, paused }: { nodes: FlowNode[]; paused
         })}
       </ul>
       <div className="flow-legend">
-        <span><i style={{ borderColor: "var(--action)" }} />Flow ที่ active (ทิศตามค่าที่วัดได้)</span>
+        <span><i style={{ borderColor: "var(--action)" }} />{t("Flow ที่ active (ทิศตามค่าที่วัดได้)")}</span>
         <span><i style={{ borderColor: "var(--inactive-flow)" }} />Idle</span>
-        <span><i style={{ borderColor: "var(--neutral)", borderTopStyle: "dashed" }} />ออฟไลน์ / ข้อมูลค้าง</span>
+        <span><i style={{ borderColor: "var(--neutral)", borderTopStyle: "dashed" }} />{t("ออฟไลน์ / ข้อมูลค้าง")}</span>
       </div>
     </div>
   );

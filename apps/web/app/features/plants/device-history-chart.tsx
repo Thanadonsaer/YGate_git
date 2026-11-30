@@ -1,4 +1,5 @@
 "use client";
+
 import { useEffect, useMemo, useState } from "react";
 import { FormMessage, TextInput } from "../../components/ui/form";
 import { errorMessage, toDatetimeLocal } from "../../lib/api";
@@ -7,6 +8,7 @@ import { toSeries, type Point } from "../../lib/telemetry-math";
 import { SERIES_COLORS, TimeSeriesChart, type ChartSeries } from "../../components/charts/time-series-chart";
 import { MultiSelect } from "../../components/ui/multi-select";
 import type { Device, Plant } from "../../lib/types";
+import { t } from "../../lib/i18n";
 
 
 function defaultRange() {
@@ -41,7 +43,7 @@ export function DeviceHistoryChart({
 
   useEffect(() => {
     if (range.from >= range.to) {
-      setError("ช่วงเวลาไม่ถูกต้อง (start ต้องอยู่ก่อน end)");
+      setError(t("ช่วงเวลาไม่ถูกต้อง (start ต้องอยู่ก่อน end)"));
       return;
     }
     const controller = new AbortController();
@@ -84,7 +86,7 @@ export function DeviceHistoryChart({
   return (
     <section className="device-chart-panel">
       <div className="section-heading">
-        <div><p>Telemetry history</p><h3>กราฟค่าย้อนหลัง</h3></div>
+        <div><p>Telemetry history</p><h3>{t("กราฟค่าย้อนหลัง")}</h3></div>
         <div className="flex flex-wrap items-center gap-2">
           <TextInput
             type="datetime-local"
@@ -95,7 +97,7 @@ export function DeviceHistoryChart({
               if (!Number.isNaN(+from)) setRange((current) => ({ ...current, from }));
             }}
           />
-          <span className="text-xs text-ink-soft">ถึง</span>
+          <span className="text-xs text-ink-soft">{t("ถึง")}</span>
           <TextInput
             type="datetime-local"
             className="h-10 rounded-[var(--radius-sm)] border border-line px-2 text-sm"
@@ -112,14 +114,14 @@ export function DeviceHistoryChart({
           value={selectedKeys}
           onValueChange={setSelectedKeys}
           options={options}
-          placeholder="เลือก Parameter เพื่อ plot กราฟ"
-          ariaLabel="เลือก Parameter เพื่อ plot กราฟ"
+          placeholder={t("เลือก Parameter เพื่อ plot กราฟ")}
+          ariaLabel={t("เลือก Parameter เพื่อ plot กราฟ")}
           disabled={availableKeys.length === 0}
         />
       </div>
       {error && <FormMessage>{error}</FormMessage>}
-      {truncated && <p className="ts-truncated">ข้อมูลในช่วงนี้มากเกินไป แสดงเฉพาะส่วนล่าสุด — ลากบนกราฟเพื่อ zoom เข้าไปดูช่วงที่ต้องการ</p>}
-      {!error && selectedKeys.length === 0 && <div className="table-state">เลือก Parameter อย่างน้อยหนึ่งตัวเพื่อดูกราฟ</div>}
+      {truncated && <p className="ts-truncated">{t("ข้อมูลในช่วงนี้มากเกินไป แสดงเฉพาะส่วนล่าสุด — ลากบนกราฟเพื่อ zoom เข้าไปดูช่วงที่ต้องการ")}</p>}
+      {!error && selectedKeys.length === 0 && <div className="table-state">{t("เลือก Parameter อย่างน้อยหนึ่งตัวเพื่อดูกราฟ")}</div>}
       {!error && selectedKeys.length > 0 && (
         <TimeSeriesChart
           series={series}
@@ -130,7 +132,7 @@ export function DeviceHistoryChart({
           onResetZoom={() => setRange(defaultRange())}
         />
       )}
-      {loading && <p className="ts-hint">กำลังโหลดข้อมูล…</p>}
+      {loading && <p className="ts-hint">{t("กำลังโหลดข้อมูล…")}</p>}
     </section>
   );
 }

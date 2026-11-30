@@ -1,11 +1,12 @@
 import type { AccentColor } from "./types";
+import { t } from "./i18n.ts";
 
 type Preset = { label: string; action: string; hover: string; press: string; subtle: string; onAction: string; darkPress: string; darkSubtle: string };
 
 // "teal" is the stored default key (DB constraint), so it now carries the
 // Genesis brand orange; renaming the key would need a migration.
 export const ACCENT_PRESETS: Record<AccentColor, Preset> = {
-  teal: { label: "Genesis Orange (ค่าเริ่มต้น)", action: "#e36414", hover: "#f4782a", press: "#ad4408", subtle: "#fff1e7", onAction: "#0a0a0a", darkPress: "#fb923c", darkSubtle: "#2e1a0d" },
+  teal: { label: t("Genesis Orange (ค่าเริ่มต้น)"), action: "#e36414", hover: "#f4782a", press: "#ad4408", subtle: "#fff1e7", onAction: "#0a0a0a", darkPress: "#fb923c", darkSubtle: "#2e1a0d" },
   indigo: { label: "Indigo", action: "#3730a3", hover: "#4338ca", press: "#312e81", subtle: "#eef2ff", onAction: "#ffffff", darkPress: "#a5b4fc", darkSubtle: "#1e1b4b" },
   emerald: { label: "Emerald", action: "#0d6b4f", hover: "#17936b", press: "#064e3b", subtle: "#ecfdf5", onAction: "#ffffff", darkPress: "#6ee7b7", darkSubtle: "#022c22" },
   amber: { label: "Amber", action: "#92590b", hover: "#b9770e", press: "#78350f", subtle: "#fffbeb", onAction: "#ffffff", darkPress: "#fcd34d", darkSubtle: "#2a1a05" },

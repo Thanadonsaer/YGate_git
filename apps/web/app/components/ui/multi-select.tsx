@@ -6,6 +6,7 @@ import { ChevronDown, Search } from "lucide-react";
 import { checkboxPt } from "./form";
 import { cn } from "../../lib/cn";
 import "primeicons/primeicons.css";
+import { t } from "../../lib/i18n";
 
 // `unit` and `tag` are what a telemetry point picker needs beyond a name: the
 // engineering unit and the Modbus address (e.g. "FC3:40071"). Both optional, so
@@ -57,7 +58,7 @@ function MultiSelect({
       aria-label={ariaLabel}
       filter
       filterBy={filterBy}
-      filterPlaceholder="ค้นหา..."
+      filterPlaceholder={t("ค้นหา...")}
       display="chip"
       // The template's output lands inside a bare <span> PrimeReact renders
       // with no passthrough hook of its own, so the flex row has to come from

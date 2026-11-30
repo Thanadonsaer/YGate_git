@@ -8,6 +8,8 @@ import { Button } from "../../components/ui/button";
 import { DataTable, TableColumn } from "../../components/ui/data-table";
 import { apiJson, errorMessage, formatDate } from "../../lib/api";
 import type { AuditEvent } from "../../lib/types";
+import { t } from "../../lib/i18n";
+
 
 export function AuditPage() {
   const [events, setEvents] = useState<AuditEvent[]>([]);
@@ -19,7 +21,7 @@ export function AuditPage() {
     setLoading(true);
     setError("");
     try {
-      setEvents(await apiJson<AuditEvent[]>("/api/v1/admin/audit?limit=100", { messages: { 403: "บัญชีนี้ไม่มีสิทธิ์ดู Audit Log", default: "ไม่สามารถโหลด Audit Log ได้" } }));
+      setEvents(await apiJson<AuditEvent[]>("/api/v1/admin/audit?limit=100", { messages: { 403: t("บัญชีนี้ไม่มีสิทธิ์ดู Audit Log"), default: t("ไม่สามารถโหลด Audit Log ได้") } }));
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -33,30 +35,30 @@ export function AuditPage() {
 
   async function clearAudit() {
     const expected = "DELETE";
-    if (window.prompt(`พิมพ์ ${expected} เพื่อ clear รายการ Audit ที่แสดง (หลักฐานต้นทางยังคงเป็น append-only)`) !== expected) return;
+    if (window.prompt(t("พิมพ์ {0} เพื่อ clear รายการ Audit ที่แสดง (หลักฐานต้นทางยังคงเป็น append-only)", [expected])) !== expected) return;
     try {
       await apiJson("/api/v1/admin/audit", {
         method: "DELETE",
         headers: { "X-Hard-Delete-Confirm": expected },
-        messages: { 403: "เฉพาะ Platform Admin เท่านั้นที่ clear Audit view ได้", default: "ไม่สามารถ clear Audit Log ได้" },
+        messages: { 403: t("เฉพาะ Platform Admin เท่านั้นที่ clear Audit view ได้"), default: t("ไม่สามารถ clear Audit Log ได้") },
       });
     } catch (cause) { setError(errorMessage(cause)); return; }
-    toast.success("Clear Audit Log แล้ว"); await loadEvents();
+    toast.success(t("Clear Audit Log แล้ว")); await loadEvents();
   }
 
   return <div className="content audit-content">
     <div className="section-heading">
       <div><p>Append-only activity</p><h2>Audit Log</h2></div>
       <div className="heading-actions">
-        <Button variant="icon" onClick={() => void loadEvents()} title="รีเฟรช" aria-label="รีเฟรช Audit Log"><RefreshCw size={18} /></Button>
-        <Button variant="secondary" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>ทั้งหมด</Button>
+        <Button variant="icon" onClick={() => void loadEvents()} title={t("รีเฟรช")} aria-label={t("รีเฟรช Audit Log")}><RefreshCw size={18} /></Button>
+        <Button variant="secondary" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>{t("ทั้งหมด")}</Button>
         <Button variant="secondary" aria-pressed={filter === "middleware"} onClick={() => setFilter("middleware")}>Middleware Log</Button>
         <Button variant="secondary" compact danger onClick={() => void clearAudit()}><Trash2 size={17} /> Clear Audit</Button>
       </div>
     </div>
     {error && <FormMessage>{error}</FormMessage>}
     {loading ? (
-      <div className="table-state">กำลังโหลด Audit Log</div>
+      <div className="table-state">{t("กำลังโหลด Audit Log")}</div>
     ) : (
       <DataTable
         value={visibleEvents}
@@ -64,12 +66,12 @@ export function AuditPage() {
         aria-label="Audit Log"
         emptyMessage={
           <div className="table-state">
-            {error ? "" : filter === "middleware" ? "ยังไม่มี Middleware Log ในขอบเขตที่เข้าถึงได้" : "ยังไม่มี Audit Event ในขอบเขตที่เข้าถึงได้"}
+            {error ? "" : filter === "middleware" ? t("ยังไม่มี Middleware Log ในขอบเขตที่เข้าถึงได้") : t("ยังไม่มี Audit Event ในขอบเขตที่เข้าถึงได้")}
           </div>
         }
       >
-        <TableColumn field="occurredAt" header="เวลา" sortable body={(event: AuditEvent) => (
-          <div className="grid gap-1"><strong>{formatDate(event.occurredAt)}</strong><small className="block text-[11px] text-ink-soft">{event.sourceIp || "ไม่ระบุ IP"}</small></div>
+        <TableColumn field="occurredAt" header={t("เวลา")} sortable body={(event: AuditEvent) => (
+          <div className="grid gap-1"><strong>{formatDate(event.occurredAt)}</strong><small className="block text-[11px] text-ink-soft">{event.sourceIp || t("ไม่ระบุ IP")}</small></div>
         )} />
         <TableColumn field="action" header="Action" sortable body={(event: AuditEvent) => (
           <div className="grid gap-1"><strong>{event.action}</strong><small className="block text-[11px] text-ink-soft">{event.correlationId || `#${event.id}`}</small></div>
@@ -81,7 +83,7 @@ export function AuditPage() {
         <TableColumn field="targetType" header="Target" sortable body={(event: AuditEvent) => (
           <div className="grid gap-1"><span>{event.targetType}</span><small className="block text-[11px] text-ink-soft">{event.targetId || "-"}</small></div>
         )} />
-        <TableColumn header="รายละเอียด" body={(event: AuditEvent) => <AuditDetails beforeData={event.beforeData} afterData={event.afterData} />} />
+        <TableColumn header={t("รายละเอียด")} body={(event: AuditEvent) => <AuditDetails beforeData={event.beforeData} afterData={event.afterData} />} />
       </DataTable>
     )}
   </div>;
@@ -108,7 +110,7 @@ function middlewarePlant(value: unknown): string {
 function AuditDetails({ beforeData, afterData }: { beforeData?: unknown; afterData?: unknown }) {
   if (beforeData == null && afterData == null) return <span className="muted-text">-</span>;
   return <details className="audit-json">
-    <summary>ดูข้อมูล</summary>
+    <summary>{t("ดูข้อมูล")}</summary>
     {beforeData != null && <><strong>Before</strong><pre>{JSON.stringify(beforeData, null, 2)}</pre></>}
     {afterData != null && <><strong>After</strong><pre>{JSON.stringify(afterData, null, 2)}</pre></>}
   </details>;

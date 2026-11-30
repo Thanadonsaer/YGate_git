@@ -1,6 +1,8 @@
 "use client";
+
 import type { ConnectionState } from "../lib/types";
 import { cn } from "../lib/cn";
+import { t } from "../lib/i18n";
 
 const PATHS: Record<ConnectionState, string> = {
   connected: "M0 12 L10 12 L15 3 L20 21 L25 6 L30 18 L35 12 L44 12 L49 3 L54 21 L59 6 L64 18 L69 12 L78 12 L83 3 L88 21 L93 6 L98 18 L103 12 L112 12",
@@ -17,7 +19,7 @@ export function LivePulse({ state, className }: { state: ConnectionState; classN
       width="56"
       height="12"
       role="img"
-      aria-label={state === "connected" ? "เชื่อมต่อ live" : state === "connecting" ? "กำลังเชื่อมต่อ" : "ออฟไลน์"}
+      aria-label={state === "connected" ? t("เชื่อมต่อ live") : state === "connecting" ? t("กำลังเชื่อมต่อ") : t("ออฟไลน์")}
     >
       <path d={PATHS[state]} fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>

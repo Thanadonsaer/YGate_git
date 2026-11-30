@@ -1,9 +1,11 @@
 "use client";
+
 import * as React from "react";
 import { DataTable as PrimeDataTable, type DataTableProps, type DataTableValueArray, type SortOrder } from "primereact/datatable";
 import { Column, type ColumnProps } from "primereact/column";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { t } from "../../lib/i18n";
 
 // The app runs PrimeReact unstyled (see layout.tsx), so every visual comes from
 // pt. Keeping the skin here beats repeating ~40 lines of pt at each of the 13
@@ -72,7 +74,7 @@ function DataTable<T extends DataTableValueArray>({ striped, children, ...props 
       pt: { ...columnPt, ...(child.props.pt ?? {}) },
       // A header-less column is the row-actions column; a blank `th` leaves
       // screen readers announcing an unnamed column, so keep the name hidden.
-      header: child.props.header || <span className="sr-only">คำสั่ง</span>,
+      header: child.props.header || <span className="sr-only">{t("คำสั่ง")}</span>,
     });
   });
 
@@ -80,7 +82,7 @@ function DataTable<T extends DataTableValueArray>({ striped, children, ...props 
     <PrimeDataTable<T>
       // A sortable header is only discoverable if it looks clickable.
       sortIcon={(options) => <SortIcon sortOrder={options.sortOrder} />}
-      emptyMessage={<div className="table-state">ไม่มีข้อมูล</div>}
+      emptyMessage={<div className="table-state">{t("ไม่มีข้อมูล")}</div>}
       unstyled
       pt={tableClasses(striped)}
       {...props}

@@ -1,4 +1,5 @@
 "use client";
+
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import MarkerClusterGroup from "react-leaflet-cluster";
 import { divIcon, point } from "leaflet";
@@ -9,6 +10,7 @@ import { FormMessage } from "../../components/ui/form";
 import { cn } from "../../lib/cn";
 import { apiJson, errorMessage, assetURL } from "../../lib/api";
 import type { DashboardPlantStatus, Plant } from "../../lib/types";
+import { t, LOCALE } from "../../lib/i18n";
 
 
 type CommunicationStatus = DashboardPlantStatus["communicationStatus"];
@@ -27,28 +29,28 @@ const statusColor: Record<CommunicationStatus | "UNKNOWN", string> = {
 const BASE_LAYERS = [
   {
     id: "street",
-    label: "แผนที่",
+    label: t("แผนที่"),
     url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     maxZoom: 19,
   },
   {
     id: "satellite",
-    label: "ดาวเทียม",
+    label: t("ดาวเทียม"),
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     attribution: "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics",
     maxZoom: 19,
   },
   {
     id: "terrain",
-    label: "ภูมิประเทศ",
+    label: t("ภูมิประเทศ"),
     url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
     attribution: 'Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, SRTM | &copy; <a href="https://opentopomap.org">OpenTopoMap</a>',
     maxZoom: 17,
   },
   {
     id: "dark",
-    label: "โหมดมืด",
+    label: t("โหมดมืด"),
     url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
     maxZoom: 20,
@@ -112,7 +114,7 @@ export function SiteMapPage() {
       // that — a role can legitimately have one without the other, so its
       // failure must not block the map itself, only the status coloring.
       const [plants, overview] = await Promise.all([
-        apiJson<Plant[]>("/api/v1/plants", { messages: { 403: "บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลโรงไฟฟ้า", default: "ไม่สามารถโหลดข้อมูลแผนที่ได้" } }),
+        apiJson<Plant[]>("/api/v1/plants", { messages: { 403: t("บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลโรงไฟฟ้า"), default: t("ไม่สามารถโหลดข้อมูลแผนที่ได้") } }),
         apiJson<{ plants: DashboardPlantStatus[] }>("/api/v1/dashboard/overview").catch(() => undefined),
       ]);
       setPlants(plants);
@@ -151,7 +153,7 @@ export function SiteMapPage() {
   return (
     <div className="content site-map-content">
       <div className="section-heading">
-        <div><p>Site overview</p><h2>แผนที่โรงไฟฟ้า</h2></div>
+        <div><p>Site overview</p><h2>{t("แผนที่โรงไฟฟ้า")}</h2></div>
         <div className="heading-actions"><SelectButton
           value={layerId}
           options={BASE_LAYERS.map((entry) => ({ label: entry.label, value: entry.id }))}
@@ -159,7 +161,7 @@ export function SiteMapPage() {
           optionValue="value"
           allowEmpty={false}
           onChange={(event) => setLayerId(event.value as BaseLayerId)}
-          aria-label="เลือกรูปแบบแผนที่"
+          aria-label={t("เลือกรูปแบบแผนที่")}
           pt={{
             root: { className: "inline-flex h-10 items-center gap-0.5 rounded-[var(--radius-sm)] border border-line bg-canvas p-1" },
             button: (options: { context: { selected: boolean } }) => ({
@@ -172,21 +174,21 @@ export function SiteMapPage() {
         /></div>
       </div>
       {error && <FormMessage>{error}</FormMessage>}
-      {!loading && !error && plants.length === 0 && <p className="site-map-note">บัญชีนี้ไม่มีโรงไฟฟ้าที่เข้าถึงได้เลย (ไม่ใช่ปัญหาพิกัด — ตรวจสิทธิ์ plant:read ของ role)</p>}
-      {!loading && !error && missingCount > 0 && <p className="site-map-note">{missingCount}/{plants.length} โรงไฟฟ้ายังไม่ได้ระบุพิกัด จึงไม่แสดงบนแผนที่</p>}
+      {!loading && !error && plants.length === 0 && <p className="site-map-note">{t("บัญชีนี้ไม่มีโรงไฟฟ้าที่เข้าถึงได้เลย (ไม่ใช่ปัญหาพิกัด — ตรวจสิทธิ์ plant:read ของ role)")}</p>}
+      {!loading && !error && missingCount > 0 && <p className="site-map-note">{missingCount}/{plants.length} {t("โรงไฟฟ้ายังไม่ได้ระบุพิกัด จึงไม่แสดงบนแผนที่")}</p>}
       {counts.size > 0 && (
         <ul className="site-map-legend">
           {[...counts].map(([status, count]) => (
             <li key={status}>
               <span className="site-map-legend-dot" style={{ background: statusColor[status] }} />
-              {status === "UNKNOWN" ? "ไม่ทราบสถานะ" : statusLabel[status]}
+              {status === "UNKNOWN" ? t("ไม่ทราบสถานะ") : statusLabel[status]}
               <b>{count}</b>
             </li>
           ))}
         </ul>
       )}
       {loading ? (
-        <div className="table-state">กำลังโหลดข้อมูล</div>
+        <div className="table-state">{t("กำลังโหลดข้อมูล")}</div>
       ) : (
         <MapContainer className="site-map-canvas" center={center} zoom={located.length > 0 ? 6 : 5} scrollWheelZoom>
           {/* Keyed so switching base layers mounts a fresh tile source instead
@@ -202,19 +204,19 @@ export function SiteMapPage() {
                   <div className="site-map-popup">
                     <p>{plant.code}</p>
                     <h3>{plant.name}</h3>
-                    {plant.imageUrl ? <img className="site-map-popup-image" src={assetURL(plant.imageUrl)} alt={"รูป " + plant.name} /> : <div className="site-map-popup-fallback">ไม่มีรูปโรงไฟฟ้า</div>}
+                    {plant.imageUrl ? <img className="site-map-popup-image" src={assetURL(plant.imageUrl)} alt={t("รูป ") + plant.name} /> : <div className="site-map-popup-fallback">{t("ไม่มีรูปโรงไฟฟ้า")}</div>}
                     <dl>
-                      <dt>สถานะ</dt><dd>{status ? statusLabel[status.communicationStatus] : "ไม่ทราบ"}</dd>
+                      <dt>{t("สถานะ")}</dt><dd>{status ? statusLabel[status.communicationStatus] : t("ไม่ทราบ")}</dd>
                       <dt>Installed DC</dt><dd>{plant.installedDcKw == null ? "-" : `${plant.installedDcKw.toLocaleString()} kW`}</dd>
                       <dt>Installed AC</dt><dd>{plant.installedAcKw == null ? "-" : `${plant.installedAcKw.toLocaleString()} kW`}</dd>
                       {status && (
                         <>
-                          <dt>Device</dt><dd>{status.reportingDeviceCount}/{status.deviceCount} รายงานอยู่{status.staleDeviceCount > 0 ? ` (${status.staleDeviceCount} ค้าง)` : ""}{status.offlineDeviceCount > 0 ? ` (${status.offlineDeviceCount} offline)` : ""}</dd>
-                          <dt>ข้อมูลล่าสุด</dt><dd>{status.lastObservedAt ? new Date(status.lastObservedAt).toLocaleString("th-TH") : "ไม่มีข้อมูล"}</dd>
+                          <dt>Device</dt><dd>{status.reportingDeviceCount}/{status.deviceCount} {t("รายงานอยู่")}{status.staleDeviceCount > 0 ? t(" ({0} ค้าง)", [status.staleDeviceCount]) : ""}{status.offlineDeviceCount > 0 ? ` (${status.offlineDeviceCount} offline)` : ""}</dd>
+                          <dt>{t("ข้อมูลล่าสุด")}</dt><dd>{status.lastObservedAt ? new Date(status.lastObservedAt).toLocaleString(LOCALE) : t("ไม่มีข้อมูล")}</dd>
                         </>
                       )}
                     </dl>
-                    <Link href={`/sites/${encodeURIComponent(plant.id)}`}>เปิด Site Dashboard</Link>
+                    <Link href={`/sites/${encodeURIComponent(plant.id)}`}>{t("เปิด Site Dashboard")}</Link>
                   </div>
                 </Popup>
               </Marker>

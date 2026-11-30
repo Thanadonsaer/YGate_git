@@ -10,6 +10,8 @@ import { usePlantTelemetry } from "../../lib/realtime";
 import { LivePulse } from "../../components/live-pulse";
 import { ScadaCanvas } from "./scada-page";
 import type { PublishedScadaScreen, ScadaScreenSummary } from "../../lib/types";
+import { t } from "../../lib/i18n";
+
 
 export function ScadaViewerPage() {
   const [screens, setScreens] = useState<ScadaScreenSummary[]>([]);
@@ -23,7 +25,7 @@ export function ScadaViewerPage() {
     setActiveId(screen.id);
     setError("");
     try {
-      setActive(await apiJson<PublishedScadaScreen>(`/api/v1/scada/screens/${encodeURIComponent(screen.id)}/published`, { messages: { default: "Screen นี้ยังไม่มี Published version" } }));
+      setActive(await apiJson<PublishedScadaScreen>(`/api/v1/scada/screens/${encodeURIComponent(screen.id)}/published`, { messages: { default: t("Screen นี้ยังไม่มี Published version") } }));
     } catch (cause) {
       setActive(null);
       setError(errorMessage(cause));
@@ -34,7 +36,7 @@ export function ScadaViewerPage() {
     setLoading(true);
     setError("");
     try {
-      const published = (await apiJson<ScadaScreenSummary[]>("/api/v1/scada/screens", { messages: { 403: "บัญชีนี้ไม่มีสิทธิ์ดู SCADA Screen", default: "ไม่สามารถโหลด SCADA Screen ได้" } }))
+      const published = (await apiJson<ScadaScreenSummary[]>("/api/v1/scada/screens", { messages: { 403: t("บัญชีนี้ไม่มีสิทธิ์ดู SCADA Screen"), default: t("ไม่สามารถโหลด SCADA Screen ได้") } }))
         .filter((screen) => screen.publishedVersion > 0)
         .sort((a, b) => a.plantCode.localeCompare(b.plantCode) || a.name.localeCompare(b.name));
       setScreens(published);
@@ -66,16 +68,16 @@ export function ScadaViewerPage() {
       {active && <div className={`live-chip ${liveState}`} role="status"><LivePulse state={liveState} /><span>{liveState === "connected" ? "Live" : liveState === "connecting" ? "Connecting" : "Offline"}</span></div>}
     </div>
     {(error || telemetryError) && <FormMessage>{error || telemetryError}</FormMessage>}
-    {loading && <div className="table-state">กำลังโหลด SCADA Screens</div>}
+    {loading && <div className="table-state">{t("กำลังโหลด SCADA Screens")}</div>}
     {!loading && screens.length === 0 && !error && (
       <div className="table-state scada-viewer-empty">
         <Radio size={22} />
-        <p>ยังไม่มี Screen ที่ Publish</p>
-        <Link href="/scada" className="inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-canvas focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"><FilePlus2 size={16} /> ไปที่ SCADA Builder</Link>
+        <p>{t("ยังไม่มี Screen ที่ Publish")}</p>
+        <Link href="/scada" className="inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-canvas focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"><FilePlus2 size={16} /> {t("ไปที่ SCADA Builder")}</Link>
       </div>
     )}
     {screens.length > 0 && (
-      <nav className="scada-tabstrip" aria-label="เลือก SCADA Screen">
+      <nav className="scada-tabstrip" aria-label={t("เลือก SCADA Screen")}>
         {groups.map((group) => (
           <div className="scada-tabstrip-group" key={group.plantCode}>
             <span className="scada-tabstrip-plant">{group.plantCode}</span>
