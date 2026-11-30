@@ -1,6 +1,8 @@
 "use client";
 
 import { Battery, Building2, Sun, UtilityPole, type LucideIcon } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useCallback, useState } from "react";
 import type { FlowMode, FlowNode, FlowNodeKey } from "../../lib/energy-flow";
 import { formatEnergy, formatPower } from "./format";
 import { t } from "../../lib/i18n";
@@ -10,6 +12,9 @@ export const MODE_LABEL: Record<FlowMode, string> = {
   consuming: t("กำลังใช้ไฟ"), generating: t("กำลังผลิต"), import: t("ซื้อไฟ (Import)"), export: t("ขายไฟ (Export)"),
   charging: t("กำลังชาร์จ"), discharging: t("กำลังจ่ายไฟ"), standby: t("สแตนด์บาย"), idle: t("ไม่มีการไหล"), offline: t("ไม่มีข้อมูล"),
 };
+// three.js only loads with the Site Dashboard; the placeholder keeps the panel height.
+const EnergyFlow3D = dynamic(() => import("./energy-flow-3d").then((mod) => mod.EnergyFlow3D), { ssr: false, loading: () => <div className="flow3d" /> });
+
 const ICON: Record<FlowNodeKey, LucideIcon> = { load: Building2, pv: Sun, ess: Battery, grid: UtilityPole };
 
 // Fixed conceptual layout (spec: facility top-center, ESS lower-left, grid
@@ -70,10 +75,14 @@ function NodeText({ node }: { node: FlowNode }) {
 }
 
 export function EnergyFlowDiagram({ nodes, paused }: { nodes: FlowNode[]; paused: boolean }) {
+  // No WebGL (old GPU, locked-down browser): fall back to the flat SVG.
+  const [flat, setFlat] = useState(false);
+  const onUnsupported = useCallback(() => setFlat(true), []);
   const summary = nodes.map((n) => `${NODE_LABEL[n.key]}: ${n.kw == null ? t("ไม่มีข้อมูล") : formatPower(n.kw).join(" ")} ${MODE_LABEL[n.mode]}`).join("; ");
   return (
     <div className={paused ? "flow-paused" : undefined}>
-      <svg className="flow-svg" viewBox="0 0 640 400" role="img" aria-label={summary}>
+      {!flat && <div className="flow3d-wrap" role="img" aria-label={summary}><EnergyFlow3D nodes={nodes} paused={paused} onUnsupported={onUnsupported} /></div>}
+      {flat && <svg className="flow-svg" viewBox="0 0 640 400" role="img" aria-label={summary}>
         <defs>
           <marker id="flow-arrow" viewBox="0 0 10 10" refX={7} refY={5} markerWidth={5} markerHeight={5} orient="auto-start-reverse">
             <path d="M0 0 10 5 0 10z" fill="var(--action)" />
@@ -84,7 +93,7 @@ export function EnergyFlowDiagram({ nodes, paused }: { nodes: FlowNode[]; paused
         <text x={320} y={235} textAnchor="middle" fontSize={12} fontWeight={500} fill="var(--muted)">{t("ตู้จ่ายไฟ AC")}</text>
         {nodes.map((n) => <NodeArt key={n.key} node={n} />)}
         {nodes.map((n) => <NodeText key={n.key} node={n} />)}
-      </svg>
+      </svg>}
       {/* Phones get a readable list instead of a scaled-down diagram. */}
       <ul className="flow-list">
         {nodes.map((n) => {

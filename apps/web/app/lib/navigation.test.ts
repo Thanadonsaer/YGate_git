@@ -4,21 +4,27 @@ import { breadcrumbFor, navHrefFor, navigation, routeRequirement, titles } from 
 
 test("uses TOR-aligned monitoring menu names", () => {
   const labels = navigation.flatMap((group) => group.items.map((item) => item.label));
-  assert.deepEqual(labels.slice(0, 6), [
+  assert.deepEqual(labels.slice(0, 12), [
     "Portfolio Monitoring",
-    "Plant & Asset Manager",
-    "GIS Asset Map",
+    "Site Dashboard",
     "Analytics",
+    "Forecast",
     "SCADA",
     "Alarms & Event Logbook",
+    "Reports",
+    "GIS Asset Map",
+    "Plant & Asset Manager",
+    "Middleware Gateways",
+    "Device Models",
+    "SCADA Builder",
   ]);
   assert.equal(titles["/"], "Portfolio Monitoring");
   assert.equal(titles["/scada/live"], "SCADA");
 });
 
-test("site dashboards sit under Portfolio Monitoring and need plant:read", () => {
-  assert.deepEqual(breadcrumbFor("/sites/abc/devices").map((crumb) => crumb.label), ["Monitoring", "Portfolio Monitoring", "Site Dashboard"]);
-  assert.equal(navHrefFor("/sites/abc"), "/");
+test("site dashboards sit under the Site Dashboard menu and need plant:read", () => {
+  assert.deepEqual(breadcrumbFor("/sites/abc/devices").map((crumb) => crumb.label), ["Monitoring", "Site Dashboard"]);
+  assert.equal(navHrefFor("/sites/abc"), "/sites");
   assert.equal(routeRequirement("/sites/abc"), "plant:read");
   assert.equal(routeRequirement("/users"), "user:read");
 });

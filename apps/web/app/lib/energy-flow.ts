@@ -55,7 +55,9 @@ type Lookup = {
 function read(binding: FlowBinding, table: Record<string, number>, { latest, unitOf, now, staleAfterMs }: Lookup): number | null {
   const reading = latest[binding.deviceId];
   if (!reading || now - Date.parse(reading.observedAt) > staleAfterMs) return null;
-  const value = reading.dataItemMap[binding.pointKey];
+  // Catalog keys carry a "reg" prefix ("reg32080") that the raw reading's keys
+  // ("32080") don't -- the same rule telemetry.mapped_data_items applies.
+  const value = reading.dataItemMap[binding.pointKey] ?? reading.dataItemMap[binding.pointKey.replace(/^reg/, "")];
   const factor = table[unitOf(binding).trim().toLowerCase()];
   return typeof value === "number" && Number.isFinite(value) && factor !== undefined ? value * factor : null;
 }

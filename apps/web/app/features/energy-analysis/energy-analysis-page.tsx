@@ -9,8 +9,8 @@ import {
   errorMessage,
   toDatetimeLocal,
 } from "../../lib/api";
+import { fetchAggregates } from "../../lib/telemetry-aggregate";
 import {
-  fetchRanges,
   loadRegisterCatalogs,
   pointMeta,
   type PointMeta,
@@ -49,13 +49,16 @@ import {
   type ScatterPoint,
 } from "../../lib/xy-scatter";
 import { t, LOCALE } from "../../lib/i18n";
+import { usePlantScope } from "../../lib/scope";
 
 
 const PRESETS = [
   { label: t("24 ชม."), hours: 24 },
   { label: t("7 วัน"), hours: 24 * 7 },
-  { label: t("30 วัน"), hours: 24 * 30 },
 ];
+// Raw telemetry is kept 7 days (PLATFORM_TELEMETRY_RETENTION), so that is
+// both the default and the longest preset.
+const DEFAULT_HOURS = 24 * 7;
 
 /** Past this span an hourly bar chart is unreadable, so bars roll up to days. */
 const DAILY_BARS_AFTER_MS = 2 * 24 * 60 * 60 * 1000;
@@ -84,12 +87,13 @@ type Loaded = { byDevice: SeriesByDevice; truncated: boolean };
 export function EnergyAnalysisPage() {
   const [plants, setPlants] = useState<Plant[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
-  const [plantId, setPlantId] = useState("");
+  const plantIds = useMemo(() => plants.map((entry) => entry.id), [plants]);
+  const [plantId, setPlantId] = usePlantScope(plantIds);
   const [deviceIds, setDeviceIds] = useState<string[]>([]);
   // What the picker shows vs. what has been fetched: everything below the
   // debounce reads activeDeviceIds, so mid-burst clicks never start a load.
   const [activeDeviceIds, setActiveDeviceIds] = useState<string[]>([]);
-  const [range, setRange] = useState(() => rangeOfHours(24));
+  const [range, setRange] = useState(() => rangeOfHours(DEFAULT_HOURS));
   const [compare, setCompare] = useState(false);
   const [analysisView, setAnalysisView] = useState<"trend" | "xy" | "solar">(
     "trend",
@@ -177,7 +181,7 @@ export function EnergyAnalysisPage() {
     setError("");
     void (async () => {
       try {
-        const pages = await fetchRanges(
+        const pages = await fetchAggregates(
           plantId,
           activeDeviceIds,
           range.from,
@@ -188,14 +192,14 @@ export function EnergyAnalysisPage() {
           byDevice: Object.fromEntries(
             activeDeviceIds.map((id, index) => [
               id,
-              toSeries(pages[index].readings),
+              toSeries(pages[index]),
             ]),
           ),
-          truncated: pages.some((page) => page.truncated),
+          truncated: false,
         });
         if (compare) {
           const window = previousPeriod(range.from, range.to);
-          const before = await fetchRanges(
+          const before = await fetchAggregates(
             plantId,
             activeDeviceIds,
             window.from,
@@ -206,7 +210,7 @@ export function EnergyAnalysisPage() {
             Object.fromEntries(
               activeDeviceIds.map((id, index) => [
                 id,
-                toSeries(before[index].readings),
+                toSeries(before[index]),
               ]),
             ),
           );
@@ -512,7 +516,7 @@ export function EnergyAnalysisPage() {
       {error && <FormMessage>{error}</FormMessage>}
       {/* Also while the picker is still settling, otherwise the 400ms before a
           fetch starts reads as the click having done nothing. */}
-      {(loading || deviceIds.join() !== activeDeviceIds.join()) && <div className="analytics-loading" role="status" aria-live="polite"><RefreshCw className="spin" size={20} /> {t("กำลังโหลดข้อมูล...")}</div>}
+      {(loading || deviceIds.join() !== activeDeviceIds.join()) && <div className="analytics-loading" role="status" aria-live="polite"><span className="ts-loading-track" aria-hidden="true"><i /></span>{t("กำลังโหลดข้อมูล...")}</div>}
       {current.truncated && (
         <p className="ts-truncated">
           {t("ข้อมูลในช่วงนี้มากเกินไป แสดงเฉพาะส่วนล่าสุด — ลากบนกราฟเพื่อ zoom เข้าไปดูช่วงที่ต้องการ")}
@@ -523,7 +527,11 @@ export function EnergyAnalysisPage() {
           flashed "no power parameter found" for the 400ms between a click and
           its data, which reads as a failure rather than as loading. */}
       {activeDeviceIds.length === 0 ? (
-        <div className="table-state">{t("เลือก Plant และ Device เพื่อดูกราฟ")}</div>
+        // While the scope plant and its first device are still arriving, show
+        // the chart's shape rather than a "pick something" prompt (spec E).
+        plants.length === 0 || deviceIds.length > 0
+          ? <div className="card" aria-hidden><div className="card-body"><span className="skeleton" style={{ height: 320 }} /></div></div>
+          : <div className="table-state">{t("เลือก Plant และ Device เพื่อดูกราฟ")}</div>
       ) : (
         <>
           <KpiRow
@@ -594,7 +602,7 @@ export function EnergyAnalysisPage() {
                   from={range.from.getTime()}
                   to={range.to.getTime()}
                   onZoom={(from, to) => setRange({ from, to })}
-                  onResetZoom={() => setRange(rangeOfHours(24))}
+                  onResetZoom={() => setRange(rangeOfHours(DEFAULT_HOURS))}
                 />
               )}
             </section>

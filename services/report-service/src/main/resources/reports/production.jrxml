@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Monthly production report for one plant (energy per day, max power,
+     specific yield). Numbers come from platform-api core/billing.go. -->
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+  name="production" pageWidth="595" pageHeight="842" columnWidth="523" leftMargin="36" rightMargin="36" topMargin="36" bottomMargin="30"
+  whenNoDataType="AllSectionsNoDetail" isSummaryWithPageHeaderAndFooter="true">
+  <style name="Base" isDefault="true" fontName="Tahoma" fontSize="9" forecolor="#0A0A0A" isBlankWhenNull="true"/>
+  <style name="Muted" style="Base" forecolor="#6B6B6B" fontSize="8"/>
+  <style name="Strong" style="Base" isBold="true"/>
+  <style name="Num" style="Base" hTextAlign="Right"/>
+  <style name="Head" style="Base" isBold="true" fontSize="8" forecolor="#6B6B6B" mode="Opaque" backcolor="#F5F6F7" vTextAlign="Middle"/>
+  <style name="KpiValue" style="Base" isBold="true" fontSize="16"/>
+
+  <parameter name="PlantName" class="java.lang.String"/>
+  <parameter name="PlantCode" class="java.lang.String"/>
+  <parameter name="Period" class="java.lang.String"/>
+  <parameter name="GeneratedAt" class="java.lang.String"/>
+  <parameter name="Timezone" class="java.lang.String"/>
+  <parameter name="CapacityKw" class="java.lang.Double"/>
+  <parameter name="TotalKwh" class="java.lang.Double"/>
+  <parameter name="MaxKw" class="java.lang.Double"/>
+  <parameter name="AvgDailyKwh" class="java.lang.Double"/>
+  <parameter name="SpecificYield" class="java.lang.Double"/>
+  <parameter name="DaysWithData" class="java.lang.Double"/>
+  <parameter name="DaysInMonth" class="java.lang.Double"/>
+  <parameter name="BestDay" class="java.lang.String"/>
+  <parameter name="BestDayKwh" class="java.lang.Double"/>
+
+  <field name="date" class="java.lang.String"/>
+  <field name="totalKwh" class="java.lang.Double"/>
+  <field name="peakKwh" class="java.lang.Double"/>
+  <field name="offPeakKwh" class="java.lang.Double"/>
+  <field name="peakKw" class="java.lang.Double"/>
+  <field name="specificYield" class="java.lang.Double"/>
+
+  <title>
+    <band height="150">
+      <textField>
+        <reportElement style="Strong" x="0" y="0" width="330" height="20"/>
+        <textElement><font size="14"/></textElement>
+        <textFieldExpression><![CDATA[$P{PlantName} + " (" + $P{PlantCode} + ")"]]></textFieldExpression>
+      </textField>
+      <staticText>
+        <reportElement style="Strong" x="330" y="0" width="193" height="20" forecolor="#AD4408"/>
+        <textElement textAlignment="Right"><font size="13"/></textElement>
+        <text><![CDATA[รายงานการผลิตไฟฟ้า]]></text>
+      </staticText>
+      <textField>
+        <reportElement style="Muted" x="0" y="22" width="330" height="12"/>
+        <textFieldExpression><![CDATA["ประจำเดือน / Period: " + $P{Period} + " · " + $P{Timezone}]]></textFieldExpression>
+      </textField>
+      <staticText>
+        <reportElement style="Muted" x="330" y="22" width="193" height="12"/>
+        <textElement textAlignment="Right"/>
+        <text><![CDATA[MONTHLY PRODUCTION REPORT]]></text>
+      </staticText>
+      <line>
+        <reportElement x="0" y="40" width="523" height="0" forecolor="#E36414"/>
+        <graphicElement><pen lineWidth="2.5"/></graphicElement>
+      </line>
+
+      <frame>
+        <reportElement x="0" y="52" width="125" height="86" mode="Opaque" backcolor="#FFF1E7"/>
+        <box padding="8"><topPen lineWidth="2" lineColor="#E36414"/></box>
+        <staticText><reportElement style="Muted" x="0" y="0" width="109" height="12"/><text><![CDATA[พลังงานทั้งเดือน]]></text></staticText>
+        <textField pattern="#,##0.00"><reportElement style="KpiValue" x="0" y="16" width="109" height="22" forecolor="#AD4408"/><textFieldExpression><![CDATA[$P{TotalKwh} == null ? null : $P{TotalKwh} / 1000]]></textFieldExpression></textField>
+        <staticText><reportElement style="Muted" x="0" y="40" width="109" height="12"/><text><![CDATA[MWh]]></text></staticText>
+        <textField><reportElement style="Muted" x="0" y="56" width="109" height="12"/><textFieldExpression><![CDATA["มีข้อมูล " + ($P{DaysWithData} == null ? 0 : $P{DaysWithData}.intValue()) + "/" + ($P{DaysInMonth} == null ? 0 : $P{DaysInMonth}.intValue()) + " วัน"]]></textFieldExpression></textField>
+      </frame>
+      <frame>
+        <reportElement x="133" y="52" width="125" height="86" mode="Opaque" backcolor="#F5F6F7"/>
+        <box padding="8"/>
+        <staticText><reportElement style="Muted" x="0" y="0" width="109" height="12"/><text><![CDATA[Specific yield]]></text></staticText>
+        <textField pattern="#,##0.00"><reportElement style="KpiValue" x="0" y="16" width="109" height="22"/><textFieldExpression><![CDATA[$P{SpecificYield}]]></textFieldExpression></textField>
+        <staticText><reportElement style="Muted" x="0" y="40" width="109" height="12"/><text><![CDATA[kWh/kWp]]></text></staticText>
+        <textField pattern="#,##0.0 kWp"><reportElement style="Muted" x="0" y="56" width="109" height="12"/><textFieldExpression><![CDATA[$P{CapacityKw}]]></textFieldExpression></textField>
+      </frame>
+      <frame>
+        <reportElement x="266" y="52" width="125" height="86" mode="Opaque" backcolor="#F5F6F7"/>
+        <box padding="8"/>
+        <staticText><reportElement style="Muted" x="0" y="0" width="109" height="12"/><text><![CDATA[เฉลี่ยต่อวัน]]></text></staticText>
+        <textField pattern="#,##0"><reportElement style="KpiValue" x="0" y="16" width="109" height="22"/><textFieldExpression><![CDATA[$P{AvgDailyKwh}]]></textFieldExpression></textField>
+        <staticText><reportElement style="Muted" x="0" y="40" width="109" height="12"/><text><![CDATA[kWh/day]]></text></staticText>
+        <textField><reportElement style="Muted" x="0" y="56" width="109" height="12"/><textFieldExpression><![CDATA["กำลังสูงสุด " + new java.text.DecimalFormat("#,##0").format($P{MaxKw} == null ? 0 : $P{MaxKw}) + " kW"]]></textFieldExpression></textField>
+      </frame>
+      <frame>
+        <reportElement x="399" y="52" width="124" height="86" mode="Opaque" backcolor="#F5F6F7"/>
+        <box padding="8"/>
+        <staticText><reportElement style="Muted" x="0" y="0" width="108" height="12"/><text><![CDATA[วันที่ผลิตได้มากที่สุด]]></text></staticText>
+        <textField><reportElement style="KpiValue" x="0" y="16" width="108" height="22"><printWhenExpression><![CDATA[$P{BestDayKwh} != null && $P{BestDayKwh} > 0]]></printWhenExpression></reportElement><textElement><font size="13"/></textElement><textFieldExpression><![CDATA[$P{BestDay}]]></textFieldExpression></textField>
+        <textField pattern="#,##0 kWh"><reportElement style="Muted" x="0" y="40" width="108" height="12"/><textFieldExpression><![CDATA[$P{BestDayKwh}]]></textFieldExpression></textField>
+      </frame>
+    </band>
+  </title>
+
+  <columnHeader>
+    <band height="22">
+      <staticText><reportElement style="Head" x="0" y="0" width="103" height="20"/><box leftPadding="6"/><text><![CDATA[วันที่ / Date]]></text></staticText>
+      <staticText><reportElement style="Head" x="103" y="0" width="105" height="20"/><box rightPadding="6"/><textElement textAlignment="Right"/><text><![CDATA[พลังงาน (kWh)]]></text></staticText>
+      <staticText><reportElement style="Head" x="208" y="0" width="105" height="20"/><box rightPadding="6"/><textElement textAlignment="Right"/><text><![CDATA[Peak (kWh)]]></text></staticText>
+      <staticText><reportElement style="Head" x="313" y="0" width="105" height="20"/><box rightPadding="6"/><textElement textAlignment="Right"/><text><![CDATA[Max (kW)]]></text></staticText>
+      <staticText><reportElement style="Head" x="418" y="0" width="105" height="20"/><box rightPadding="6"/><textElement textAlignment="Right"/><text><![CDATA[kWh/kWp]]></text></staticText>
+    </band>
+  </columnHeader>
+
+  <detail>
+    <band height="15">
+      <textField><reportElement x="0" y="0" width="103" height="15"/><box leftPadding="6"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{date}]]></textFieldExpression></textField>
+      <textField pattern="#,##0.00"><reportElement style="Num" x="103" y="0" width="105" height="15"/><box rightPadding="6"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{totalKwh}]]></textFieldExpression></textField>
+      <textField pattern="#,##0.00"><reportElement style="Num" x="208" y="0" width="105" height="15"/><box rightPadding="6"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{peakKwh}]]></textFieldExpression></textField>
+      <textField pattern="#,##0.0"><reportElement style="Num" x="313" y="0" width="105" height="15"/><box rightPadding="6"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{peakKw}]]></textFieldExpression></textField>
+      <textField pattern="#,##0.00"><reportElement style="Num" x="418" y="0" width="105" height="15"/><box rightPadding="6"><bottomPen lineWidth="0.5" lineColor="#E8E8EC"/></box><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$F{specificYield}]]></textFieldExpression></textField>
+    </band>
+  </detail>
+
+  <pageFooter>
+    <band height="18">
+      <textField><reportElement style="Muted" x="0" y="4" width="380" height="12"/><textFieldExpression><![CDATA["YGATE · สร้างเมื่อ " + $P{GeneratedAt}]]></textFieldExpression></textField>
+      <textField><reportElement style="Muted" x="380" y="4" width="120" height="12"/><textElement textAlignment="Right"/><textFieldExpression><![CDATA["Page " + $V{PAGE_NUMBER} + " /"]]></textFieldExpression></textField>
+      <textField evaluationTime="Report"><reportElement style="Muted" x="500" y="4" width="23" height="12"/><textFieldExpression><![CDATA[" " + $V{PAGE_NUMBER}]]></textFieldExpression></textField>
+    </band>
+  </pageFooter>
+
+  <summary>
+    <band height="24">
+      <staticText><reportElement style="Strong" x="0" y="2" width="103" height="18"/><box leftPadding="6"/><textElement verticalAlignment="Middle"/><text><![CDATA[รวม / Total]]></text></staticText>
+      <textField pattern="#,##0.00"><reportElement style="Strong" x="103" y="2" width="105" height="18"/><box rightPadding="6"/><textElement textAlignment="Right" verticalAlignment="Middle"/><textFieldExpression><![CDATA[$P{TotalKwh}]]></textFieldExpression></textField>
+      <textField pattern="#,##0.0"><reportElement style="Strong" x="313" y="2" width="105" height="18"/><box rightPadding="6"/><textElement textAlignment="Right" verticalAlignment="Middle"/><textFieldExpression><![CDATA[$P{MaxKw}]]></textFieldExpression></textField>
+      <textField pattern="#,##0.00"><reportElement style="Strong" x="418" y="2" width="105" height="18"/><box rightPadding="6"/><textElement textAlignment="Right" verticalAlignment="Middle"/><textFieldExpression><![CDATA[$P{SpecificYield}]]></textFieldExpression></textField>
+    </band>
+  </summary>
+</jasperReport>

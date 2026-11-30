@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"ygate/platform-api/internal/auth"
@@ -12,7 +13,7 @@ import (
 )
 
 type portfolioReader interface {
-	PortfolioSummary(context.Context, auth.Principal, string, time.Time) (core.PortfolioSummary, error)
+	PortfolioSummary(context.Context, auth.Principal, string, []string, time.Time) (core.PortfolioSummary, error)
 	HealthSignals(context.Context, auth.Principal, string, time.Time) (core.HealthSignalList, error)
 }
 
@@ -30,7 +31,7 @@ func portfolioTimezone(r *http.Request) string {
 func writePortfolioResult(w http.ResponseWriter, err error, body any) {
 	switch {
 	case errors.Is(err, core.ErrInvalid):
-		http.Error(w, "invalid timezone", http.StatusBadRequest)
+		http.Error(w, "invalid timezone or plant id", http.StatusBadRequest)
 	case errors.Is(err, core.ErrForbidden):
 		http.Error(w, "permission denied", http.StatusForbidden)
 	case err != nil:
@@ -43,7 +44,12 @@ func writePortfolioResult(w http.ResponseWriter, err error, body any) {
 
 func portfolioSummaryHandler(service portfolioReader) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
-		summary, err := service.PortfolioSummary(r.Context(), principal, portfolioTimezone(r), time.Now())
+		// ?plants=<uuid>,<uuid> narrows the summary to the sites picked on the page.
+		var plantIDs []string
+		if raw := strings.TrimSpace(r.URL.Query().Get("plants")); raw != "" {
+			plantIDs = strings.Split(raw, ",")
+		}
+		summary, err := service.PortfolioSummary(r.Context(), principal, portfolioTimezone(r), plantIDs, time.Now())
 		writePortfolioResult(w, err, summary)
 	}
 }

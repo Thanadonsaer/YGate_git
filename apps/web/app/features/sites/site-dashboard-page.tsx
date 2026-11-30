@@ -15,9 +15,11 @@ import { calculateCapacityFactor } from "../../lib/portfolio-kpi";
 import { usePlantTelemetry } from "../../lib/realtime";
 import type { AlarmEvent, DashboardOverview, DashboardPlantStatus, Plant } from "../../lib/types";
 import { EnergyFlowDiagram, MODE_LABEL } from "./energy-flow-diagram";
+import { SiteTrends } from "./site-trends";
 import { EnergyFlowEditor } from "./energy-flow-editor";
 import { formatEnergy, formatPower } from "./format";
 import { t } from "../../lib/i18n";
+import { storePlant } from "../../lib/scope";
 
 
 export type SiteTab = "dashboard" | "devices" | "alarms";
@@ -67,6 +69,7 @@ export function SiteDashboardPage({ siteId, tab }: { siteId: string; tab: SiteTa
   const [now, setNow] = useState(() => Date.now());
   // Catalogs carry each register's unit; without it a W meter would read as kW.
   const telemetry = usePlantTelemetry(siteId, { catalogs: true });
+  useEffect(() => storePlant(siteId), [siteId]);
   const canAlarms = hasPermission(user, "alarm:read");
 
   const load = useCallback(async () => {
@@ -228,6 +231,8 @@ export function SiteDashboardPage({ siteId, tab }: { siteId: string; tab: SiteTa
               </div>
             </section>
           </div>
+
+          <SiteTrends siteId={siteId} />
 
           {canAlarms && (
             <section className="card" aria-labelledby="ra-title">

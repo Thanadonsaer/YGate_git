@@ -55,3 +55,9 @@ test("values inside the deadband are idle with no direction", () => {
   assert.equal(ess.mode, "standby");
   assert.equal(resolveFlow(EMPTY_ENERGY_FLOW, lookup({})).length, 0);
 });
+
+test("a catalog key with the reg prefix reads the raw register key", () => {
+  units.reg32080 = "kW";
+  const nodes = resolveFlow({ ...EMPTY_ENERGY_FLOW, pv: [at("inv1", "reg32080")] }, lookup({ inv1: { observedAt: fresh, dataItemMap: { "32080": 42 } } }));
+  assert.equal(nodes.find((n) => n.key === "pv")?.kw, 42);
+});

@@ -11,6 +11,7 @@ import { LivePulse } from "../../components/live-pulse";
 import { ScadaCanvas } from "./scada-page";
 import type { PublishedScadaScreen, ScadaScreenSummary } from "../../lib/types";
 import { t } from "../../lib/i18n";
+import { readStoredPlant, storePlant } from "../../lib/scope";
 
 
 export function ScadaViewerPage() {
@@ -23,6 +24,7 @@ export function ScadaViewerPage() {
 
   const openScreen = useCallback(async (screen: ScadaScreenSummary) => {
     setActiveId(screen.id);
+    storePlant(screen.plantId);
     setError("");
     try {
       setActive(await apiJson<PublishedScadaScreen>(`/api/v1/scada/screens/${encodeURIComponent(screen.id)}/published`, { messages: { default: t("Screen นี้ยังไม่มี Published version") } }));
@@ -41,7 +43,8 @@ export function ScadaViewerPage() {
         .sort((a, b) => a.plantCode.localeCompare(b.plantCode) || a.name.localeCompare(b.name));
       setScreens(published);
       const keepCurrent = published.find((screen) => screen.id === activeId);
-      const next = keepCurrent ?? published[0];
+      const stored = readStoredPlant();
+      const next = keepCurrent ?? published.find((screen) => screen.plantId === stored) ?? published[0];
       if (next) await openScreen(next);
       else setActive(null);
     } catch (cause) {

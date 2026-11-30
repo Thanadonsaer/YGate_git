@@ -99,11 +99,30 @@ try {
         Pop-Location
     }
 
+    # JasperReports engine (services/report-service). Optional: it needs JDK 17+
+    # and Maven on the build machine. Without it the release still works and
+    # PDF/XLSX report exports answer 503 until a release that includes it.
+    if ((Get-Command mvn.cmd -ErrorAction SilentlyContinue) -and (Get-Command javac -ErrorAction SilentlyContinue)) {
+        Push-Location (Join-Path $root "services\report-service")
+        try {
+            Invoke-Checked { mvn.cmd -q -B package }
+        } finally {
+            Pop-Location
+        }
+        $reportTarget = Join-Path $root "services\report-service\target"
+        New-Item -ItemType Directory -Force -Path (Join-Path $releaseDirectory "report-service") | Out-Null
+        Copy-Item -LiteralPath (Join-Path $reportTarget "report-service.jar") -Destination (Join-Path $releaseDirectory "report-service")
+        Copy-Item -LiteralPath (Join-Path $reportTarget "lib") -Destination (Join-Path $releaseDirectory "report-service\lib") -Recurse
+    } else {
+        Write-Warning "Maven or JDK not found: releasing without the JasperReports report service."
+    }
+
     Copy-Item -Path (Join-Path $root "apps\web\.next\standalone\*") -Destination (Join-Path $releaseDirectory "web") -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $root "packages\api-contracts\platform-api.yaml") -Destination $releaseDirectory
     Set-Content -LiteralPath (Join-Path $releaseDirectory "VERSION") -Value $releaseId -Encoding ascii
 
     @'
+const fs = require("node:fs");
 const path = require("node:path");
 const root = __dirname;
 const sharedEnv = {
@@ -144,6 +163,16 @@ module.exports = {
       env: { NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: "8080" },
       restart_delay: 5000,
     },
+    // JasperReports engine; only in releases built on a machine with Maven + JDK.
+    ...(fs.existsSync(path.join(root, "report-service", "report-service.jar")) ? [{
+      name: "ygate-report-service",
+      script: "java",
+      args: ["-Xmx512m", "-jar", path.join(root, "report-service", "report-service.jar")],
+      interpreter: "none",
+      cwd: path.join(root, "report-service"),
+      env: sharedEnv,
+      restart_delay: 5000,
+    }] : []),
   ],
 };
 '@ | Set-Content -LiteralPath (Join-Path $releaseDirectory "ecosystem.config.cjs") -Encoding utf8
@@ -230,7 +259,7 @@ if ($LASTEXITCODE -ne 0) { throw "Database migration failed." }
 # re-runs the PREVIOUS release. Delete first, so `pm2 start` registers the paths
 # under this release directory.
 Write-Host "Removing any previous YGATE processes..."
-& pm2.cmd delete ygate-platform-api ygate-api-gateway ygate-auth-service ygate-web *> $null
+& pm2.cmd delete ygate-platform-api ygate-api-gateway ygate-auth-service ygate-web ygate-report-service *> $null
 & pm2.cmd start .\ecosystem.config.cjs --update-env
 if ($LASTEXITCODE -ne 0) { throw "PM2 failed to start YGATE." }
 & pm2.cmd save

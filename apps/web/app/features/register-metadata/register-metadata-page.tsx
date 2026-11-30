@@ -13,12 +13,14 @@ import { MIDDLEWARE_DATA_TYPES, type DeviceModelOption, type DeviceModelRegister
 import { usePlatformSession } from "../../components/platform-shell";
 import { can } from "../../lib/permissions";
 import { t } from "../../lib/i18n";
+import { RegisterRolesPanel } from "./register-roles-panel";
 
 export function RegisterMetadataPage() {
   const { user } = usePlatformSession();
   const [models, setModels] = useState<DeviceModelOption[]>([]);
   const [profiles, setProfiles] = useState<RegisterProfile[]>([]);
-  const [selectedModelId, setSelectedModelId] = useState("");
+  // ?model=<id> opens a model directly (the Plant setup checklist links here).
+  const [selectedModelId, setSelectedModelId] = useState(() => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("model") ?? ""));
   const [items, setItems] = useState<DeviceModelRegisterMetadata[]>([]);
   const [modelDialog, setModelDialog] = useState<DeviceModelOption | "create" | null>(null);
   const [addressDialog, setAddressDialog] = useState<DeviceModelRegisterMetadata | "create" | null>(null);
@@ -239,6 +241,8 @@ export function RegisterMetadataPage() {
       )}
 
       {error && <FormMessage>{error}</FormMessage>}
+
+      {selectedModel && <RegisterRolesPanel modelId={selectedModel.id} items={items} canEdit={can(user, "device_model", "update")} />}
 
       <section className="overflow-hidden rounded-md border border-line bg-surface" aria-label={selectedModel ? "Address Metadata" : "Device Models"}>
         {selectedModel ? (

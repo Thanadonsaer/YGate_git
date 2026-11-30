@@ -16,6 +16,7 @@ import { DataTable, TableColumn } from "../../components/ui/data-table";
 import { usePlatformSession } from "../../components/platform-shell";
 import { can } from "../../lib/permissions";
 import { t } from "../../lib/i18n";
+import { usePlantScope } from "../../lib/scope";
 
 
 const severityTone: Record<AlarmRule["severity"], string> = {
@@ -27,7 +28,8 @@ const severityTone: Record<AlarmRule["severity"], string> = {
 export function AlarmsPage() {
   const { user } = usePlatformSession();
   const [plants, setPlants] = useState<Plant[]>([]);
-  const [plantId, setPlantId] = useState("");
+  const plantIds = useMemo(() => plants.map((plant) => plant.id), [plants]);
+  const [plantId, setPlantId] = usePlantScope(plantIds);
   const [tab, setTab] = useState<"log" | "logbook" | "rules">("log");
   const [rules, setRules] = useState<AlarmRule[]>([]);
   const [events, setEvents] = useState<AlarmEvent[]>([]);
@@ -42,7 +44,6 @@ export function AlarmsPage() {
     const list = await apiJson<Plant[]>("/api/v1/plants").catch(() => undefined);
     if (list) {
       setPlants(list);
-      setPlantId((current) => current || list[0]?.id || "");
     }
   }, []);
 

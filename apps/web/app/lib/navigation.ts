@@ -3,8 +3,10 @@ import {
   BellRing,
   Building2,
   ChartLine,
+  CloudSun,
   FileText,
   FileBarChart,
+  Gauge,
   Landmark,
   MapPinned,
   Palette,
@@ -26,17 +28,20 @@ export const navigation = [
     group: "Monitoring",
     items: [
       { href: "/", label: "Portfolio Monitoring", icon: Activity },
-      { href: "/plants", label: "Plant & Asset Manager", icon: Building2, requires: "plant:read" },
-      { href: "/site-map", label: "GIS Asset Map", icon: MapPinned, requires: "plant:read" },
+      { href: "/sites", label: "Site Dashboard", icon: Gauge, requires: "plant:read" },
       { href: "/energy-analysis", label: "Analytics", icon: ChartLine, requires: "plant:read" },
+      { href: "/forecast", label: "Forecast", icon: CloudSun, requires: "plant:read" },
       { href: "/scada/live", label: "SCADA", icon: Radio, requires: "scada_screen:view" },
       { href: "/alarms", label: "Alarms & Event Logbook", icon: BellRing, requires: "alarm:read" },
       { href: "/reports", label: "Reports", icon: FileBarChart, requires: "plant:read" },
+      { href: "/site-map", label: "GIS Asset Map", icon: MapPinned, requires: "plant:read" },
     ],
   },
   {
+    // Setup order: plant, its gateway, device models, then screens.
     group: "Assets & Config",
     items: [
+      { href: "/plants", label: "Plant & Asset Manager", icon: Building2, requires: "plant:read" },
       { href: "/middlewares", label: "Middleware Gateways", icon: Server, requires: "middleware_client:read" },
       { href: "/register-metadata", label: "Device Models", icon: Settings2, requires: "device_model:read" },
       { href: "/scada", label: "SCADA Builder", icon: Workflow, requires: "scada_screen:edit" },
@@ -65,13 +70,13 @@ export const navRequirements: Record<string, string> = Object.fromEntries(
   navigation.flatMap(({ items }) => items.filter((item) => item.requires).map((item) => [item.href, item.requires as string])),
 );
 
-// Site dashboards (/sites/:id/...) are drilled into from Portfolio Monitoring,
-// so that menu entry stays highlighted and gates them with plant:read.
+// Site dashboards (/sites/:id/...) highlight the Site Dashboard menu entry
+// (which itself opens the last-used plant) and need plant:read.
 const isSitePath = (pathname: string) => pathname.startsWith("/sites/");
 
 /** The menu href to highlight for pathname. */
 export function navHrefFor(pathname: string): string {
-  return isSitePath(pathname) ? "/" : pathname;
+  return isSitePath(pathname) ? "/sites" : pathname;
 }
 
 export function routeRequirement(pathname: string): string | undefined {
@@ -83,7 +88,7 @@ export type Crumb = { label: string; href?: string };
 // Breadcrumb trail for the topbar. Pages outside the menu (profile) fall back
 // to "Account".
 export function breadcrumbFor(pathname: string): Crumb[] {
-  if (isSitePath(pathname)) return [{ label: "Monitoring" }, { label: "Portfolio Monitoring", href: "/" }, { label: "Site Dashboard" }];
+  if (isSitePath(pathname)) return [{ label: "Monitoring" }, { label: "Site Dashboard" }];
   for (const { group, items } of navigation) {
     const item = items.find((entry) => entry.href === pathname);
     if (item) return [{ label: group }, { label: item.label }];
@@ -96,7 +101,9 @@ export const titles: Record<string, string> = {
   "/plants": "Plant & Asset Manager",
   "/organizations": "Organization Management",
   "/site-map": "GIS Asset Map",
+  "/sites": "Site Dashboard",
   "/energy-analysis": "Analytics",
+  "/forecast": "Forecast",
   "/register-metadata": "Device Models",
   "/scada": "SCADA Builder",
   "/scada/live": "SCADA",
@@ -129,6 +136,7 @@ export const pagePermissionGroups: PagePermissionGroup[] = [
   { href: "/", label: "Portfolio Monitoring", entries: [{ resourceType: "dashboard" }] },
   { href: "/site-map", label: "GIS Asset Map", entries: [{ resourceType: "plant", actions: ["read"] }] },
   { href: "/energy-analysis", label: "Analytics", entries: [{ resourceType: "plant", actions: ["read"] }] },
+  { href: "/forecast", label: "Forecast", entries: [{ resourceType: "plant", actions: ["read"] }] },
   { href: "/scada/live", label: "SCADA", entries: [{ resourceType: "scada_screen", actions: ["view"] }] },
   { href: "/alarms", label: "Alarms & Event Logbook", entries: [{ resourceType: "alarm" }] },
   { href: "/reports", label: "Reports", entries: [{ resourceType: "plant", actions: ["read"] }] },

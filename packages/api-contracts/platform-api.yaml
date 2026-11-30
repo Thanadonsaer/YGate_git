@@ -2565,7 +2565,7 @@ paths:
         - cookieAuth: []
       responses:
         "200":
-          description: Stored topology, or defaults with configured=false when none is saved yet
+          description: Stored topology, or with configured=false a suggestion (PV = every active device's AC_POWER register role) when none is saved yet
           content:
             application/json:
               schema:
@@ -2628,6 +2628,391 @@ paths:
           description: Authentication required
         "404":
           description: Plant is missing or outside the caller's device-read scope
+  /api/v1/plants/{plantId}/tariff:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getPlantTariff
+      summary: Electricity tariff used for billing reports (defaults when not configured)
+      responses:
+        "200":
+          description: Tariff
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlantTariff"
+        "404":
+          description: Plant not found or not readable
+    put:
+      operationId: updatePlantTariff
+      summary: Save the plant tariff (requires plant update)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlantTariff"
+      responses:
+        "200":
+          description: Saved tariff
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlantTariff"
+        "400":
+          description: Invalid currency, negative rate or percentage out of range
+        "404":
+          description: Plant not found or not writable
+  /api/v1/plants/{plantId}/monthly-report:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: month
+        in: query
+        required: true
+        description: YYYY-MM in the plant timezone
+        schema:
+          type: string
+      - name: tz
+        in: query
+        required: false
+        schema:
+          type: string
+    get:
+      operationId: getPlantMonthlyReport
+      summary: Daily energy (TOU split), totals and billing charges for one month
+      responses:
+        "200":
+          description: Report data, the same numbers the PDF/XLSX print
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "400":
+          description: Invalid month or timezone
+        "404":
+          description: Plant not found or not readable
+  /api/v1/plants/{plantId}/monthly-report/{kind}:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [billing, production]
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: format
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [pdf, xlsx]
+      - name: tz
+        in: query
+        required: false
+        schema:
+          type: string
+    get:
+      operationId: renderPlantMonthlyReport
+      summary: Render the monthly billing invoice or production report with JasperReports
+      responses:
+        "200":
+          description: The rendered file
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Unknown kind/format or invalid month
+        "502":
+          description: Report engine failed to render
+        "503":
+          description: Report engine (services/report-service) is not running
+  /api/v1/plants/{plantId}/summary:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: tz
+        in: query
+        required: false
+        schema:
+          type: string
+    get:
+      operationId: getPlantSummary
+      summary: Site Dashboard trends (hourly power today/yesterday, 7-day energy) and inverter ranking
+      description: >-
+        Inverters are ranked by 7-day kWh per kW of Pmax against the plant median (same site, same
+        weather): ratio < 0.8 is LOW, < 0.6 VERY_LOW. NO_RATED = no RATED_POWER role, NO_DATA = no energy in 7 days.
+      responses:
+        "200":
+          description: Plant summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  plantId: { type: string }
+                  timezone: { type: string }
+                  generatedAt: { type: string, format: date-time }
+                  days: { type: array, items: { type: string, format: date } }
+                  hourlyTodayKw: { type: array, items: { type: number } }
+                  hourlyYesterdayKw: { type: array, items: { type: number } }
+                  dailyKwh: { type: array, items: { type: number } }
+                  inverters:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        deviceId: { type: string }
+                        name: { type: string }
+                        hasPowerRole: { type: boolean }
+                        ratedKw: { type: number, nullable: true }
+                        powerNowKw: { type: number, nullable: true }
+                        lastReceivedAt: { type: string, format: date-time, nullable: true }
+                        energyTodayKwh: { type: number }
+                        dailyKwh: { type: array, items: { type: number } }
+                        yield7d: { type: number, nullable: true }
+                        ratio: { type: number, nullable: true }
+                        status: { type: string, enum: [OK, LOW, VERY_LOW, NO_RATED, NO_DATA] }
+        "400":
+          description: Invalid timezone
+        "404":
+          description: Plant not found or not readable
+  /api/v1/plants/{plantId}/forecast:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: tz
+        in: query
+        required: false
+        description: IANA timezone for day boundaries (default Asia/Bangkok)
+        schema:
+          type: string
+    get:
+      operationId: getPlantForecast
+      summary: Hourly and daily production forecast for one plant
+      description: >-
+        Open-Meteo shortwave irradiance for the plant coordinates, scaled by a factor fitted on the
+        plant's last 14 days of hourly production (falls back to kWp x 0.8). Returns 7 backcast days,
+        today and 2 days ahead, plus 72 hourly points from local midnight today.
+      responses:
+        "200":
+          description: Forecast
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plantId, name, timezone, generatedAt, source, calibration, factorKwhPerWhm2, calibrationDays, hours, days]
+                properties:
+                  plantId: { type: string }
+                  name: { type: string }
+                  timezone: { type: string }
+                  generatedAt: { type: string, format: date-time }
+                  source: { type: string, enum: [open-meteo] }
+                  calibration: { type: string, enum: [history, capacity] }
+                  factorKwhPerWhm2: { type: number }
+                  calibrationDays: { type: integer }
+                  capacityKw: { type: number, nullable: true }
+                  accuracyPct: { type: number, nullable: true, description: 100 - WAPE of daily totals over the 7 backcast days }
+                  hours:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        time: { type: string, format: date-time }
+                        irradianceWm2: { type: number }
+                        forecastKwh: { type: number }
+                        actualKwh: { type: number, nullable: true }
+                  days:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        date: { type: string, format: date }
+                        forecastKwh: { type: number }
+                        actualKwh: { type: number, nullable: true }
+        "400":
+          description: Plant has no coordinates, or neither production history nor capacity
+        "404":
+          description: Plant not found or not readable
+        "502":
+          description: Weather service unreachable
+  /api/v1/plants/setup-checklist:
+    get:
+      operationId: getPlantSetupChecklist
+      summary: Setup steps each readable plant still misses
+      responses:
+        "200":
+          description: One row per plant; every flag is true when that step is done
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    plantId: { type: string }
+                    gateway: { type: boolean }
+                    deviceModels: { type: boolean }
+                    roles: { type: boolean }
+                    capacity: { type: boolean }
+                    energyFlow: { type: boolean }
+                    alarmRule: { type: boolean }
+                    devices: { type: integer }
+                    missingRoleModels:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id: { type: string }
+                          name: { type: string }
+  /api/v1/device-models/{modelId}/register-roles:
+    parameters:
+      - name: modelId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getDeviceModelRegisterRoles
+      summary: Register roles (role -> address key) on the model's register profile
+      responses:
+        "200":
+          description: Current roles and the roles the rollup understands
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterRoles"
+        "404":
+          description: Device model not found
+    put:
+      operationId: setDeviceModelRegisterRoles
+      summary: Replace every register role on the model's register profile
+      description: Roles left out are cleared. The last 8 days of hourly rollups are recomputed in the background.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roles]
+              properties:
+                roles:
+                  type: object
+                  additionalProperties:
+                    type: string
+      responses:
+        "200":
+          description: Roles after the update
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterRoles"
+        "400":
+          description: Unknown role, or address not in the model's register profile
+        "404":
+          description: Device model not found
+  /api/v1/plants/{plantId}/devices/{deviceId}/telemetry/aggregate:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: true
+        description: Inclusive UTC RFC 3339 lower bound; buckets are aligned to it; the range must not exceed 31 days
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: true
+        description: Exclusive UTC RFC 3339 upper bound
+        schema:
+          type: string
+          format: date-time
+      - name: bucket
+        in: query
+        required: true
+        description: Bucket size in seconds (at least 60; at most 2000 buckets per range)
+        schema:
+          type: integer
+          minimum: 60
+    get:
+      operationId: getDeviceTelemetryAggregate
+      summary: Average every numeric register of one device per time bucket
+      description: Used by Analytics for ranges too long to page through raw readings. Buckets with no readings are omitted.
+      responses:
+        "200":
+          description: Bucket averages, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bucketSeconds, data]
+                properties:
+                  bucketSeconds:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [observedAt, dataItemMap]
+                      properties:
+                        observedAt:
+                          type: string
+                          format: date-time
+                        dataItemMap:
+                          type: object
+                          additionalProperties:
+                            type: number
+        "400":
+          description: Invalid range or bucket
+        "404":
+          description: Plant or device not found or not readable
   /api/v1/plants/{plantId}/devices/{deviceId}/telemetry/history:
     parameters:
       - name: plantId
@@ -3328,6 +3713,12 @@ paths:
             type: string
             default: Asia/Bangkok
           description: IANA timezone for "today" and the 7-day day boundaries
+        - name: plants
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Comma-separated plant ids; narrows the summary to these sites (default every readable plant)
       responses:
         "200":
           description: Portfolio summary
@@ -3336,7 +3727,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/PortfolioSummary"
         "400":
-          description: Unknown timezone
+          description: Unknown timezone or malformed plant id
         "401":
           description: Authentication required
         "403":
@@ -3645,6 +4036,35 @@ components:
       in: header
       name: X-Api-Key
   schemas:
+    PlantTariff:
+      type: object
+      properties:
+        currency: { type: string, example: THB }
+        tou: { type: boolean, description: "true = Mon-Fri 09:00-22:00 peak / rest off-peak" }
+        ratePeak: { type: number, description: per kWh; the flat rate when tou is false }
+        rateOffPeak: { type: number }
+        ftRate: { type: number }
+        discountPct: { type: number, minimum: 0, maximum: 100 }
+        vatPct: { type: number, minimum: 0, maximum: 100 }
+        sellerName: { type: string }
+        buyerName: { type: string }
+        buyerAddress: { type: string }
+        contractNo: { type: string }
+        configured: { type: boolean, readOnly: true }
+    RegisterRoles:
+      type: object
+      required: [roles, available]
+      properties:
+        roles:
+          type: object
+          additionalProperties:
+            type: string
+          description: role -> address key
+        available:
+          type: array
+          items:
+            type: string
+            enum: [AC_POWER, DAILY_YIELD, TOTAL_YIELD, RATED_POWER, DEVICE_STATUS, FAULT_CODE]
     HealthResponse:
       type: object
       additionalProperties: false
