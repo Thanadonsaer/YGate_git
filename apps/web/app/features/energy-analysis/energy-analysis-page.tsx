@@ -527,7 +527,11 @@ export function EnergyAnalysisPage() {
           flashed "no power parameter found" for the 400ms between a click and
           its data, which reads as a failure rather than as loading. */}
       {activeDeviceIds.length === 0 ? (
-        <div className="table-state">{t("เลือก Plant และ Device เพื่อดูกราฟ")}</div>
+        // While the scope plant and its first device are still arriving, show
+        // the chart's shape rather than a "pick something" prompt (spec E).
+        plants.length === 0 || deviceIds.length > 0
+          ? <div className="card" aria-hidden><div className="card-body"><span className="skeleton" style={{ height: 320 }} /></div></div>
+          : <div className="table-state">{t("เลือก Plant และ Device เพื่อดูกราฟ")}</div>
       ) : (
         <>
           <KpiRow
