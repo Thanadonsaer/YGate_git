@@ -4481,8 +4481,8 @@ components:
         binaryFilename: { type: string }
         sha256: { type: string }
         fileSizeBytes: { type: integer, format: int64 }
-         uploadedBy: { type: string, nullable: true }
-         createdAt: { type: string, format: date-time }
+        uploadedBy: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
     MiddlewareUpdateJob:
       type: object
       additionalProperties: false
