@@ -2628,6 +2628,73 @@ paths:
           description: Authentication required
         "404":
           description: Plant is missing or outside the caller's device-read scope
+  /api/v1/plants/{plantId}/devices/{deviceId}/telemetry/aggregate:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: true
+        description: Inclusive UTC RFC 3339 lower bound; buckets are aligned to it; the range must not exceed 31 days
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: true
+        description: Exclusive UTC RFC 3339 upper bound
+        schema:
+          type: string
+          format: date-time
+      - name: bucket
+        in: query
+        required: true
+        description: Bucket size in seconds (at least 60; at most 2000 buckets per range)
+        schema:
+          type: integer
+          minimum: 60
+    get:
+      operationId: getDeviceTelemetryAggregate
+      summary: Average every numeric register of one device per time bucket
+      description: Used by Analytics for ranges too long to page through raw readings. Buckets with no readings are omitted.
+      responses:
+        "200":
+          description: Bucket averages, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bucketSeconds, data]
+                properties:
+                  bucketSeconds:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [observedAt, dataItemMap]
+                      properties:
+                        observedAt:
+                          type: string
+                          format: date-time
+                        dataItemMap:
+                          type: object
+                          additionalProperties:
+                            type: number
+        "400":
+          description: Invalid range or bucket
+        "404":
+          description: Plant or device not found or not readable
   /api/v1/plants/{plantId}/devices/{deviceId}/telemetry/history:
     parameters:
       - name: plantId

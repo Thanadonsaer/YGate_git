@@ -125,6 +125,7 @@ func New(version string, ready func(context.Context) error, pool *pgxpool.Pool, 
 		mux.HandleFunc("PUT /api/v1/plants/{plantId}/energy-flow", authenticated(pool, sessionIdleTimeout, true, updateEnergyFlowHandler(registryService)))
 		mux.HandleFunc("GET /api/v1/plants/{plantId}/telemetry/latest", authenticated(pool, sessionIdleTimeout, false, latestTelemetryHandler(registryService)))
 		mux.HandleFunc("GET /api/v1/plants/{plantId}/devices/{deviceId}/telemetry/history", authenticated(pool, sessionIdleTimeout, false, telemetryHistoryHandler(registryService)))
+		mux.HandleFunc("GET /api/v1/plants/{plantId}/devices/{deviceId}/telemetry/aggregate", authenticated(pool, sessionIdleTimeout, false, telemetryAggregateHandler(registryService)))
 		mux.HandleFunc("GET /api/v1/plants/{plantId}/alarms/rules", authenticated(pool, sessionIdleTimeout, false, listAlarmRulesHandler(registryService)))
 		mux.HandleFunc("GET /api/v1/plants/{plantId}/alarms/notify-roles", authenticated(pool, sessionIdleTimeout, false, listAlarmNotifyRolesHandler(registryService)))
 		mux.HandleFunc("POST /api/v1/plants/{plantId}/alarms/rules", authenticated(pool, sessionIdleTimeout, true, createAlarmRuleHandler(registryService)))

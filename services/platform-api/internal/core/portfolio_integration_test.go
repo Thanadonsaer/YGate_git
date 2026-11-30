@@ -136,4 +136,31 @@ VALUES ($1,$2,$3,$4,$5,$6,$6,12)`, device, hour.at, org, plant, hour.kwh, hour.a
 	if err != nil || flow.Configured || len(flow.PV) != 1 || flow.PV[0].DeviceID != device || flow.PV[0].PointKey != "reg32080" {
 		t.Fatalf("flow=%+v err=%v, want one suggested reg32080 PV binding", flow, err)
 	}
+
+	// Aggregate: two readings in one hour bucket come back as their average.
+	start := time.Date(2026, 1, 5, 3, 0, 0, 0, time.UTC)
+	for i, watts := range []int{1000, 3000} {
+		if _, err := pool.Exec(ctx, `
+INSERT INTO telemetry.raw_register_reading(
+    id,organization_id,plant_id,device_id,middleware_client_id,ingest_batch_id,
+    gateway_id,external_key,observed_at,register_address_map,parameter_count)
+VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,'GW-PF',$6,$7,jsonb_build_object('32080',$8::int),1)`,
+			org, plant, device, gateway, batch, "agg-"+string(rune('a'+i)), start.Add(time.Duration(i*10)*time.Minute), watts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	agg, err := service.TelemetryAggregate(ctx, principal, plant, device, start, start.Add(2*time.Hour), time.Hour)
+	if err != nil || len(agg.Data) != 1 || !agg.Data[0].ObservedAt.Equal(start) {
+		t.Fatalf("aggregate=%+v err=%v, want one bucket at %s", agg, err, start)
+	}
+	found := false
+	for _, value := range agg.Data[0].DataItemMap {
+		found = found || value == 2000
+	}
+	if !found {
+		t.Fatalf("aggregate bucket %+v has no 2000 W average", agg.Data[0].DataItemMap)
+	}
+	if _, err := service.TelemetryAggregate(ctx, principal, plant, device, start, start.Add(24*time.Hour), time.Second); err != ErrInvalid {
+		t.Fatalf("sub-minute bucket err=%v, want ErrInvalid", err)
+	}
 }
