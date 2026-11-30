@@ -2550,6 +2550,57 @@ paths:
           description: Authentication required
         "404":
           description: Device is missing or outside the caller's update scope
+  /api/v1/plants/{plantId}/energy-flow:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getPlantEnergyFlow
+      summary: Return the Site Dashboard energy-flow topology (which telemetry point feeds each node)
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Stored topology, or defaults with configured=false when none is saved yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnergyFlowConfig"
+        "401":
+          description: Authentication required
+        "404":
+          description: Plant is missing or outside the caller's plant-read scope
+    put:
+      operationId: updatePlantEnergyFlow
+      summary: Replace the Site Dashboard energy-flow topology of an authorized Plant
+      security:
+        - cookieAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnergyFlowConfig"
+      responses:
+        "200":
+          description: Saved topology
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnergyFlowConfig"
+        "400":
+          description: A binding points outside the Plant, a point key is blank, SOC/stored energy is set without a battery power meter, or the deadband is outside 0-1000 kW
+        "401":
+          description: Authentication required
+        "403":
+          description: CSRF token missing or invalid
+        "404":
+          description: Plant is missing or outside the caller's plant-update scope
   /api/v1/plants/{plantId}/telemetry/latest:
     parameters:
       - name: plantId
@@ -4024,6 +4075,62 @@ components:
           type: boolean
         isActive:
           type: boolean
+    EnergyFlowBinding:
+      type: object
+      additionalProperties: false
+      required: [deviceId, pointKey]
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+        pointKey:
+          type: string
+          minLength: 1
+          maxLength: 200
+    EnergyFlowConfig:
+      type: object
+      properties:
+        pv:
+          type: [array, "null"]
+          maxItems: 64
+          items:
+            $ref: "#/components/schemas/EnergyFlowBinding"
+        load:
+          type: [array, "null"]
+          maxItems: 64
+          items:
+            $ref: "#/components/schemas/EnergyFlowBinding"
+        grid:
+          oneOf:
+            - $ref: "#/components/schemas/EnergyFlowBinding"
+            - type: "null"
+        gridImportPositive:
+          type: boolean
+        essPower:
+          oneOf:
+            - $ref: "#/components/schemas/EnergyFlowBinding"
+            - type: "null"
+        essDischargePositive:
+          type: boolean
+        essSoc:
+          oneOf:
+            - $ref: "#/components/schemas/EnergyFlowBinding"
+            - type: "null"
+        essStored:
+          oneOf:
+            - $ref: "#/components/schemas/EnergyFlowBinding"
+            - type: "null"
+        deadbandKw:
+          type: number
+          minimum: 0
+          maximum: 1000
+        configured:
+          type: boolean
+          readOnly: true
+        updatedAt:
+          type: [string, "null"]
+          format: date-time
+          readOnly: true
     SiteSettings:
       type: object
       additionalProperties: false
