@@ -12,6 +12,7 @@ import { FormMessage, TextInput } from "../../components/ui/form";
 import { MultiSelect } from "../../components/ui/multi-select";
 import { t } from "../../lib/i18n";
 import { usePlantScope } from "../../lib/scope";
+import { MonthlyReportCard } from "./monthly-report-card";
 
 
 export function ReportsPage() {
@@ -66,6 +67,7 @@ export function ReportsPage() {
 
   return <div className="content reports-content">
     <div className="section-heading"><div><p>Calculated telemetry</p><h2>Reports</h2></div><div className="heading-actions"><Button onClick={() => void exportReport()} disabled={loading || deviceIds.length === 0}>{loading ? <RefreshCw className="spin" size={16} /> : <Download size={16} />}{loading ? t("กำลังสร้าง CSV...") : t("ดาวน์โหลด CSV")}</Button></div></div>
+    <MonthlyReportCard plants={plants.filter((plant) => plant.isActive)} />
     {error && <FormMessage>{error}</FormMessage>}
     <section className="ea-panel report-form"><div className="ea-panel-head"><h3>Export calculated records</h3><span className="ts-unit">{t("ทุก parameter อยู่ใน CSV เดียว")}</span></div>
       <label className="ea-field">Plant<MultiSelect value={plantIds} onValueChange={setPlantIds} options={plants.map((plant) => ({ label: `${plant.code} — ${plant.name}`, value: plant.id }))} placeholder={t("เลือก Plant")} ariaLabel={t("เลือก Plant")} /></label>

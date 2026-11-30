@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/button";
 import { FormMessage } from "../../components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { toast } from "../../components/ui/sonner";
-import { apiJson, csrfToken, errorMessage } from "../../lib/api";
+import { apiJson, errorMessage } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import type { DeviceModelRegisterMetadata } from "../../lib/types";
 
@@ -48,7 +48,7 @@ export function RegisterRolesPanel({ modelId, items, canEdit }: { modelId: strin
     setPending(true);
     try {
       const body = await apiJson<RolesResponse>(`/api/v1/device-models/${encodeURIComponent(modelId)}/register-roles`, {
-        method: "PUT", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken() }, body: JSON.stringify({ roles }),
+        method: "PUT", body: { roles },
         messages: { default: t("บันทึก Register roles ไม่สำเร็จ") },
       });
       setRoles(body.roles);
