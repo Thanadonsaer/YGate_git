@@ -5,6 +5,7 @@ import { DataTable as PrimeDataTable, type DataTableProps, type DataTableValueAr
 import { Column, type ColumnProps } from "primereact/column";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { t } from "../../lib/i18n";
 
 // The app runs PrimeReact unstyled (see layout.tsx), so every visual comes from
 // pt. Keeping the skin here beats repeating ~40 lines of pt at each of the 13
@@ -28,8 +29,8 @@ function tableClasses(striped?: boolean) {
       root: { className: "flex flex-wrap items-center justify-end gap-1 border-t border-line bg-surface px-3 py-2 text-xs" },
       pageButton: (options?: { context?: { active?: boolean } }) => ({
         className: cn(
-          "inline-grid h-8 min-w-8 place-items-center rounded-[var(--radius-sm)] px-2 font-bold transition",
-          options?.context?.active ? "bg-brand text-white" : "text-ink-soft hover:bg-canvas",
+          "inline-grid h-8 min-w-8 place-items-center rounded-[var(--radius-sm)] px-2 font-semibold transition",
+          options?.context?.active ? "bg-brand text-on-brand" : "text-ink-soft hover:bg-canvas",
         ),
       }),
       firstPageButton: { className: "inline-grid h-8 w-8 place-items-center rounded-[var(--radius-sm)] text-ink-soft transition hover:bg-canvas disabled:opacity-40" },
@@ -44,7 +45,7 @@ function tableClasses(striped?: boolean) {
 const columnPt = {
   // The background lives on the cell, not the row: a sticky `th` paints its own
   // background, and a `tr` background does not show through underneath it.
-  headerCell: { className: "sticky top-0 z-[5] whitespace-nowrap bg-[#f7f9fa] px-4 py-2.5 text-left align-middle text-[11px] font-bold text-ink-soft" },
+  headerCell: { className: "sticky top-0 z-[5] whitespace-nowrap bg-canvas px-4 py-2.5 text-left align-middle text-[11px] font-semibold text-ink-soft" },
   headerContent: { className: "flex items-center gap-1.5" },
   headerTitle: { className: "min-w-0 truncate" },
   bodyCell: { className: "min-w-0 px-4 py-3 align-middle" },
@@ -73,7 +74,7 @@ function DataTable<T extends DataTableValueArray>({ striped, children, ...props 
       pt: { ...columnPt, ...(child.props.pt ?? {}) },
       // A header-less column is the row-actions column; a blank `th` leaves
       // screen readers announcing an unnamed column, so keep the name hidden.
-      header: child.props.header || <span className="sr-only">คำสั่ง</span>,
+      header: child.props.header || <span className="sr-only">{t("คำสั่ง")}</span>,
     });
   });
 
@@ -81,7 +82,7 @@ function DataTable<T extends DataTableValueArray>({ striped, children, ...props 
     <PrimeDataTable<T>
       // A sortable header is only discoverable if it looks clickable.
       sortIcon={(options) => <SortIcon sortOrder={options.sortOrder} />}
-      emptyMessage={<div className="table-state">ไม่มีข้อมูล</div>}
+      emptyMessage={<div className="table-state">{t("ไม่มีข้อมูล")}</div>}
       unstyled
       pt={tableClasses(striped)}
       {...props}

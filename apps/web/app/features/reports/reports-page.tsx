@@ -10,6 +10,8 @@ import type { Device, Plant } from "../../lib/types";
 import { Button } from "../../components/ui/button";
 import { FormMessage, TextInput } from "../../components/ui/form";
 import { MultiSelect } from "../../components/ui/multi-select";
+import { t } from "../../lib/i18n";
+
 
 export function ReportsPage() {
   const now = new Date();
@@ -23,19 +25,19 @@ export function ReportsPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    void apiJson<Plant[]>("/api/v1/plants", { messages: { default: "ไม่สามารถโหลดรายชื่อโรงไฟฟ้าได้" } }).then(setPlants).catch((cause) => setError(errorMessage(cause)));
+    void apiJson<Plant[]>("/api/v1/plants", { messages: { default: t("ไม่สามารถโหลดรายชื่อโรงไฟฟ้าได้") } }).then(setPlants).catch((cause) => setError(errorMessage(cause)));
   }, []);
 
   useEffect(() => {
     setDeviceIds([]);
     if (plantIds.length === 0) { setDevices([]); return; }
-    void Promise.all(plantIds.map((plantId) => apiJson<Device[]>(`/api/v1/plants/${encodeURIComponent(plantId)}/devices`, { messages: { default: "ไม่สามารถโหลด Device ได้" } }))).then((groups) => setDevices(groups.flat())).catch((cause) => setError(errorMessage(cause)));
+    void Promise.all(plantIds.map((plantId) => apiJson<Device[]>(`/api/v1/plants/${encodeURIComponent(plantId)}/devices`, { messages: { default: t("ไม่สามารถโหลด Device ได้") } }))).then((groups) => setDevices(groups.flat())).catch((cause) => setError(errorMessage(cause)));
   }, [plantIds]);
 
   async function exportReport() {
     if (deviceIds.length === 0) return;
     const start = new Date(from), end = new Date(to);
-    if (!Number.isFinite(+start) || !Number.isFinite(+end) || end <= start) { setError("ช่วงเวลาไม่ถูกต้อง"); return; }
+    if (!Number.isFinite(+start) || !Number.isFinite(+end) || end <= start) { setError(t("ช่วงเวลาไม่ถูกต้อง")); return; }
     setLoading(true); setError("");
     try {
       const selected = devices.filter((device) => deviceIds.includes(device.id));
@@ -59,12 +61,12 @@ export function ReportsPage() {
   }
 
   return <div className="content reports-content">
-    <div className="section-heading"><div><p>Calculated telemetry</p><h2>Reports</h2></div><div className="heading-actions"><Button onClick={() => void exportReport()} disabled={loading || deviceIds.length === 0}>{loading ? <RefreshCw className="spin" size={16} /> : <Download size={16} />}{loading ? "กำลังสร้าง CSV..." : "ดาวน์โหลด CSV"}</Button></div></div>
+    <div className="section-heading"><div><p>Calculated telemetry</p><h2>Reports</h2></div><div className="heading-actions"><Button onClick={() => void exportReport()} disabled={loading || deviceIds.length === 0}>{loading ? <RefreshCw className="spin" size={16} /> : <Download size={16} />}{loading ? t("กำลังสร้าง CSV...") : t("ดาวน์โหลด CSV")}</Button></div></div>
     {error && <FormMessage>{error}</FormMessage>}
-    <section className="ea-panel report-form"><div className="ea-panel-head"><h3>Export calculated records</h3><span className="ts-unit">ทุก parameter อยู่ใน CSV เดียว</span></div>
-      <label className="ea-field">Plant<MultiSelect value={plantIds} onValueChange={setPlantIds} options={plants.map((plant) => ({ label: `${plant.code} — ${plant.name}`, value: plant.id }))} placeholder="เลือก Plant" ariaLabel="เลือก Plant" /></label>
-      <label className="ea-field">Device<MultiSelect value={deviceIds} onValueChange={setDeviceIds} options={devices.map((device) => ({ label: device.name, value: device.id, tag: device.externalId }))} placeholder="เลือก Device" ariaLabel="เลือก Device" disabled={devices.length === 0} /></label>
-      <div className="report-date-grid"><label className="ea-field">เริ่มต้น<TextInput className="ea-input" type="datetime-local" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label className="ea-field">สิ้นสุด<TextInput className="ea-input" type="datetime-local" value={to} onChange={(event) => setTo(event.target.value)} /></label></div>
+    <section className="ea-panel report-form"><div className="ea-panel-head"><h3>Export calculated records</h3><span className="ts-unit">{t("ทุก parameter อยู่ใน CSV เดียว")}</span></div>
+      <label className="ea-field">Plant<MultiSelect value={plantIds} onValueChange={setPlantIds} options={plants.map((plant) => ({ label: `${plant.code} — ${plant.name}`, value: plant.id }))} placeholder={t("เลือก Plant")} ariaLabel={t("เลือก Plant")} /></label>
+      <label className="ea-field">Device<MultiSelect value={deviceIds} onValueChange={setDeviceIds} options={devices.map((device) => ({ label: device.name, value: device.id, tag: device.externalId }))} placeholder={t("เลือก Device")} ariaLabel={t("เลือก Device")} disabled={devices.length === 0} /></label>
+      <div className="report-date-grid"><label className="ea-field">{t("เริ่มต้น")}<TextInput className="ea-input" type="datetime-local" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label className="ea-field">{t("สิ้นสุด")}<TextInput className="ea-input" type="datetime-local" value={to} onChange={(event) => setTo(event.target.value)} /></label></div>
     </section>
   </div>;
 }

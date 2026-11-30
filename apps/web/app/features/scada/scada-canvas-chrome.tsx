@@ -29,6 +29,8 @@ import { useState, type DragEvent } from "react";
 import { Button } from "../../components/ui/button";
 import type { Guide } from "../../lib/canvas-geometry";
 import type { ScadaNodeData, ScadaNodeType } from "../../lib/types";
+import { t } from "../../lib/i18n";
+
 
 /**
  * Active pointer mode. "draw" carries the node it will create so the Insert menu
@@ -45,12 +47,12 @@ export const MOVE_TOOL: CanvasTool = { kind: "move" };
 /** Tools with their own button and single-key shortcut, in strip order. */
 const primaryTools: Array<{ tool: CanvasTool; key: string; icon: typeof Square; title: string }> = [
   { tool: { kind: "move" }, key: "v", icon: MousePointer2, title: "Move (V)" },
-  { tool: { kind: "hand" }, key: "h", icon: Hand, title: "Hand — pan (H หรือกด Space ค้าง)" },
+  { tool: { kind: "hand" }, key: "h", icon: Hand, title: t("Hand — pan (H หรือกด Space ค้าง)") },
   { tool: { kind: "draw", node: "section", label: "Section" }, key: "f", icon: SquareDashed, title: "Section (F)" },
   { tool: { kind: "draw", node: "shape", label: "Rectangle", shapeKind: "rectangle" }, key: "r", icon: Square, title: "Rectangle (R)" },
   { tool: { kind: "draw", node: "shape", label: "Ellipse", shapeKind: "circle" }, key: "o", icon: Circle, title: "Ellipse (O)" },
   { tool: { kind: "draw", node: "label", label: "Text" }, key: "t", icon: TypeIcon, title: "Text (T)" },
-  { tool: { kind: "connector" }, key: "x", icon: Spline, title: "Connector (X) — คลิกต้นทางแล้วคลิกปลายทาง" },
+  { tool: { kind: "connector" }, key: "x", icon: Spline, title: t("Connector (X) — คลิกต้นทางแล้วคลิกปลายทาง") },
 ];
 
 /** Single-key tool shortcut lookup, so the canvas keydown handler stays a one-liner. */
@@ -79,13 +81,13 @@ export function CanvasToolbar({ tool, sticky, insertEntries, onTool, onSticky }:
   onSticky: (sticky: boolean) => void;
 }) {
   const [insertOpen, setInsertOpen] = useState(false);
-  return <div className="scada-toolbar" role="toolbar" aria-label="เครื่องมือ canvas">
+  return <div className="scada-toolbar" role="toolbar" aria-label={t("เครื่องมือ canvas")}>
     {primaryTools.map(({ tool: entry, icon: Icon, title }) => <Button
       key={title}
       variant="icon"
       className={sameTool(tool, entry) ? "tool-active" : undefined}
       aria-pressed={sameTool(tool, entry)}
-      title={`${title}${entry.kind === "draw" ? " — Alt+คลิกเพื่อปักหมุดเครื่องมือ" : ""}`}
+      title={`${title}${entry.kind === "draw" ? t(" — Alt+คลิกเพื่อปักหมุดเครื่องมือ") : ""}`}
       aria-label={title}
       onClick={(event) => onTool(entry, event.altKey)}
     ><Icon size={16} /></Button>)}
@@ -93,7 +95,7 @@ export function CanvasToolbar({ tool, sticky, insertEntries, onTool, onSticky }:
     <span className="scada-toolbar-divider" />
 
     <div className="scada-insert">
-      <Button variant="icon" compact aria-expanded={insertOpen} aria-haspopup="menu" title="แทรก Node (Insert)" aria-label="แทรก Node" onClick={() => setInsertOpen((open) => !open)}>
+      <Button variant="icon" compact aria-expanded={insertOpen} aria-haspopup="menu" title={t("แทรก Node (Insert)")} aria-label={t("แทรก Node")} onClick={() => setInsertOpen((open) => !open)}>
         <Plus size={16} /><ChevronRight size={13} className={insertOpen ? "rotate-90 transition-transform" : "transition-transform"} />
       </Button>
       {insertOpen && <div className="scada-insert-menu" role="menu" onMouseLeave={() => setInsertOpen(false)}>
@@ -101,15 +103,15 @@ export function CanvasToolbar({ tool, sticky, insertEntries, onTool, onSticky }:
           key={type}
           role="menuitem"
           disabled={disabled}
-          title={disabled ? disabledReason : `${title} — ลากบน canvas เพื่อกำหนดขนาด`}
+          title={disabled ? disabledReason : t("{0} — ลากบน canvas เพื่อกำหนดขนาด", [title])}
           onClick={(event) => { onTool({ kind: "draw", node: type, label: title }, event.altKey); setInsertOpen(false); }}
         ><Icon size={16} /><span><strong>{title}</strong><small>{description}</small></span></button>)}
       </div>}
     </div>
 
     {tool.kind === "draw" && <span className="scada-toolbar-hint">
-      ลากเพื่อวาด <strong>{tool.label}</strong>
-      <button type="button" onClick={() => onSticky(!sticky)} title="ปักหมุดเครื่องมือไว้วาดต่อเนื่อง">{sticky ? "ปักหมุดอยู่" : "ใช้ครั้งเดียว"}</button>
+      {t("ลากเพื่อวาด")} <strong>{tool.label}</strong>
+      <button type="button" onClick={() => onSticky(!sticky)} title={t("ปักหมุดเครื่องมือไว้วาดต่อเนื่อง")}>{sticky ? t("ปักหมุดอยู่") : t("ใช้ครั้งเดียว")}</button>
     </span>}
   </div>;
 }
@@ -124,9 +126,9 @@ export function ZoomControl({ zoom, onZoom, onFit, onZoomSelection, onReset, has
 }) {
   const [open, setOpen] = useState(false);
   return <div className="scada-zoom">
-    <Button variant="icon" compact onClick={() => onZoom(-1)} title="ซูมออก (Ctrl+-)" aria-label="ซูมออก"><Minus size={14} /></Button>
+    <Button variant="icon" compact onClick={() => onZoom(-1)} title={t("ซูมออก (Ctrl+-)")} aria-label={t("ซูมออก")}><Minus size={14} /></Button>
     <button type="button" className="scada-zoom-value" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((value) => !value)}>{Math.round(zoom * 100)}%</button>
-    <Button variant="icon" compact onClick={() => onZoom(1)} title="ซูมเข้า (Ctrl+=)" aria-label="ซูมเข้า"><Plus size={14} /></Button>
+    <Button variant="icon" compact onClick={() => onZoom(1)} title={t("ซูมเข้า (Ctrl+=)")} aria-label={t("ซูมเข้า")}><Plus size={14} /></Button>
     {open && <div className="scada-zoom-menu" role="menu" onMouseLeave={() => setOpen(false)}>
       <button role="menuitem" onClick={() => { onFit(); setOpen(false); }}>Zoom to fit<kbd>Shift 1</kbd></button>
       <button role="menuitem" disabled={!hasSelection} onClick={() => { onZoomSelection(); setOpen(false); }}>Zoom to selection<kbd>Shift 2</kbd></button>
@@ -176,7 +178,7 @@ export function LayersPanel({ rows, selectedIDs, icons, onSelect, onToggleHidden
   }
 
   return <aside className="scada-layers" aria-label="Layers">
-    <header><SquareDashed size={17} /><div><strong>Layers</strong><small>ลากเพื่อสลับลำดับหรือย้ายเข้ากลุ่ม</small></div></header>
+    <header><SquareDashed size={17} /><div><strong>Layers</strong><small>{t("ลากเพื่อสลับลำดับหรือย้ายเข้ากลุ่ม")}</small></div></header>
     <div className="scada-layer-list" onDragLeave={() => setOver(null)}>
       {rows.map((row) => {
         const Icon = icons[row.type] || Square;
@@ -207,11 +209,11 @@ export function LayersPanel({ rows, selectedIDs, icons, onSelect, onToggleHidden
                 }}
               />
             : <span title={row.label}>{row.label}</span>}
-          <button type="button" title={row.hidden ? "แสดง" : "ซ่อน"} aria-label={row.hidden ? "แสดง Layer" : "ซ่อน Layer"} onClick={(event) => { event.stopPropagation(); onToggleHidden(row.id); }}>{row.hidden ? <EyeOff size={13} /> : <Eye size={13} />}</button>
-          <button type="button" title={row.locked ? "ปลดล็อก" : "ล็อก"} aria-label={row.locked ? "ปลดล็อก Layer" : "ล็อก Layer"} onClick={(event) => { event.stopPropagation(); onToggleLocked(row.id); }}>{row.locked ? <Lock size={13} /> : <Unlock size={13} />}</button>
+          <button type="button" title={row.hidden ? t("แสดง") : t("ซ่อน")} aria-label={row.hidden ? t("แสดง Layer") : t("ซ่อน Layer")} onClick={(event) => { event.stopPropagation(); onToggleHidden(row.id); }}>{row.hidden ? <EyeOff size={13} /> : <Eye size={13} />}</button>
+          <button type="button" title={row.locked ? t("ปลดล็อก") : t("ล็อก")} aria-label={row.locked ? t("ปลดล็อก Layer") : t("ล็อก Layer")} onClick={(event) => { event.stopPropagation(); onToggleLocked(row.id); }}>{row.locked ? <Lock size={13} /> : <Unlock size={13} />}</button>
         </div>;
       })}
-      {rows.length === 0 && <p className="scada-layer-empty">ยังไม่มี object — เลือกเครื่องมือแล้วลากวาดบน canvas</p>}
+      {rows.length === 0 && <p className="scada-layer-empty">{t("ยังไม่มี object — เลือกเครื่องมือแล้วลากวาดบน canvas")}</p>}
     </div>
   </aside>;
 }

@@ -2,8 +2,11 @@
 
 import * as React from "react";
 import { downsample, nearestIndex, timeTicks, valueTicks, type Point } from "../../lib/telemetry-math";
+import { t, LOCALE } from "../../lib/i18n";
 
-export const SERIES_COLORS = ["#0e5c73", "#e8a33d", "#16825c", "#a84dd6", "#c0392b", "#1c8fb0"];
+
+// Genesis: orange first series, then distinct hues readable on light and dark.
+export const SERIES_COLORS = ["#e36414", "#20970b", "#3b82f6", "#a855f7", "#ef4444", "#0891b2"];
 
 export type ChartSeries = {
   key: string;
@@ -16,9 +19,9 @@ export type ChartSeries = {
 
 const MARGIN = { top: 10, right: 14, bottom: 32, left: 60 };
 
-const clockFormat = new Intl.DateTimeFormat("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false });
-const dayFormat = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short" });
-const stampFormat = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" });
+const clockFormat = new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit", hour12: false });
+const dayFormat = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short" });
+const stampFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short" });
 
 /**
  * Series sharing an axis must share a unit -- kW and Hz on one axis makes both
@@ -79,7 +82,7 @@ export function TimeSeriesChart({
       ))}
       <p className="ts-axis-caption">
         {stampFormat.format(new Date(from))} – {stampFormat.format(new Date(to))}
-        {onZoom && <span className="ts-hint"> · ลากบนกราฟเพื่อ zoom · Ctrl+Scroll ซูมเข้าออก · Shift+Scroll เลื่อนแนวนอน · ดับเบิลคลิกเพื่อรีเซ็ต</span>}
+        {onZoom && <span className="ts-hint"> {t("· ลากบนกราฟเพื่อ zoom · Ctrl+Scroll ซูมเข้าออก · Shift+Scroll เลื่อนแนวนอน · ดับเบิลคลิกเพื่อรีเซ็ต")}</span>}
       </p>
     </div>
   );
@@ -208,7 +211,7 @@ function ChartPanel({
   return (
     <div className="ts-panel" ref={containerRef}>
       <div className="ts-panel-head">
-        <span className="ts-unit">{unit || "ไม่มีหน่วย"}</span>
+        <span className="ts-unit">{unit || t("ไม่มีหน่วย")}</span>
         <div className="ts-legend">
           {plotted.map((entry) => {
             const latest = entry.points[entry.points.length - 1];
@@ -225,7 +228,7 @@ function ChartPanel({
 
       <div className="ts-plot">
         {width === 0 || !hasData ? (
-          <div className="ts-empty">{width === 0 ? "" : loading ? "กำลังโหลดข้อมูล…" : "ไม่มีข้อมูลในช่วงเวลานี้"}</div>
+          <div className="ts-empty">{width === 0 ? "" : loading ? t("กำลังโหลดข้อมูล…") : t("ไม่มีข้อมูลในช่วงเวลานี้")}</div>
         ) : (
           <svg
           className="ts-svg"
@@ -233,7 +236,7 @@ function ChartPanel({
           height={height}
           viewBox={`0 0 ${width} ${height}`}
           role="img"
-          aria-label={`กราฟ ${plotted.map((entry) => entry.label).join(", ")}`}
+          aria-label={t("กราฟ {0}", [plotted.map((entry) => entry.label).join(", ")])}
           onPointerDown={(event) => {
             if (event.button !== 0 || !onZoom) return;
             event.currentTarget.setPointerCapture(event.pointerId);
@@ -316,7 +319,7 @@ function ChartPanel({
           )}
           </svg>
         )}
-        {loading && hasData && <div className="ts-loading-overlay" role="status" aria-live="polite"><span className="ts-loading-track" aria-hidden="true"><i /></span>กำลังโหลดข้อมูล…</div>}
+        {loading && hasData && <div className="ts-loading-overlay" role="status" aria-live="polite"><span className="ts-loading-track" aria-hidden="true"><i /></span>{t("กำลังโหลดข้อมูล…")}</div>}
       </div>
 
       {active && hoverAt !== null && !drag && hasData && (

@@ -48,11 +48,13 @@ import {
   findSignalKey,
   type ScatterPoint,
 } from "../../lib/xy-scatter";
+import { t, LOCALE } from "../../lib/i18n";
+
 
 const PRESETS = [
-  { label: "24 ชม.", hours: 24 },
-  { label: "7 วัน", hours: 24 * 7 },
-  { label: "30 วัน", hours: 24 * 30 },
+  { label: t("24 ชม."), hours: 24 },
+  { label: t("7 วัน"), hours: 24 * 7 },
+  { label: t("30 วัน"), hours: 24 * 30 },
 ];
 
 /** Past this span an hourly bar chart is unreadable, so bars roll up to days. */
@@ -121,7 +123,7 @@ export function EnergyAnalysisPage() {
   );
 
   useEffect(() => {
-    void apiJson<Plant[]>("/api/v1/plants", { messages: { default: "ไม่สามารถโหลด Plant ได้" } })
+    void apiJson<Plant[]>("/api/v1/plants", { messages: { default: t("ไม่สามารถโหลด Plant ได้") } })
       .then(setPlants)
       .catch((cause: unknown) => setError(errorMessage(cause)));
   }, []);
@@ -137,7 +139,7 @@ export function EnergyAnalysisPage() {
     const controller = new AbortController();
     void apiJson<Device[]>(`/api/v1/plants/${encodeURIComponent(plantId)}/devices`, {
       signal: controller.signal,
-      messages: { default: "ไม่สามารถโหลด Device ได้" },
+      messages: { default: t("ไม่สามารถโหลด Device ได้") },
     })
       .then((list) => {
         setDevices(list);
@@ -159,7 +161,7 @@ export function EnergyAnalysisPage() {
       .then(setCatalogs)
       .catch(() => {
         if (!controller.signal.aborted)
-          setError("ไม่สามารถโหลด Metadata ของ Parameter ได้");
+          setError(t("ไม่สามารถโหลด Metadata ของ Parameter ได้"));
       });
     return () => controller.abort();
   }, [plantId, selectedDevices]);
@@ -167,7 +169,7 @@ export function EnergyAnalysisPage() {
   useEffect(() => {
     if (!plantId || activeDeviceIds.length === 0) return;
     if (range.from >= range.to) {
-      setError("ช่วงเวลาไม่ถูกต้อง (start ต้องอยู่ก่อน end)");
+      setError(t("ช่วงเวลาไม่ถูกต้อง (start ต้องอยู่ก่อน end)"));
       return;
     }
     const controller = new AbortController();
@@ -404,8 +406,8 @@ export function EnergyAnalysisPage() {
             variant="icon"
             onClick={exportCSV}
             disabled={series.length === 0}
-            title="ดาวน์โหลด CSV"
-            aria-label="ดาวน์โหลด CSV"
+            title={t("ดาวน์โหลด CSV")}
+            aria-label={t("ดาวน์โหลด CSV")}
           >
             <Download size={18} />
           </Button>
@@ -413,8 +415,8 @@ export function EnergyAnalysisPage() {
             variant="icon"
             onClick={() => setReloadToken((token) => token + 1)}
             disabled={loading || deviceIds.length === 0}
-            title="รีเฟรช"
-            aria-label="รีเฟรช"
+            title={t("รีเฟรช")}
+            aria-label={t("รีเฟรช")}
           >
             <RefreshCw size={18} />
           </Button>
@@ -429,7 +431,7 @@ export function EnergyAnalysisPage() {
             Plant
             <Select value={plantId} onValueChange={setPlantId}>
               <SelectTrigger>
-                <SelectValue placeholder="เลือก Plant" />
+                <SelectValue placeholder={t("เลือก Plant")} />
               </SelectTrigger>
               <SelectContent>
                 {plants.map((entry) => (
@@ -450,8 +452,8 @@ export function EnergyAnalysisPage() {
                 value: entry.id,
                 tag: entry.externalId,
               }))}
-              placeholder={plantId ? "เลือก Device" : "เลือก Plant ก่อน"}
-              ariaLabel="เลือก Device"
+              placeholder={plantId ? t("เลือก Device") : t("เลือก Plant ก่อน")}
+              ariaLabel={t("เลือก Device")}
               disabled={devices.length === 0}
             />
 
@@ -485,7 +487,7 @@ export function EnergyAnalysisPage() {
             />
           </label>
           <div className="ea-field">
-            ช่วงเวลา
+            {t("ช่วงเวลา")}
             <div className="ea-presets">
               {PRESETS.map((preset) => (
                 <Button
@@ -502,7 +504,7 @@ export function EnergyAnalysisPage() {
           </div>
           <label className="ea-toggle">
             <Checkbox checked={compare} onChange={setCompare} />
-            เทียบกับช่วงก่อนหน้า
+            {t("เทียบกับช่วงก่อนหน้า")}
           </label>
         </div>
       </section>
@@ -510,11 +512,10 @@ export function EnergyAnalysisPage() {
       {error && <FormMessage>{error}</FormMessage>}
       {/* Also while the picker is still settling, otherwise the 400ms before a
           fetch starts reads as the click having done nothing. */}
-      {(loading || deviceIds.join() !== activeDeviceIds.join()) && <div className="analytics-loading" role="status" aria-live="polite"><RefreshCw className="spin" size={20} /> กำลังโหลดข้อมูล...</div>}
+      {(loading || deviceIds.join() !== activeDeviceIds.join()) && <div className="analytics-loading" role="status" aria-live="polite"><RefreshCw className="spin" size={20} /> {t("กำลังโหลดข้อมูล...")}</div>}
       {current.truncated && (
         <p className="ts-truncated">
-          ข้อมูลในช่วงนี้มากเกินไป แสดงเฉพาะส่วนล่าสุด — ลากบนกราฟเพื่อ zoom
-          เข้าไปดูช่วงที่ต้องการ
+          {t("ข้อมูลในช่วงนี้มากเกินไป แสดงเฉพาะส่วนล่าสุด — ลากบนกราฟเพื่อ zoom เข้าไปดูช่วงที่ต้องการ")}
         </p>
       )}
 
@@ -522,7 +523,7 @@ export function EnergyAnalysisPage() {
           flashed "no power parameter found" for the 400ms between a click and
           its data, which reads as a failure rather than as loading. */}
       {activeDeviceIds.length === 0 ? (
-        <div className="table-state">เลือก Plant และ Device เพื่อดูกราฟ</div>
+        <div className="table-state">{t("เลือก Plant และ Device เพื่อดูกราฟ")}</div>
       ) : (
         <>
           <KpiRow
@@ -546,8 +547,8 @@ export function EnergyAnalysisPage() {
                   tag: meta.tag,
                 };
               })}
-              placeholder="เลือก Parameter เพื่อ plot กราฟ"
-              ariaLabel="เลือก Parameter เพื่อ plot กราฟ"
+              placeholder={t("เลือก Parameter เพื่อ plot กราฟ")}
+              ariaLabel={t("เลือก Parameter เพื่อ plot กราฟ")}
               disabled={availableKeys.length === 0}
             />
           </div>
@@ -585,7 +586,7 @@ export function EnergyAnalysisPage() {
               {series.length === 0 ? (
                 <div className="timeseries-empty">
                   <ChartLine size={24} />
-                  <span>เลือก Parameter เพื่อ plot กราฟ</span>
+                  <span>{t("เลือก Parameter เพื่อ plot กราฟ")}</span>
                 </div>
               ) : (
                 <TimeSeriesChart
@@ -619,12 +620,12 @@ export function EnergyAnalysisPage() {
 
           <section className="ea-panel">
             <div className="ea-panel-head">
-              <h3>พลังงานราย{barStep === "day" ? "วัน" : "ชั่วโมง"}</h3>
+              <h3>{t("พลังงานราย")}{barStep === "day" ? t("วัน") : t("ชั่วโมง")}</h3>
               {metric && (
                 <span className="ts-unit">
-                  kWh · จาก {metric.displayName}
+                  {t("kWh · จาก")} {metric.displayName}
                   {selectedDevices.length > 1
-                    ? ` · รวม ${selectedDevices.length} เครื่อง`
+                    ? t(" · รวม {0} เครื่อง", [selectedDevices.length])
                     : ""}
                 </span>
               )}
@@ -660,7 +661,7 @@ function ScatterAnalysis({
       <div className="timeseries-empty">
         <ChartLine size={24} />
         <span>
-          เลือก Parameter ที่มี timestamp ตรงกันอย่างน้อย 2 ชุดเพื่อสร้าง{" "}
+          {t("เลือก Parameter ที่มี timestamp ตรงกันอย่างน้อย 2 ชุดเพื่อสร้าง")}{" "}
           {title}
         </span>
       </div>
@@ -753,7 +754,7 @@ function KpiRow({
   if (!metric) {
     return (
       <div className="table-state">
-        ไม่พบ Parameter ที่เป็นกำลังไฟ (kW) หรือพลังงาน (kWh) จึงสรุปค่าไม่ได้
+        {t("ไม่พบ Parameter ที่เป็นกำลังไฟ (kW) หรือพลังงาน (kWh) จึงสรุปค่าไม่ได้")}
       </div>
     );
   }
@@ -764,7 +765,7 @@ function KpiRow({
     : undefined;
   const scope =
     deviceCount > 1
-      ? `${metric.displayName} · รวม ${deviceCount} เครื่อง`
+      ? t("{0} · รวม {1} เครื่อง", [metric.displayName, deviceCount])
       : metric.displayName;
 
   const cards: Array<{
@@ -774,7 +775,7 @@ function KpiRow({
     delta?: number | null;
   }> = [
       {
-        label: "พลังงานรวม",
+        label: t("พลังงานรวม"),
         value: `${format(totals.kwh)} kWh`,
         hint: scope,
         delta: before ? percentChange(totals.kwh, before.kwh) : undefined,
@@ -782,7 +783,7 @@ function KpiRow({
     ];
   if (isPower) {
     cards.push({
-      label: deviceCount > 1 ? "กำลังไฟสูงสุด (รวม)" : "กำลังไฟสูงสุด",
+      label: deviceCount > 1 ? t("กำลังไฟสูงสุด (รวม)") : t("กำลังไฟสูงสุด"),
       value: `${format(totals.peak)} ${metric.unit}`,
       hint: totals.peakAt
         ? peakFormat.format(new Date(totals.peakAt))
@@ -790,7 +791,7 @@ function KpiRow({
       delta: before ? percentChange(totals.peak, before.peak) : undefined,
     });
     cards.push({
-      label: deviceCount > 1 ? "กำลังไฟเฉลี่ย (รวม)" : "กำลังไฟเฉลี่ย",
+      label: deviceCount > 1 ? t("กำลังไฟเฉลี่ย (รวม)") : t("กำลังไฟเฉลี่ย"),
       value: `${format(totals.average)} ${metric.unit}`,
       delta: before ? percentChange(totals.average, before.average) : undefined,
     });
@@ -800,7 +801,7 @@ function KpiRow({
     cards.push({
       label: "Specific yield",
       value: `${format(yieldNow)} kWh/kWp`,
-      hint: `ติดตั้ง ${format(installedDcKw)} kWp`,
+      hint: t("ติดตั้ง {0} kWp", [format(installedDcKw)]),
       delta: before
         ? percentChange(yieldNow, before.kwh / installedDcKw)
         : undefined,
@@ -827,7 +828,7 @@ function KpiRow({
   );
 }
 
-const peakFormat = new Intl.DateTimeFormat("th-TH", {
+const peakFormat = new Intl.DateTimeFormat(LOCALE, {
   dateStyle: "short",
   timeStyle: "short",
 });
@@ -887,8 +888,8 @@ function format(value: number) {
 }
 
 const barLabelFormat = {
-  hour: new Intl.DateTimeFormat("th-TH", { hour: "2-digit", hour12: false }),
-  day: new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short" }),
+  hour: new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", hour12: false }),
+  day: new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short" }),
 };
 
 /**
@@ -909,7 +910,7 @@ function EnergyBars({
   step: "hour" | "day";
 }) {
   if (buckets.length === 0)
-    return <div className="table-state">ไม่มีข้อมูลพอสำหรับสรุปพลังงาน</div>;
+    return <div className="table-state">{t("ไม่มีข้อมูลพอสำหรับสรุปพลังงาน")}</div>;
   const peak = Math.max(
     ...buckets.map((bucket) => bucket.kwh),
     ...baseline.map((bucket) => bucket.kwh),
@@ -932,7 +933,7 @@ function EnergyBars({
           </span>
         ))}
       </div>
-      <div className="ea-bars" role="img" aria-label="กราฟแท่งพลังงาน">
+      <div className="ea-bars" role="img" aria-label={t("กราฟแท่งพลังงาน")}>
         {ticks.map((tick) => (
           <i
             key={tick}
@@ -946,7 +947,7 @@ function EnergyBars({
             <div
               key={bucket.key}
               className="ea-bar-slot"
-              title={`${bucket.key} · ${format(bucket.kwh)} kWh${before ? ` (ก่อนหน้า ${format(before.kwh)} kWh)` : ""}`}
+              title={`${bucket.key} · ${format(bucket.kwh)} kWh${before ? t(" (ก่อนหน้า {0} kWh)", [format(before.kwh)]) : ""}`}
             >
               {before && (
                 <div

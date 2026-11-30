@@ -8,6 +8,7 @@ import type { AuthMode, SiteSettings, User } from "../lib/types";
 import { LivePulse } from "./live-pulse";
 import { Button } from "./ui/button";
 import { loginStatusFromBody, resendVerificationPayload, type LoginStatusCode } from "../lib/auth-status";
+import { LANG, setLang, t } from "../lib/i18n";
 
 export function AuthScreen({
   mode,
@@ -41,10 +42,10 @@ export function AuthScreen({
       const token = new URLSearchParams(window.location.search).get("verify") ?? "";
       const response = await api("/api/v1/auth/verify-email?token=" + encodeURIComponent(token));
       if (response.ok) {
-        setNotice("ยืนยันอีเมลแล้ว กรุณารอ Admin อนุมัติสิทธิ์ก่อนเข้าสู่ระบบ");
+        setNotice(t("ยืนยันอีเมลแล้ว กรุณารอ Admin อนุมัติสิทธิ์ก่อนเข้าสู่ระบบ"));
         window.history.replaceState({}, "", window.location.pathname);
         onModeChange("login");
-      } else setError("ลิงก์ยืนยันอีเมลไม่ถูกต้องหรือหมดอายุ");
+      } else setError(t("ลิงก์ยืนยันอีเมลไม่ถูกต้องหรือหมดอายุ"));
     })();
   }, [mode, onModeChange]);
 
@@ -60,8 +61,8 @@ export function AuthScreen({
           method: "POST",
           body: JSON.stringify({ email }),
         });
-        if (!response.ok) throw new Error("ไม่สามารถส่งคำขอได้");
-        setNotice("หากอีเมลนี้อยู่ในระบบ ระบบจะส่งลิงก์ตั้งรหัสผ่านให้");
+        if (!response.ok) throw new Error(t("ไม่สามารถส่งคำขอได้"));
+        setNotice(t("หากอีเมลนี้อยู่ในระบบ ระบบจะส่งลิงก์ตั้งรหัสผ่านให้"));
         return;
       }
       if (mode === "reset") {
@@ -71,11 +72,11 @@ export function AuthScreen({
           body: JSON.stringify({ token, newPassword: password }),
         });
         if (!response.ok) {
-          throw new Error(response.status === 400 ? "ลิงก์หมดอายุหรือรหัสผ่านไม่ผ่านเงื่อนไข" : "ไม่สามารถตั้งรหัสผ่านได้");
+          throw new Error(response.status === 400 ? t("ลิงก์หมดอายุหรือรหัสผ่านไม่ผ่านเงื่อนไข") : t("ไม่สามารถตั้งรหัสผ่านได้"));
         }
         window.history.replaceState({}, "", window.location.pathname);
         setPassword("");
-        setNotice("ตั้งรหัสผ่านใหม่แล้ว กรุณาเข้าสู่ระบบ");
+        setNotice(t("ตั้งรหัสผ่านใหม่แล้ว กรุณาเข้าสู่ระบบ"));
         onModeChange("login");
         return;
       }
@@ -84,8 +85,8 @@ export function AuthScreen({
           method: "POST",
           body: JSON.stringify({ email, username, displayName, password }),
         });
-        if (!response.ok) throw new Error(response.status === 409 ? "อีเมลหรือ username นี้มีอยู่แล้ว" : response.status === 503 ? "ระบบส่งอีเมลยังไม่พร้อมใช้งาน" : "ข้อมูลสมัครไม่ถูกต้อง");
-        setNotice("สมัครสำเร็จ กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชี จากนั้นรอ Admin ตั้งสิทธิ์");
+        if (!response.ok) throw new Error(response.status === 409 ? t("อีเมลหรือ username นี้มีอยู่แล้ว") : response.status === 503 ? t("ระบบส่งอีเมลยังไม่พร้อมใช้งาน") : t("ข้อมูลสมัครไม่ถูกต้อง"));
+        setNotice(t("สมัครสำเร็จ กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชี จากนั้นรอ Admin ตั้งสิทธิ์"));
         return;
       }
       const response = await api("/api/v1/auth/login", {
@@ -101,7 +102,7 @@ export function AuthScreen({
             return;
           }
         }
-        throw new Error(response.status === 401 ? "อีเมล/ชื่อผู้ใช้ หรือรหัสผ่านไม่ถูกต้อง" : "ไม่สามารถเข้าสู่ระบบได้");
+        throw new Error(response.status === 401 ? t("อีเมล/ชื่อผู้ใช้ หรือรหัสผ่านไม่ถูกต้อง") : t("ไม่สามารถเข้าสู่ระบบได้"));
       }
       const result = (await response.json()) as { user: User };
       // Login returns the session user, while /auth/me also resolves the
@@ -124,8 +125,8 @@ export function AuthScreen({
         method: "POST",
         body: JSON.stringify(resendVerificationPayload(identifier)),
       });
-      if (!response.ok) throw new Error("ไม่สามารถส่งอีเมลยืนยันได้");
-      setNotice("หากบัญชีนี้ยังไม่ได้ยืนยัน ระบบจะส่งอีเมลยืนยันให้");
+      if (!response.ok) throw new Error(t("ไม่สามารถส่งอีเมลยืนยันได้"));
+      setNotice(t("หากบัญชีนี้ยังไม่ได้ยืนยัน ระบบจะส่งอีเมลยืนยันให้"));
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -133,28 +134,32 @@ export function AuthScreen({
     }
   }
 
-  const title = mode === "login" ? "เข้าสู่ระบบ" : mode === "forgot" ? "ลืมรหัสผ่าน" : mode === "reset" ? "ตั้งรหัสผ่านใหม่" : mode === "register" ? "สมัครบัญชี" : "ยืนยันอีเมล";
+  const title = mode === "login" ? t("เข้าสู่ระบบ") : mode === "forgot" ? t("ลืมรหัสผ่าน") : mode === "reset" ? t("ตั้งรหัสผ่านใหม่") : mode === "register" ? t("สมัครบัญชี") : t("ยืนยันอีเมล");
   return (
     <main className="auth-screen">
       <div className="auth-overlay" />
       <LivePulse state="connected" className="auth-pulse" />
       <section className="auth-brand">
         <div className="auth-logo">{siteSettings.logoUrl ? <img src={assetURL(siteSettings.logoUrl)} alt="" /> : <SunMedium size={24} />}<span>{siteSettings.siteName}</span></div>
-        <div><p>Solar Operations Platform</p><h1>Solar SCADA</h1><span>ศูนย์กลางติดตามระบบผลิตไฟฟ้าพลังงานแสงอาทิตย์</span></div>
+        <div><p>Solar Operations Platform</p><h1>Solar SCADA</h1><span>{t("ศูนย์กลางติดตามระบบผลิตไฟฟ้าพลังงานแสงอาทิตย์")}</span></div>
       </section>
       <section className="auth-panel" aria-labelledby="auth-title">
+        <div className="pref auth-lang" role="group" aria-label={t("ภาษา")}>
+          <button type="button" lang="th" aria-pressed={LANG === "th"} onClick={() => LANG !== "th" && setLang("th")}>TH</button>
+          <button type="button" lang="en" aria-pressed={LANG === "en"} onClick={() => LANG !== "en" && setLang("en")}>EN</button>
+        </div>
         {mode !== "login" && mode !== "verify" && (
           <Button variant="bare" className="back-button" onClick={() => { onModeChange("login"); setError(""); }}>
-            <ArrowLeft size={17} /> กลับไปเข้าสู่ระบบ
+            <ArrowLeft size={17} /> {t("กลับไปเข้าสู่ระบบ")}
           </Button>
         )}
         <div className="auth-heading"><p>Secure access</p><h2 id="auth-title">{title}</h2></div>
         {mode !== "verify" && <form onSubmit={submit}>
-          {mode === "login" && <label>อีเมลหรือชื่อผู้ใช้<TextInput autoComplete="username" value={identifier} onChange={(event) => setIdentifier(event.target.value)} required /></label>}
-          {mode === "register" && <><label>อีเมล<TextInput type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label>Username<TextInput autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} /></label><label className="full-field">ชื่อแสดงผล<TextInput value={displayName} onChange={(event) => setDisplayName(event.target.value)} required /></label><p className="full-field text-xs text-slate-500">หลังยืนยันอีเมล กรุณารอ Admin Assign Organization และ Role ก่อนเข้าใช้งาน</p></>}
-          {mode === "forgot" && <label>อีเมล<TextInput type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>}
+          {mode === "login" && <label>{t("อีเมลหรือชื่อผู้ใช้")}<TextInput autoComplete="username" value={identifier} onChange={(event) => setIdentifier(event.target.value)} required /></label>}
+          {mode === "register" && <><label>{t("อีเมล")}<TextInput type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label>Username<TextInput autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} /></label><label className="full-field">{t("ชื่อแสดงผล")}<TextInput value={displayName} onChange={(event) => setDisplayName(event.target.value)} required /></label><p className="full-field text-xs text-ink-soft">{t("หลังยืนยันอีเมล กรุณารอ Admin Assign Organization และ Role ก่อนเข้าใช้งาน")}</p></>}
+          {mode === "forgot" && <label>{t("อีเมล")}<TextInput type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>}
           {(mode === "login" || mode === "register" || mode === "reset") && (
-            <label>รหัสผ่าน
+            <label>{t("รหัสผ่าน")}
               <PasswordInput autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "reset" || mode === "register" ? 12 : undefined} value={password} onChange={(event) => setPassword(event.target.value)} required />
             </label>
           )}
@@ -162,14 +167,14 @@ export function AuthScreen({
           {notice && <FormMessage severity="success">{notice}</FormMessage>}
           <Button disabled={pending}>
             {mode === "login" ? <KeyRound size={18} /> : <ShieldCheck size={18} />}
-            {pending ? "กำลังดำเนินการ" : title}
+            {pending ? t("กำลังดำเนินการ") : title}
           </Button>
         </form>}
         {mode === "login" && <>
-          {loginStatus === "EMAIL_UNVERIFIED" && <Button variant="text" disabled={pending || !identifier.trim()} onClick={() => void resendVerification()}>ส่งอีเมลยืนยันอีกครั้ง</Button>}
+          {loginStatus === "EMAIL_UNVERIFIED" && <Button variant="text" disabled={pending || !identifier.trim()} onClick={() => void resendVerification()}>{t("ส่งอีเมลยืนยันอีกครั้ง")}</Button>}
           <div className="flex gap-2 justify-between">
-            <Button variant="text" onClick={() => onModeChange("forgot")}>ลืมรหัสผ่าน?</Button>
-            <Button variant="text" onClick={() => onModeChange("register")}>สมัครบัญชีใหม่</Button>
+            <Button variant="text" onClick={() => onModeChange("forgot")}>{t("ลืมรหัสผ่าน?")}</Button>
+            <Button variant="text" onClick={() => onModeChange("register")}>{t("สมัครบัญชีใหม่")}</Button>
           </div>
 
         </>}

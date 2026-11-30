@@ -5,6 +5,7 @@ import { Dropdown } from "primereact/dropdown";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { collectByType } from "./collect-children";
 import { cn } from "../../lib/cn";
+import { t } from "../../lib/i18n";
 
 function SelectValue(_props: { placeholder?: string }) {
   return null;
@@ -79,7 +80,7 @@ function Select({
       // just noise; it earns its place once the list stops fitting on screen.
       filter={options.length > 7}
       filterBy="label"
-      filterPlaceholder="ค้นหา..."
+      filterPlaceholder={t("ค้นหา...")}
       resetFilterOnHide
       // filterIcon={<Search size={14} />}
       value={value}
@@ -102,7 +103,7 @@ function Select({
       )}
       unstyled
       className={cn(
-        "flex h-10 w-full items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-surface px-3 text-sm text-ink outline-none transition focus-within:border-focus focus-within:ring-4 focus-within:ring-focus/15 data-[p-disabled=true]:cursor-not-allowed data-[p-disabled=true]:opacity-48",
+        "flex h-[38px] w-full items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-surface px-3 text-sm text-ink outline-none transition focus-within:border-focus focus-within:shadow-[var(--ring)] data-[p-disabled=true]:cursor-not-allowed data-[p-disabled=true]:opacity-48",
         triggers[0]?.props.className,
       )}
       panelClassName="rounded-[var(--radius-sm)] border border-line bg-surface shadow-[var(--shadow-lg)]"

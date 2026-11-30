@@ -14,6 +14,7 @@ import type { Permission, Role, RoleDetail } from "../../lib/types";
 import type { Organization } from "../../lib/types";
 import { usePlatformSession } from "../../components/platform-shell";
 import { can, isSystemAdmin } from "../../lib/permissions";
+import { t } from "../../lib/i18n";
 
 export function RolesPage({ defaultOrganizationId }: { defaultOrganizationId?: string }) {
   const { user } = usePlatformSession();
@@ -33,7 +34,7 @@ export function RolesPage({ defaultOrganizationId }: { defaultOrganizationId?: s
     setLoading(true);
     setError("");
     try {
-      const messages = { 403: "บัญชีนี้ไม่มีสิทธิ์ดูข้อมูล Role", default: "ไม่สามารถโหลดข้อมูล Role ได้" };
+      const messages = { 403: t("บัญชีนี้ไม่มีสิทธิ์ดูข้อมูล Role"), default: t("ไม่สามารถโหลดข้อมูล Role ได้") };
       const [roles, permissions] = await Promise.all([apiJson<Role[]>("/api/v1/admin/roles", { messages }), apiJson<Permission[]>("/api/v1/admin/permissions", { messages })]);
       setRoles(roles);
       setPermissions(permissions);
@@ -49,14 +50,14 @@ export function RolesPage({ defaultOrganizationId }: { defaultOrganizationId?: s
   useEffect(() => { void loadRoles(); }, [loadRoles]);
 
   async function deleteRole(role: Role) {
-    if (!window.confirm(`ลบ Role "${role.name}"? คำสั่งนี้ทำย้อนกลับไม่ได้`)) return;
+    if (!window.confirm(t("ลบ Role \"{0}\"? คำสั่งนี้ทำย้อนกลับไม่ได้", [role.name]))) return;
     try {
       await apiJson(`/api/v1/admin/roles/${encodeURIComponent(role.id)}`, {
         method: "DELETE",
-        messages: { 409: `ไม่สามารถลบ "${role.name}" ได้ เพราะยังมีผู้ใช้ถูก assign role นี้อยู่`, 403: "บัญชีนี้ไม่มีสิทธิ์ลบ Role นี้", default: "ไม่สามารถลบ Role ได้" },
+        messages: { 409: t("ไม่สามารถลบ \"{0}\" ได้ เพราะยังมีผู้ใช้ถูก assign role นี้อยู่", [role.name]), 403: t("บัญชีนี้ไม่มีสิทธิ์ลบ Role นี้"), default: t("ไม่สามารถลบ Role ได้") },
       });
     } catch (cause) { setError(errorMessage(cause)); return; }
-    toast.success(`ลบ Role "${role.name}" แล้ว`); await loadRoles();
+    toast.success(t("ลบ Role \"{0}\" แล้ว", [role.name])); await loadRoles();
   }
 
   // Every role the user could actually be assigned, matching what the user
@@ -71,36 +72,36 @@ export function RolesPage({ defaultOrganizationId }: { defaultOrganizationId?: s
   return (
     <div className="content plants-content">
       <div className="section-heading">
-        <div><p>Access management</p><h2>Role และสิทธิ์การใช้งาน</h2></div>
+        <div><p>Access management</p><h2>{t("Role และสิทธิ์การใช้งาน")}</h2></div>
         <div className="heading-actions">
-          <Button variant="icon" onClick={() => void loadRoles()} title="รีเฟรช" aria-label="รีเฟรชรายการ Role"><RefreshCw size={18} /></Button>
-          {can(user, "role", "create") && <Button compact onClick={() => setEditor("create")}><Plus size={18} /> เพิ่ม Role</Button>}
+          <Button variant="icon" onClick={() => void loadRoles()} title={t("รีเฟรช")} aria-label={t("รีเฟรชรายการ Role")}><RefreshCw size={18} /></Button>
+          {can(user, "role", "create") && <Button compact onClick={() => setEditor("create")}><Plus size={18} /> {t("เพิ่ม Role")}</Button>}
         </div>
       </div>
       {error && <FormMessage>{error}</FormMessage>}
-      <label className="mb-3 block max-w-sm text-sm font-bold text-ink">Organization
+      <label className="mb-3 block max-w-sm text-sm font-semibold text-ink">Organization
         <Select value={organizationId} onValueChange={setOrganizationId} disabled={!systemAdmin}>
-          <SelectTrigger className="mt-1"><SelectValue placeholder="Organization ของคุณ" /></SelectTrigger>
+          <SelectTrigger className="mt-1"><SelectValue placeholder={t("Organization ของคุณ")} /></SelectTrigger>
           <SelectContent>{(systemAdmin ? organizations : organizations.filter((organization) => organization.id === defaultOrganizationId)).map((organization) => <SelectItem key={organization.id} value={organization.id}>{organization.name}</SelectItem>)}</SelectContent>
         </Select>
       </label>
       {loading ? (
-        <div className="table-state">กำลังโหลดข้อมูล</div>
+        <div className="table-state">{t("กำลังโหลดข้อมูล")}</div>
       ) : (
-        <DataTable value={scopedRoles} dataKey="id" aria-label="Role" emptyMessage={<div className="table-state">{error ? "" : "ยังไม่มี Role ในขอบเขตที่คุณเข้าถึงได้"}</div>}>
+        <DataTable value={scopedRoles} dataKey="id" aria-label="Role" emptyMessage={<div className="table-state">{error ? "" : t("ยังไม่มี Role ในขอบเขตที่คุณเข้าถึงได้")}</div>}>
           <TableColumn field="name" header="Role" sortable body={(role: Role) => (
-            <div className="grid gap-1"><strong>{role.name}</strong><small className="block text-[11px] text-ink-soft">{role.description || "ไม่มีคำอธิบาย"}</small></div>
+            <div className="grid gap-1"><strong>{role.name}</strong><small className="block text-[11px] text-ink-soft">{role.description || t("ไม่มีคำอธิบาย")}</small></div>
           )} />
-          <TableColumn header="ขอบเขต" body={(role: Role) => <span>{role.organizationId ? "เฉพาะองค์กร" : "ทั้งระบบ"}</span>} />
-          <TableColumn field="isSystem" header="ประเภท" sortable body={(role: Role) => (
+          <TableColumn header={t("ขอบเขต")} body={(role: Role) => <span>{role.organizationId ? t("เฉพาะองค์กร") : t("ทั้งระบบ")}</span>} />
+          <TableColumn field="isSystem" header={t("ประเภท")} sortable body={(role: Role) => (
             <StatusTag tone={role.isSystem ? "revoked" : "active"}>{role.isSystem ? "System" : "Custom"}</StatusTag>
           )} />
           <TableColumn header="" body={(role: Role) => (
             <div className="row-actions">
               {can(user, "role", "update") && canManage(role)
-                ? <Button variant="icon" onClick={() => { setReadOnly(false); setEditor(role); }} title="แก้ไข Role" aria-label={`แก้ไข ${role.name}`}><Pencil size={17} /></Button>
-                : <Button variant="icon" onClick={() => { setReadOnly(true); setEditor(role); }} title="ดูสิทธิ์ของ Role นี้" aria-label={`ดูสิทธิ์ของ ${role.name}`}><Eye size={17} /></Button>}
-              {can(user, "role", "delete") && canManage(role) && <Button variant="icon" danger onClick={() => void deleteRole(role)} title="ลบ Role" aria-label={`ลบ ${role.name}`}><Trash2 size={17} /></Button>}
+                ? <Button variant="icon" onClick={() => { setReadOnly(false); setEditor(role); }} title={t("แก้ไข Role")} aria-label={t("แก้ไข {0}", [role.name])}><Pencil size={17} /></Button>
+                : <Button variant="icon" onClick={() => { setReadOnly(true); setEditor(role); }} title={t("ดูสิทธิ์ของ Role นี้")} aria-label={t("ดูสิทธิ์ของ {0}", [role.name])}><Eye size={17} /></Button>}
+              {can(user, "role", "delete") && canManage(role) && <Button variant="icon" danger onClick={() => void deleteRole(role)} title={t("ลบ Role")} aria-label={t("ลบ {0}", [role.name])}><Trash2 size={17} /></Button>}
             </div>
           )} />
         </DataTable>
@@ -164,7 +165,7 @@ function RoleEditor({ role, permissions, defaultOrganizationId, readOnly = false
             .map((group) => group.href),
         ));
       } else {
-        setError("ไม่สามารถโหลดรายละเอียด Role ได้");
+        setError(t("ไม่สามารถโหลดรายละเอียด Role ได้"));
       }
       setLoadingDetail(false);
     })();
@@ -204,7 +205,7 @@ function RoleEditor({ role, permissions, defaultOrganizationId, readOnly = false
       await apiJson(role ? `/api/v1/admin/roles/${encodeURIComponent(role.id)}` : "/api/v1/admin/roles", {
         method: role ? "PUT" : "POST",
         body,
-        messages: { 403: "บัญชีนี้ไม่มีสิทธิ์บันทึก Role นี้", 409: "ชื่อ Role นี้ถูกใช้งานแล้วในขอบเขตเดียวกัน", default: "ข้อมูลไม่ถูกต้องหรือไม่สามารถบันทึกได้" },
+        messages: { 403: t("บัญชีนี้ไม่มีสิทธิ์บันทึก Role นี้"), 409: t("ชื่อ Role นี้ถูกใช้งานแล้วในขอบเขตเดียวกัน"), default: t("ข้อมูลไม่ถูกต้องหรือไม่สามารถบันทึกได้") },
       });
       onSaved();
     } catch (cause) {
@@ -220,19 +221,19 @@ function RoleEditor({ role, permissions, defaultOrganizationId, readOnly = false
         <DialogHeader>
           <div>
             <DialogDescription>Access management</DialogDescription>
-            <DialogTitle>{!role ? "เพิ่ม Role" : readOnly ? `สิทธิ์ของ ${role.name}` : "แก้ไข Role"}</DialogTitle>
+            <DialogTitle>{!role ? t("เพิ่ม Role") : readOnly ? t("สิทธิ์ของ {0}", [role.name]) : t("แก้ไข Role")}</DialogTitle>
           </div>
         </DialogHeader>
         <DialogBody>
-          {loadingDetail ? <div className="table-state">กำลังโหลดข้อมูล</div> : (
+          {loadingDetail ? <div className="table-state">{t("กำลังโหลดข้อมูล")}</div> : (
             <form className="plant-editor-form" onSubmit={submit}>
-              <label className="full-field">ชื่อ Role<TextInput autoFocus={!readOnly} value={name} onChange={(event) => setName(event.target.value)} maxLength={100} required readOnly={readOnly} /></label>
-              <label className="full-field">คำอธิบาย<TextInput value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} readOnly={readOnly} /></label>
+              <label className="full-field">{t("ชื่อ Role")}<TextInput autoFocus={!readOnly} value={name} onChange={(event) => setName(event.target.value)} maxLength={100} required readOnly={readOnly} /></label>
+              <label className="full-field">{t("คำอธิบาย")}<TextInput value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} readOnly={readOnly} /></label>
               <fieldset className="full-field permission-picker">
-                <legend>สิทธิ์การใช้งาน</legend>
+                <legend>{t("สิทธิ์การใช้งาน")}</legend>
                 <p className="permission-picker-hint">{readOnly
-                  ? "Role นี้แก้ไขไม่ได้จากองค์กรนี้ — แสดงเพื่อให้ตรวจสอบว่าให้สิทธิ์อะไรบ้าง"
-                  : "1) ติ๊กเมนูที่ role นี้เข้าถึงได้ 2) ในแต่ละเมนูที่ติ๊ก เลือกว่าทำ action อะไรได้บ้าง"}</p>
+                  ? t("Role นี้แก้ไขไม่ได้จากองค์กรนี้ — แสดงเพื่อให้ตรวจสอบว่าให้สิทธิ์อะไรบ้าง")
+                  : t("1) ติ๊กเมนูที่ role นี้เข้าถึงได้ 2) ในแต่ละเมนูที่ติ๊ก เลือกว่าทำ action อะไรได้บ้าง")}</p>
                 {pagePermissionGroups.map((group) => {
                   const groupPermissions = permissionsForGroup(group, visiblePermissions);
                   if (groupPermissions.length === 0) return null;
@@ -277,7 +278,7 @@ function RoleEditor({ role, permissions, defaultOrganizationId, readOnly = false
                 })}
                 {Object.entries(otherGroups).length > 0 && (
                   <div className="permission-group">
-                    <strong>อื่นๆ (ไม่ผูกกับเมนูใดเมนูหนึ่ง)</strong>
+                    <strong>{t("อื่นๆ (ไม่ผูกกับเมนูใดเมนูหนึ่ง)")}</strong>
                     {Object.entries(otherGroups).map(([resourceType, items]) => (
                       <div key={resourceType} className="permission-subgroup">
                         <small>{resourceType}</small>
@@ -293,7 +294,7 @@ function RoleEditor({ role, permissions, defaultOrganizationId, readOnly = false
                 )}
               </fieldset>
               {error && <FormMessage className="full-field">{error}</FormMessage>}
-              <div className="editor-actions full-field"><Button type="button" variant="secondary" onClick={onClose} disabled={pending}>{readOnly ? "ปิด" : "ยกเลิก"}</Button>{!readOnly && <Button disabled={pending}>{pending ? "กำลังบันทึก" : "บันทึก"}</Button>}</div>
+              <div className="editor-actions full-field"><Button type="button" variant="secondary" onClick={onClose} disabled={pending}>{readOnly ? t("ปิด") : t("ยกเลิก")}</Button>{!readOnly && <Button disabled={pending}>{pending ? t("กำลังบันทึก") : t("บันทึก")}</Button>}</div>
             </form>
           )}
         </DialogBody>

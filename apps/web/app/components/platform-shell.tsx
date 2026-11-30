@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Menu, SunMedium, UserRound, X } from "lucide-react";
+import { LogOut, Menu, Moon, Sun, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, SunMedium, UserRound, X } from "lucide-react";
 import { Button } from "./ui/button";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -13,10 +13,11 @@ import {
   useState,
 } from "react";
 import { api, assetURL, csrfToken, onSessionExpired } from "../lib/api";
-import { navigation, navRequirements, titles } from "../lib/navigation";
+import { breadcrumbFor, navHrefFor, navigation, routeRequirement } from "../lib/navigation";
 import { hasPermission } from "../lib/permissions";
 import { useRealtimeSocket } from "../lib/realtime";
-import { applyAccentColor } from "../lib/theme";
+import { applyAccentColor, currentTheme, setTheme, type Theme } from "../lib/theme";
+import { LANG, setLang } from "../lib/i18n";
 import type {
   AuthMode,
   ConnectionState,
@@ -24,8 +25,11 @@ import type {
   User,
 } from "../lib/types";
 import { AuthScreen } from "./auth-screen";
+import { CommandPalette, NavLink } from "./command-palette";
 import { LivePulse } from "./live-pulse";
 import { Toaster } from "./ui/sonner";
+import { t } from "../lib/i18n";
+
 
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
   siteName: "YGATE",
@@ -66,6 +70,13 @@ export function PlatformShell({ children }: { children: ReactNode }) {
     DEFAULT_SITE_SETTINGS,
   );
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [theme, setThemeState] = useState<Theme>("light");
+  useEffect(() => setThemeState(currentTheme()), []);
+  const crumbs = breadcrumbFor(pathname);
+  const navPath = navHrefFor(pathname);
+  const menusRef = useRef<HTMLElement>(null);
   const signedIn = useRef(false);
   signedIn.current = Boolean(user);
 
@@ -115,14 +126,54 @@ export function PlatformShell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    applyAccentColor(siteSettings.accentColor);
-  }, [siteSettings.accentColor]);
+    applyAccentColor(siteSettings.accentColor, theme);
+  }, [siteSettings.accentColor, theme]);
 
   useEffect(() => {
     if (!user) return;
-    const required = navRequirements[pathname];
+    const required = routeRequirement(pathname);
     if (required && !hasPermission(user, required)) router.replace("/");
   }, [user, pathname, router]);
+
+  // Collapsed sidebar is a per-browser convenience.
+  useEffect(() => {
+    try { setCollapsed(localStorage.getItem("ygate.sidebar.collapsed") === "1"); } catch { /* storage blocked */ }
+  }, []);
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setCollapsed(next);
+    try { localStorage.setItem("ygate.sidebar.collapsed", next ? "1" : "0"); } catch { /* storage blocked */ }
+  }
+
+  // Ctrl/Cmd+K opens the page switcher from anywhere; a click outside closes
+  // the user menu (<details>).
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen(true);
+      }
+      if (event.key === "Escape") closeMenus();
+    }
+    function onPointer(event: PointerEvent) {
+      const target = event.target as Node;
+      for (const menu of menusRef.current?.querySelectorAll("details[open]") ?? []) {
+        if (!menu.contains(target)) (menu as HTMLDetailsElement).open = false;
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, []);
+
+  function closeMenus(keep?: Element) {
+    for (const menu of menusRef.current?.querySelectorAll("details") ?? []) {
+      if (menu !== keep) menu.open = false;
+    }
+  }
 
   const liveState = useRealtimeSocket(
     undefined,
@@ -140,7 +191,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
 
   if (loading) {
     return (
-      <main className="loading-screen" aria-label="กำลังโหลด">
+      <main className="loading-screen" aria-label={t("กำลังโหลด")} suppressHydrationWarning>
         <LivePulse state="connecting" className="loading-pulse" />
         <span>YGATE Solar SCADA</span>
       </main>
@@ -154,7 +205,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
         gatewayOnline={gatewayOnline}
         siteSettings={siteSettings}
         initialError={
-          sessionExpired ? "เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง" : ""
+          sessionExpired ? t("เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง") : ""
         }
         onModeChange={setAuthMode}
         onLogin={(nextUser) => {
@@ -165,6 +216,10 @@ export function PlatformShell({ children }: { children: ReactNode }) {
       />
     );
   }
+
+  const visibleNav = navigation
+    .map((entry) => ({ ...entry, items: entry.items.filter((item) => !item.requires || hasPermission(user, item.requires)) }))
+    .filter((entry) => entry.items.length > 0);
 
   return (
     <PlatformSessionContext.Provider
@@ -178,94 +233,89 @@ export function PlatformShell({ children }: { children: ReactNode }) {
       }}
     >
       <Toaster />
-      <main className="app-shell">
-        <aside className={navOpen ? "sidebar sidebar-open" : "sidebar"}>
-          <div className="brand-lockup">
-            <span className="brand-mark">
-              {siteSettings.logoUrl ? (
-                <img src={assetURL(siteSettings.logoUrl)} alt="" />
-              ) : (
-                <SunMedium size={19} />
-              )}
-            </span>
-            <div>
-              <strong>{siteSettings.siteName}</strong>
-              <small>Solar SCADA · v{BUILD_VERSION}</small>
-            </div>
-          </div>
-          <Button
-            variant="bare"
-            className="mobile-close"
-            onClick={() => setNavOpen(false)}
-            title="ปิดเมนู"
-            aria-label="ปิดเมนู"
-          >
-            <X size={20} />
-          </Button>
-          <nav aria-label="เมนูหลัก">
-            {navigation.map(({ group, items }) => {
-              const visible = items.filter(
-                (item) => !item.requires || hasPermission(user, item.requires),
-              );
-              if (visible.length === 0) return null;
-              return (
-                <div className="nav-group" key={group}>
-                  <p className="nav-group-label">{group}</p>
-                  {visible.map(({ href, label, icon: Icon }) => (
-                    <Link
-                      key={href}
-                      href={href}
-                      className={
-                        pathname === href ? "nav-item active" : "nav-item"
-                      }
-                      onClick={() => setNavOpen(false)}
-                    >
-                      <Icon size={18} /> {label}
-                    </Link>
-                  ))}
-                </div>
-              );
-            })}
+      <main className="app-shell" data-collapsed={collapsed}>
+        {/* Sidebar on desktop, drawer on mobile. */}
+        <aside className={navOpen ? "sidebar sidebar-open" : "sidebar"} aria-label={t("เมนูหลัก")}>
+          <Brand siteSettings={siteSettings} />
+          <Button variant="bare" className="mobile-close" onClick={() => setNavOpen(false)} title={t("ปิดเมนู")} aria-label={t("ปิดเมนู")}><X size={20} /></Button>
+          <nav>
+            {visibleNav.map(({ group, items }) => (
+              <div className="nav-group" key={group}>
+                <p className="nav-group-label">{group}</p>
+                {items.map((item) => <NavLink key={item.href} item={item} pathname={navPath} onNavigate={() => setNavOpen(false)} />)}
+              </div>
+            ))}
           </nav>
-          <div className="sidebar-user">
-            <span className="avatar">
-              <UserRound size={18} />
-            </span>
-            <Link href="/profile" onClick={() => setNavOpen(false)}>
-              <strong>{user.displayName}</strong>
-              <small>{user.email}</small>
-            </Link>
-            <Button
-              variant="bare"
-              onClick={() => void logout()}
-              title="ออกจากระบบ"
-              aria-label="ออกจากระบบ"
-            >
-              <LogOut size={18} />
+          <div className="sidebar-foot">
+            <Button variant="bare" className="collapse-button" onClick={toggleCollapsed} title={collapsed ? t("ขยายเมนู") : t("ย่อเมนู")} aria-label={collapsed ? t("ขยายเมนู") : t("ย่อเมนู")} aria-expanded={!collapsed}>
+              {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
             </Button>
           </div>
         </aside>
-        {navOpen && (
-          <Button
-            variant="bare"
-            className="nav-scrim"
-            onClick={() => setNavOpen(false)}
-            aria-label="ปิดเมนู"
-          />
-        )}
+        {navOpen && <Button variant="bare" className="nav-scrim" onClick={() => setNavOpen(false)} aria-label={t("ปิดเมนู")} />}
 
         <section className="workspace">
-          <header className="topbar">
-            <Button variant="bare" className="menu-button" onClick={() => setNavOpen(true)} title="เปิดเมนู" aria-label="เปิดเมนู"><Menu size={20} /></Button>
-            <div><p>Solar operations</p><h1>{titles[pathname] ?? "YGATE"}</h1></div>
-            <div className={`live-chip ${liveState}`}>
-              <LivePulse state={liveState} />
-              <span>{liveState === "connected" ? "Live" : liveState === "connecting" ? "Connecting" : "Offline"}</span>
+          <header className="topbar" ref={menusRef}>
+            <Button variant="bare" className="menu-button" onClick={() => setNavOpen(true)} title={t("เปิดเมนู")} aria-label={t("เปิดเมนู")}><Menu size={20} /></Button>
+            <ol className="breadcrumb" aria-label="Breadcrumb">
+              {crumbs.map((crumb, index) => index === crumbs.length - 1
+                ? <li key={crumb.label} aria-current="page">{crumb.label}</li>
+                : <li key={crumb.label}>{crumb.href ? <Link href={crumb.href}>{crumb.label}</Link> : crumb.label}</li>)}
+            </ol>
+            <div className="topbar-actions">
+              <button type="button" className="search-trigger" onClick={() => setPaletteOpen(true)} aria-label={t("ค้นหาหน้า (Ctrl+K)")}>
+                <Search size={16} aria-hidden /><span>{t("ค้นหาหน้า…")}</span><kbd>Ctrl K</kbd>
+              </button>
+              <div className={`live-chip ${liveState}`} role="status" title={`Realtime: ${liveState}`} aria-label={`Realtime: ${liveState}`}>
+                <LivePulse state={liveState} />
+                <span>{liveState === "connected" ? "Live" : liveState === "connecting" ? "Connecting" : "Offline"}</span>
+              </div>
+              <div className="pref" role="group" aria-label={t("ภาษา")}>
+                <button type="button" lang="th" aria-pressed={LANG === "th"} onClick={() => LANG !== "th" && setLang("th")}>TH</button>
+                <button type="button" lang="en" aria-pressed={LANG === "en"} onClick={() => LANG !== "en" && setLang("en")}>EN</button>
+              </div>
+              <button
+                type="button"
+                className="pref-button"
+                onClick={() => { const next = theme === "dark" ? "light" : "dark"; setTheme(next); setThemeState(next); }}
+                aria-label={theme === "dark" ? t("เปลี่ยนเป็นโหมดสว่าง") : t("เปลี่ยนเป็นโหมดมืด")}
+                title={theme === "dark" ? t("โหมดสว่าง") : t("โหมดมืด")}
+              >
+                {theme === "dark" ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
+              </button>
+              <details className="user-menu" onToggle={(event) => { if (event.currentTarget.open) closeMenus(event.currentTarget); }}>
+                <summary aria-label={t("เมนูบัญชีผู้ใช้")} title={user.displayName}><UserRound size={18} /></summary>
+                <div className="menu-panel">
+                  <div className="menu-head"><strong>{user.displayName}</strong><small>{user.email}</small></div>
+                  <Link className="nav-item" href="/profile" onClick={() => closeMenus()}><UserRound size={16} aria-hidden /><span>My Profile</span></Link>
+                  {hasPermission(user, "session:read") && <Link className="nav-item" href="/sessions" onClick={() => closeMenus()}><ShieldCheck size={16} aria-hidden /><span>My Sessions</span></Link>}
+                  <button type="button" className="nav-item danger" onClick={() => void logout()}><LogOut size={16} aria-hidden /><span>{t("ออกจากระบบ")}</span></button>
+                </div>
+              </details>
             </div>
           </header>
           {children}
         </section>
       </main>
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        items={visibleNav.flatMap(({ group, items }) => items.map((item) => ({ ...item, group })))}
+      />
     </PlatformSessionContext.Provider>
+  );
+}
+
+function Brand({ siteSettings }: { siteSettings: SiteSettings }) {
+  const mark = (
+    <span className="brand-mark">
+      {siteSettings.logoUrl ? <img src={assetURL(siteSettings.logoUrl)} alt="" /> : <SunMedium size={18} aria-hidden />}
+    </span>
+  );
+  return (
+    <Link href="/" className="brand-lockup">
+      {mark}
+      <div><strong>{siteSettings.siteName}</strong><small>Solar SCADA · v{BUILD_VERSION}</small></div>
+    </Link>
   );
 }

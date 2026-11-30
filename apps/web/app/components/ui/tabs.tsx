@@ -49,7 +49,7 @@ function Tabs({
       onTabChange={(event) => handleTabChange(event.index)}
       unstyled
       pt={{
-        nav: { className: "inline-flex h-10 items-center gap-0.5 rounded-[var(--radius-sm)] border border-line bg-canvas p-1" },
+        nav: { className: "inline-flex h-[38px] items-center gap-0.5 rounded-[var(--radius-sm)] border border-line bg-canvas p-1" },
         inkbar: { className: "hidden" },
       }}
     >
@@ -60,7 +60,7 @@ function Tabs({
           pt={{
             headerAction: {
               className:
-                "tab-trigger flex h-[30px] cursor-pointer select-none items-center gap-1.5 rounded-[calc(var(--radius-sm)-2px)] px-3 text-xs font-bold text-ink-soft outline-none",
+                "tab-trigger flex h-7 cursor-pointer select-none items-center gap-1.5 rounded-[calc(var(--radius-sm)-2px)] px-3 text-xs font-semibold text-ink-soft outline-none",
             },
             headerTitle: { className: "flex items-center gap-1.5" },
           }}

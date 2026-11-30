@@ -1,3 +1,5 @@
+
+import { t, LOCALE } from "./i18n.ts";
 export const gatewayURL = process.env.NEXT_PUBLIC_GATEWAY_URL ?? "http://localhost:44440";
 
 // Site-served assets (e.g. the uploaded logo) come back from the API as a
@@ -14,7 +16,7 @@ export function csrfToken() {
 }
 
 export function errorMessage(cause: unknown) {
-  return cause instanceof Error ? cause.message : "เกิดข้อผิดพลาด";
+  return cause instanceof Error ? cause.message : t("เกิดข้อผิดพลาด");
 }
 
 let sessionExpiredHandler: (() => void) | undefined;
@@ -60,11 +62,11 @@ export async function api(path: string, init?: RequestInit) {
 export type ApiErrorMessages = Partial<Record<number | "default", string>>;
 
 const defaultApiErrorMessages: Record<number, string> = {
-  401: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่",
-  403: "บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้",
-  404: "ไม่พบข้อมูล หรือบัญชีนี้ไม่มีสิทธิ์เข้าถึง",
-  409: "ข้อมูลซ้ำหรือถูกแก้ไขจาก session อื่น กรุณาโหลดใหม่",
-  503: "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้",
+  401: t("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่"),
+  403: t("บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้"),
+  404: t("ไม่พบข้อมูล หรือบัญชีนี้ไม่มีสิทธิ์เข้าถึง"),
+  409: t("ข้อมูลซ้ำหรือถูกแก้ไขจาก session อื่น กรุณาโหลดใหม่"),
+  503: t("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้"),
 };
 
 /**
@@ -74,7 +76,7 @@ const defaultApiErrorMessages: Record<number, string> = {
  * English `http.Error` text, so it is the last resort, not the first).
  */
 export function apiErrorMessage(status: number, serverMessage = "", messages: ApiErrorMessages = {}) {
-  return messages[status] ?? messages.default ?? defaultApiErrorMessages[status] ?? (serverMessage || "เกิดข้อผิดพลาด");
+  return messages[status] ?? messages.default ?? defaultApiErrorMessages[status] ?? (serverMessage || t("เกิดข้อผิดพลาด"));
 }
 
 export class ApiError extends Error {
@@ -137,7 +139,7 @@ export function toDatetimeLocal(date: Date) {
 }
 
 export function formatDate(value: string) {
-  return new Intl.DateTimeFormat("th-TH", {
+  return new Intl.DateTimeFormat(LOCALE, {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));

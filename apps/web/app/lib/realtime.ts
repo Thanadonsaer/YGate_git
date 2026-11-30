@@ -5,6 +5,8 @@ import { apiJson, errorMessage, gatewayURL } from "./api";
 import { loadRegisterCatalogs, type PointMeta } from "./telemetry-history";
 import { applyTelemetrySnapshot, latestByDeviceId } from "./telemetry-math";
 import type { ConnectionState, Device, LatestTelemetry, LiveMessage } from "./types";
+import { t } from "./i18n.ts";
+
 
 // Shared by platform-shell (no plantId, connection-state only), the Plants
 // device dialog, the SCADA viewer and the Alarms page — each previously
@@ -81,7 +83,7 @@ export function usePlantTelemetry(plantId: string | undefined, options: { catalo
     }
     const controller = new AbortController();
     const base = `/api/v1/plants/${encodeURIComponent(plantId)}`;
-    const request = { signal: controller.signal, messages: { 404: "ไม่พบโรงไฟฟ้าหรือบัญชีนี้ไม่มีสิทธิ์เข้าถึง Device", default: "ไม่สามารถโหลดข้อมูล Device ได้" } };
+    const request = { signal: controller.signal, messages: { 404: t("ไม่พบโรงไฟฟ้าหรือบัญชีนี้ไม่มีสิทธิ์เข้าถึง Device"), default: t("ไม่สามารถโหลดข้อมูล Device ได้") } };
     setLoading(true);
     setError("");
     Promise.all([apiJson<Device[]>(`${base}/devices`, request), apiJson<LatestTelemetry[]>(`${base}/telemetry/latest`, request)])

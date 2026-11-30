@@ -6,6 +6,7 @@ import { ChevronDown, Search } from "lucide-react";
 import { checkboxPt } from "./form";
 import { cn } from "../../lib/cn";
 import "primeicons/primeicons.css";
+import { t } from "../../lib/i18n";
 
 // `unit` and `tag` are what a telemetry point picker needs beyond a name: the
 // engineering unit and the Modbus address (e.g. "FC3:40071"). Both optional, so
@@ -57,7 +58,7 @@ function MultiSelect({
       aria-label={ariaLabel}
       filter
       filterBy={filterBy}
-      filterPlaceholder="ค้นหา..."
+      filterPlaceholder={t("ค้นหา...")}
       display="chip"
       // The template's output lands inside a bare <span> PrimeReact renders
       // with no passthrough hook of its own, so the flex row has to come from
@@ -70,7 +71,7 @@ function MultiSelect({
             {option.label}
           </span>
           {option.unit && (
-            <span className="shrink-0 rounded bg-canvas px-1.5 py-0.5 text-[11px] font-bold text-ink-soft">
+            <span className="shrink-0 rounded bg-canvas px-1.5 py-0.5 text-[11px] font-semibold text-ink-soft">
               {option.unit}
             </span>
           )}
@@ -84,7 +85,7 @@ function MultiSelect({
       dropdownIcon={<ChevronDown size={16} />}
       unstyled
       className={cn(
-        "flex min-h-10 w-full flex-wrap items-center gap-1 rounded-[var(--radius-sm)] border border-line bg-surface px-3 py-1.5 text-sm text-ink outline-none transition focus-within:border-focus focus-within:ring-4 focus-within:ring-focus/15 data-[p-disabled=true]:cursor-not-allowed data-[p-disabled=true]:opacity-48",
+        "flex min-h-[38px] w-full flex-wrap items-center gap-1 rounded-[var(--radius-sm)] border border-line bg-surface px-3 py-1.5 text-sm text-ink outline-none transition focus-within:border-focus focus-within:shadow-[var(--ring)] data-[p-disabled=true]:cursor-not-allowed data-[p-disabled=true]:opacity-48",
         className,
       )}
       panelClassName="rounded-[var(--radius-sm)] border border-line bg-surface shadow-[var(--shadow-lg)]"
@@ -93,7 +94,7 @@ function MultiSelect({
         label: { className: "flex flex-wrap gap-1 text-left" },
         token: {
           className:
-            "flex items-center gap-1 rounded-full bg-canvas px-2 py-0.5 text-xs font-bold text-ink",
+            "flex items-center gap-1 rounded-full bg-canvas px-2 py-0.5 text-xs font-semibold text-ink",
         },
         trigger: {
           className: "ml-auto flex shrink-0 items-center text-ink-soft",
@@ -129,7 +130,7 @@ function MultiSelect({
             // without this it sizes to content and long labels overflow the panel.
             "[&>span]:min-w-0 [&>span]:flex-1",
             options.context.focused && "bg-canvas",
-            options.context.selected && "font-bold",
+            options.context.selected && "font-semibold",
             options.context.disabled && "pointer-events-none opacity-48",
           ),
         }),
