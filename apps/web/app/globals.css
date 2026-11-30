@@ -1083,6 +1083,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .pf-donut li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .pf-donut li b { font-family: var(--font-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
 .pf-filter { width: 240px; }
+.content.setup-content { padding-bottom: 0; }
+.setup-content:has(> :empty), .setup-content:empty { display: none; }
+.setup-toggle { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.setup-toggle svg { transition: transform .2s ease; }
+.setup-toggle svg.collapsed { transform: rotate(-90deg); }
+.setup-table td:first-child { white-space: nowrap; }
+.setup-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.setup-step { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 9999px; background: var(--danger-tint); color: var(--danger-ink); font-size: 12px; font-weight: 500; text-decoration: none; }
+.setup-step:hover { box-shadow: inset 0 0 0 1px var(--danger-border); }
+.setup-step.done { background: var(--neutral-tint); color: var(--muted); }
+.roles-card .card-head > div { display: grid; gap: 2px; }
+.roles-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.roles-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 1fr); align-items: center; gap: 12px; }
+.roles-row span { display: grid; gap: 2px; min-width: 0; }
+.roles-row strong { font: 500 13px var(--font-mono); }
+.roles-row small { color: var(--muted); font-size: 12px; }
+@media (max-width: 900px) { .roles-grid, .roles-row { grid-template-columns: 1fr; } }
+.fc-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fc-kpis .pf-kpi { grid-template-rows: none; }
+.pf-chart .fc-actual { stroke: var(--secondary); stroke-width: 2.2; }
+.pf-chart .fc-hit { fill: transparent; }
+.pf-chart .fc-hit:hover { fill: color-mix(in srgb, var(--action) 8%, transparent); }
+.pf-chart .fc-forecast { fill: color-mix(in srgb, var(--action) 35%, var(--neutral-tint)); }
+.pf-chart .fc-actual-bar { fill: var(--secondary); }
+.pf-chart .fc-today { fill: var(--action-subtle); }
+@media (max-width: 900px) { .fc-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1200px) { .pf-donut { grid-template-columns: 1fr; justify-items: center; } }
 .pf-spark polyline { fill: none; stroke: var(--offline); stroke-width: 1.5; }
 @media (max-width: 1200px) { .pf-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
