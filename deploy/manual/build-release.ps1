@@ -167,7 +167,9 @@ module.exports = {
     ...(fs.existsSync(path.join(root, "report-service", "report-service.jar")) ? [{
       name: "ygate-report-service",
       script: "java",
-      args: ["-Xmx512m", "-jar", path.join(root, "report-service", "report-service.jar")],
+      // Log4j's simple logger: JasperReports logs through the Log4j API, which
+      // otherwise prints "could not find a logging provider" at startup.
+      args: ["-Xmx512m", "-Dlog4j2.loggerContextFactory=org.apache.logging.log4j.simple.SimpleLoggerContextFactory", "-jar", path.join(root, "report-service", "report-service.jar")],
       interpreter: "none",
       cwd: path.join(root, "report-service"),
       env: sharedEnv,
