@@ -117,6 +117,9 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-success-ink: var(--success-ink);
+  --color-warning-ink: var(--warning-ink);
+  --color-danger-ink: var(--danger-ink);
   --color-focus: var(--focus);
   --color-energy: var(--energy);
   --color-brand-hover: var(--action-hover);
@@ -484,7 +487,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .section-heading > div:first-child { min-width: 0; }
 .section-heading p { margin: 0 0 4px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .section-heading h2 { margin: 0; font-size: 24px; line-height: 1.25; }
-.status { width: fit-content; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.status { width: fit-content; display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid transparent; border-radius: 9999px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--offline); background: var(--neutral-tint); }
+.status::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
+.status.online, .status.active, .status.current { color: var(--success-ink); background: var(--success-tint); border-color: var(--success-border); }
+.status.degraded { color: var(--warning-ink); background: var(--warning-tint); border-color: var(--warning-border); }
+.status.offline { color: var(--danger-ink); background: var(--danger-tint); border-color: var(--danger-border); }
+.status.no_devices, .status.disabled, .status.revoked { color: var(--offline); background: var(--neutral-tint); border-color: var(--line); }
 
 .heading-actions, .editor-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .heading-actions { margin-left: auto; }
