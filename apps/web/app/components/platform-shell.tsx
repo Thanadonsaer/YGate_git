@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Menu, Moon, Sun, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, SunMedium, UserRound, X } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Moon, Sun, PanelLeftClose, PanelLeftOpen, Search, ShieldCheck, SunMedium, UserRound, X } from "lucide-react";
 import { Button } from "./ui/button";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -39,6 +39,8 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
   updatedAt: "",
 };
 const BUILD_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "dev";
+// Jenkins releases are "jenkins-<build>-<12-char sha>"; show "#<build> · <7-char sha>".
+const VERSION_LABEL = BUILD_VERSION.replace(/^jenkins-(\d+)-([0-9a-f]{7})[0-9a-f]*$/i, "#$1 · $2");
 
 type SessionContext = {
   user: User;
@@ -244,14 +246,17 @@ export function PlatformShell({ children }: { children: ReactNode }) {
           <Brand siteSettings={siteSettings} />
           <Button variant="bare" className="mobile-close" onClick={() => setNavOpen(false)} title={t("ปิดเมนู")} aria-label={t("ปิดเมนู")}><X size={20} /></Button>
           <nav>
-            {visibleNav.map(({ group, items }) => (
-              <div className="nav-group" key={group}>
-                <p className="nav-group-label">{group}</p>
+            {/* Monitoring and the group holding the current page start open; the
+                rest fold so the menu fits without scrolling. Icon-only mode shows all. */}
+            {visibleNav.map(({ group, items }, index) => (
+              <details className="nav-group" key={group} open={collapsed || index === 0 || items.some((item) => item.href === navPath)}>
+                <summary className="nav-group-label">{group}<ChevronDown size={14} aria-hidden /></summary>
                 {items.map((item) => <NavLink key={item.href} item={item} pathname={navPath} onNavigate={() => setNavOpen(false)} />)}
-              </div>
+              </details>
             ))}
           </nav>
           <div className="sidebar-foot">
+            <small className="build-version" title={`Version ${BUILD_VERSION}`}>{VERSION_LABEL}</small>
             <Button variant="bare" className="collapse-button" onClick={toggleCollapsed} title={collapsed ? t("ขยายเมนู") : t("ย่อเมนู")} aria-label={collapsed ? t("ขยายเมนู") : t("ย่อเมนู")} aria-expanded={!collapsed}>
               {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
             </Button>
@@ -321,7 +326,7 @@ function Brand({ siteSettings }: { siteSettings: SiteSettings }) {
   return (
     <Link href="/" className="brand-lockup">
       {mark}
-      <div><strong>{siteSettings.siteName}</strong><small>Solar SCADA · v{BUILD_VERSION}</small></div>
+      <div><strong>{siteSettings.siteName}</strong><small>Solar SCADA</small></div>
     </Link>
   );
 }

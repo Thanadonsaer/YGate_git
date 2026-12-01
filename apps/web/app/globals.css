@@ -280,13 +280,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .brand-mark { width: 32px; height: 32px; flex: none; overflow: hidden; display: grid; place-items: center; border-radius: var(--radius-md); background: var(--action); color: var(--on-action); }
 .brand-mark img { width: 100%; height: 100%; object-fit: contain; background: var(--surface); }
 .brand-lockup div { min-width: 0; display: grid; }
-.brand-lockup strong { font-size: 15px; font-family: var(--font-display); letter-spacing: -0.03em; white-space: nowrap; }
+.brand-lockup strong { font-size: 15px; font-family: var(--font-display); letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-lockup small { color: var(--muted); font-size: 11px; white-space: nowrap; }
-.sidebar nav { min-height: 0; display: grid; align-content: start; gap: 16px; margin-top: 8px; overflow-y: auto; scrollbar-width: thin; }
-.nav-group { display: grid; gap: 2px; }
+.sidebar nav { min-height: 0; display: grid; align-content: start; gap: 10px; margin-top: 8px; overflow-y: auto; scrollbar-width: thin; }
+.nav-group .nav-item + .nav-item { margin-top: 2px; }
 .nav-group-label { margin: 0 0 4px; padding: 0 10px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+summary.nav-group-label { display: flex; align-items: center; justify-content: space-between; min-height: 22px; border-radius: var(--radius-sm); cursor: pointer; list-style: none; user-select: none; }
+summary.nav-group-label::-webkit-details-marker { display: none; }
+summary.nav-group-label:hover { color: var(--ink); }
+summary.nav-group-label svg { transition: transform .15s ease; }
+.nav-group:not([open]) > summary.nav-group-label { margin-bottom: 0; }
+.nav-group:not([open]) > summary.nav-group-label svg { transform: rotate(-90deg); }
 .nav-item {
-  position: relative; width: 100%; min-height: 38px; padding: 0 10px;
+  position: relative; width: 100%; min-height: 34px; padding: 0 10px;
   display: flex; align-items: center; gap: 10px;
   border: 0; border-radius: var(--radius-sm); background: transparent;
   color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; text-align: left;
@@ -297,7 +303,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .nav-item:hover { color: var(--ink); background: var(--neutral-tint); }
 .nav-item.active { color: var(--action-press); background: var(--action-subtle); }
 .nav-item.active::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--action); }
-.sidebar-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
+.sidebar-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.build-version { min-width: 0; margin-right: auto; padding-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .collapse-button, .mobile-close {
   width: 38px; height: 38px; display: grid; place-items: center; flex: none;
   border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted);
@@ -310,7 +317,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .app-shell[data-collapsed="true"] .sidebar { width: 64px; }
 .app-shell[data-collapsed="true"] .sidebar .brand-lockup div,
 .app-shell[data-collapsed="true"] .sidebar .nav-item span,
-.app-shell[data-collapsed="true"] .sidebar .nav-group-label { display: none; }
+.app-shell[data-collapsed="true"] .sidebar .nav-group-label,
+.app-shell[data-collapsed="true"] .sidebar .build-version { display: none; }
 .app-shell[data-collapsed="true"] .sidebar .nav-item { justify-content: center; padding: 0; }
 .app-shell[data-collapsed="true"] .sidebar-foot { justify-content: center; }
 
@@ -373,7 +381,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .collapse-button { display: none; }
   .app-shell[data-collapsed="true"] .sidebar .brand-lockup div { display: grid; }
   .app-shell[data-collapsed="true"] .sidebar .nav-item span { display: inline; }
-  .app-shell[data-collapsed="true"] .sidebar .nav-group-label { display: block; }
+  .app-shell[data-collapsed="true"] .sidebar .nav-group-label { display: flex; }
+  .app-shell[data-collapsed="true"] .sidebar .build-version { display: block; }
   .app-shell[data-collapsed="true"] .sidebar .nav-item { justify-content: flex-start; padding: 0 10px; }
   .mobile-close { display: grid; }
   .nav-scrim { display: block; position: fixed; inset: 0; z-index: 35; border: 0; background: rgb(10 10 10 / 40%); }
