@@ -16,6 +16,7 @@ func TestMigrationsAreEmbeddedInOrder(t *testing.T) {
 	want = append(want, "000057_plant_energy_flow.sql")
 	want = append(want, "000058_portfolio_rollup.sql")
 	want = append(want, "000059_plant_tariff.sql")
+	want = append(want, "000060_huawei_inverter_alarm_bits.sql")
 	if len(names) != len(want) {
 		t.Fatalf("migrations=%v", names)
 	}
