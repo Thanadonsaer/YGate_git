@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  bucketStarts, bucketize, comparisonRange, forecastModel, modelFor, peerLoss, presetRange, priceEnergy, startOf, ymd,
+  bucketStarts, bucketize, comparisonRange, forecastModel, modelFor, peerLoss, presetRange, priceEnergy, startOf, toCSV, ymd,
   type AnalysisDevice, type Tariff,
 } from "./energy-analysis.ts";
 
@@ -76,4 +76,9 @@ test("forecast model covers past days, and today only up to now", () => {
   assert.deepEqual(modelFor(bkk("2026-11-30T00:00:00"), bkk("2026-12-02T00:00:00"), "day", model, now), { kwh: 450, irradiation: 4.5 });
   assert.equal(modelFor(bkk("2026-11-29T00:00:00"), bkk("2026-12-01T00:00:00"), "day", model, now), null); // 29th not covered
   assert.equal(modelFor(bkk("2026-12-01T10:00:00"), bkk("2026-12-01T11:00:00"), "hour", model, now), null);
+});
+
+test("CSV neutralises formula-like text but keeps numbers", () => {
+  assert.equal(toCSV([["=HYPERLINK(\"x\")", "+1", "-cmd", "@SUM(A1)", "Site A", -5, null]]),
+    `"'=HYPERLINK(""x"")",'+1,'-cmd,'@SUM(A1),Site A,-5,`);
 });

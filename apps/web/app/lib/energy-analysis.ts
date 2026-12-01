@@ -203,10 +203,15 @@ export function modelFor(start: number, end: number, g: Granularity, model: { da
   return total;
 }
 
-/** Excel-readable CSV (the page prepends a BOM). */
+/**
+ * Excel-readable CSV (the page prepends a BOM). Text cells such as site and
+ * device names are user-entered, so one starting with = + - @ (or tab/CR) is
+ * prefixed with ' to stop spreadsheets evaluating it as a formula.
+ */
 export function toCSV(rows: Array<Array<string | number | null>>): string {
   return rows.map((row) => row.map((cell) => {
-    const text = cell == null ? "" : String(cell);
+    const raw = cell == null ? "" : String(cell);
+    const text = typeof cell === "string" && /^[=+\-@\t\r]/.test(cell) ? `'${raw}` : raw;
     return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }).join(",")).join("\r\n");
 }
