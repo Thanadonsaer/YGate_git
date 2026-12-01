@@ -380,7 +380,8 @@ export type AlarmEvent = {
   sourceType: "RULE" | "REGISTER";
   registerMappingSourceId?: string | null;
   registerSnapshot?: RegisterAlarmSnapshot | null;
-  severity: "warning" | "major" | "critical";
+  // REGISTER alarms carry the register mapping's severity, which may be "info".
+  severity: "info" | "warning" | "major" | "critical";
   conditionSnapshot: AlarmEventCondition[];
   breachedAt: string;
   clearedAt?: string | null;

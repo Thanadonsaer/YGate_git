@@ -37,6 +37,7 @@ const COMM: Record<DashboardPlantStatus["communicationStatus"], { label: string;
 };
 const SEVERITY: Record<AlarmEvent["severity"], { label: string; tone: Tone }> = {
   critical: { label: "Critical", tone: "danger" }, major: { label: "Major", tone: "danger" }, warning: { label: "Warning", tone: "warning" },
+  info: { label: "Info", tone: "neutral" },
 };
 const ESS_TONE: Partial<Record<FlowMode, Tone>> = { charging: "brand", discharging: "brand" };
 
@@ -297,14 +298,18 @@ function AlarmTable({ events, deviceName }: { events: AlarmEvent[]; deviceName: 
       <table className="simple-table">
         <thead><tr><th>{t("เวลา")}</th><th>{t("อุปกรณ์")}</th><th>Severity</th><th>{t("สถานะ")}</th></tr></thead>
         <tbody>
-          {events.map((event) => (
+          {events.map((event) => {
+            // Unknown severities must not take the whole page down.
+            const severity = SEVERITY[event.severity] ?? { label: event.severity, tone: "neutral" as Tone };
+            return (
             <tr key={event.id}>
               <td>{formatDate(event.breachedAt)}</td>
               <td><strong>{deviceName(event.deviceId)}</strong>{event.registerSnapshot && <span className="sub">{event.registerSnapshot.displayValue}</span>}</td>
-              <td><Badge tone={SEVERITY[event.severity].tone} icon={AlertTriangle}>{SEVERITY[event.severity].label}</Badge></td>
+              <td><Badge tone={severity.tone} icon={AlertTriangle}>{severity.label}</Badge></td>
               <td>{event.clearedAt ? <Badge tone="success" icon={CheckCircle2}>{t("หายแล้ว")}</Badge> : event.acknowledgedAt ? <Badge tone="neutral" icon={CheckCircle2}>{t("รับทราบแล้ว")}</Badge> : <Badge tone="danger" icon={Bell}>{t("ยังเกิดอยู่")}</Badge>}</td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>
