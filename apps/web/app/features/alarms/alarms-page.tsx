@@ -19,7 +19,8 @@ import { t } from "../../lib/i18n";
 import { usePlantScope } from "../../lib/scope";
 
 
-const severityTone: Record<AlarmRule["severity"], string> = {
+const severityTone: Record<AlarmEvent["severity"], string> = {
+  info: "disabled",
   warning: "no_devices",
   major: "degraded",
   critical: "offline",

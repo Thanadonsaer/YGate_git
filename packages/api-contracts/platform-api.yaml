@@ -3760,7 +3760,7 @@ paths:
                   to: { type: string, format: date-time }
                   timezone: { type: string }
                   generatedAt: { type: string, format: date-time }
-                  daylightHours: { type: integer, description: Elapsed daylight hours in [from, min(to, now)) }
+                  daylightHours: { type: integer, description: "Elapsed daylight hours in [from, min(to, now))" }
                   hours:
                     type: array
                     description: "[unix seconds of the hour start, kWh summed over the scope]; hours without rollup rows are omitted"

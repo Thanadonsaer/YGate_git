@@ -30,7 +30,6 @@
   --danger: #ef4444;
   --offline: #6b7280;
   --inactive-flow: #d9dde2;
-  --flow-3d-panel: #2f3b4a;
   --focus: #e36414;
   --energy: #e36414;
   /* Categorical series for stacked charts (Portfolio daily energy). */
@@ -91,7 +90,6 @@
   --neutral: #71717a;
   --secondary: #4ade80;
   --inactive-flow: #3a3a43;
-  --flow-3d-panel: #46556a;
   --offline: #a1a1aa;
   --success-ink: #34d399;
   --warning-ink: #fbbf24;
@@ -1083,18 +1081,10 @@ summary.nav-group-label svg { transition: transform .15s ease; }
 .flow-card { background: var(--diagram); }
 .flow-card .card-head { background: var(--surface); }
 .flow-svg { display: block; width: 100%; height: auto; }
-.flow3d-wrap { position: relative; }
-.flow3d { position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 320px; }
-.flow3d canvas { display: block; }
-.flow3d-labels { position: absolute; inset: 0; pointer-events: none; }
-.flow3d-label { display: grid; justify-items: center; gap: 1px; padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); border-radius: var(--radius-md); background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: var(--shadow-hover); backdrop-filter: blur(6px); color: var(--ink); font: 12px var(--font-body); text-align: center; white-space: nowrap; }
-.flow3d-label small { color: var(--muted); font-size: 12px; font-weight: 500; }
-.flow3d-label b { font: 600 20px var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.flow3d-label span { color: var(--muted); font-size: 12px; font-weight: 500; }
-.flow3d-label.active { border-color: var(--action-border); }
-.flow3d-label.active span { color: var(--action-press); }
-.flow3d-label.bus { padding: 3px 8px; box-shadow: none; color: var(--muted); font-size: 11px; font-weight: 500; }
 .flow-svg text { font-family: var(--font-body); }
+/* The illustrations are light; tone them down on the dark canvas. */
+:root[data-theme="dark"] .flow-art { filter: brightness(0.78) saturate(0.9); }
+.flow-svg .flow-value { font-family: var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .flow-dash { animation: flow-move 1.2s linear infinite; }
 .flow-paused .flow-dash { animation: none; }
 @keyframes flow-move { to { stroke-dashoffset: -32; } }
@@ -1129,7 +1119,7 @@ summary.nav-group-label svg { transition: transform .15s ease; }
 .field-hint { color: var(--muted); font-size: 12px; font-weight: 400; }
 @media (max-width: 1199px) { .site-hero { grid-template-columns: 1fr; } }
 @media (max-width: 767px) {
-  .flow-svg, .flow3d-wrap, .flow-legend { display: none; }
+  .flow-svg, .flow-legend { display: none; }
   .flow-list { display: grid; }
   .status-strip .right { margin-left: 0; }
 }

@@ -1,8 +1,6 @@
 "use client";
 
 import { Battery, Building2, Sun, UtilityPole, type LucideIcon } from "lucide-react";
-import dynamic from "next/dynamic";
-import { useCallback, useState } from "react";
 import type { FlowMode, FlowNode, FlowNodeKey } from "../../lib/energy-flow";
 import { formatEnergy, formatPower } from "./format";
 import { t } from "../../lib/i18n";
@@ -12,88 +10,96 @@ export const MODE_LABEL: Record<FlowMode, string> = {
   consuming: t("กำลังใช้ไฟ"), generating: t("กำลังผลิต"), import: t("ซื้อไฟ (Import)"), export: t("ขายไฟ (Export)"),
   charging: t("กำลังชาร์จ"), discharging: t("กำลังจ่ายไฟ"), standby: t("สแตนด์บาย"), idle: t("ไม่มีการไหล"), offline: t("ไม่มีข้อมูล"),
 };
-// three.js only loads with the Site Dashboard; the placeholder keeps the panel height.
-const EnergyFlow3D = dynamic(() => import("./energy-flow-3d").then((mod) => mod.EnergyFlow3D), { ssr: false, loading: () => <div className="flow3d" /> });
-
 const ICON: Record<FlowNodeKey, LucideIcon> = { load: Building2, pv: Sun, ess: Battery, grid: UtilityPole };
+const KEYS: FlowNodeKey[] = ["pv", "load", "ess", "grid"];
 
-// Fixed conceptual layout (spec: facility top-center, ESS lower-left, grid
-// lower-right; PV upper-left). Points run node -> bus; reversed when power
-// flows from the bus to the node. Only configured nodes are drawn.
-const GEOM: Record<FlowNodeKey, { pts: [number, number][]; cx: number; cy: number; tx: number; ty: number; anchor: "start" | "end" }> = {
-  load: { pts: [[320, 124], [320, 208]], cx: 320, cy: 84, tx: 368, ty: 66, anchor: "start" },
-  pv: { pts: [[110, 152], [110, 220], [240, 220]], cx: 110, cy: 112, tx: 158, ty: 94, anchor: "start" },
-  ess: { pts: [[110, 290], [110, 240], [240, 240]], cx: 110, cy: 330, tx: 158, ty: 312, anchor: "start" },
-  grid: { pts: [[530, 290], [530, 240], [400, 240]], cx: 530, cy: 330, tx: 482, ty: 312, anchor: "end" },
+// Illustrations in public/energy-flow, drawn bottom-centre on each node's
+// anchor at this size (viewBox units, native aspect ratio).
+const ART: Record<FlowNodeKey, { src: string; w: number; h: number }> = {
+  pv: { src: "/energy-flow/pv.png", w: 134, h: 96 },
+  load: { src: "/energy-flow/load.png", w: 150, h: 131 },
+  ess: { src: "/energy-flow/ess.png", w: 116, h: 113 },
+  grid: { src: "/energy-flow/grid.png", w: 86, h: 133 },
 };
 
-function FlowPath({ node }: { node: FlowNode }) {
-  const g = GEOM[node.key];
-  const pts = node.toBus ? g.pts : [...g.pts].reverse();
-  const d = "M" + pts.map((p) => p.join(" ")).join(" L");
-  if (node.state === "offline") return <path d={d} fill="none" stroke="var(--neutral)" strokeWidth={3} strokeDasharray="6 6" strokeLinecap="round" strokeLinejoin="round" />;
-  if (node.state === "idle") return <path d={d} fill="none" stroke="var(--inactive-flow)" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" />;
+// --- Layout -----------------------------------------------------------------
+// Every node meets one AC bus point; points run node -> bus and are reversed
+// when power flows from the bus to the node. Lines stop at the top of the art
+// so a dimmed (unlinked) node does not show a line through it.
+const BUS: [number, number] = [360, 178];
+const GEOM: Record<FlowNodeKey, { at: [number, number]; pts: [number, number][]; text: [number, number]; anchor: "start" | "middle" }> = {
+  pv: { at: [360, 116], pts: [[360, 108], BUS], text: [446, 50], anchor: "start" },
+  load: { at: [360, 342], pts: [[360, 216], BUS], text: [452, 262], anchor: "start" },
+  ess: { at: [140, 344], pts: [[140, 236], [140, BUS[1]], BUS], text: [140, 376], anchor: "middle" },
+  grid: { at: [580, 344], pts: [[580, 214], [580, BUS[1]], BUS], text: [580, 376], anchor: "middle" },
+};
+
+/** Polyline with rounded corners. */
+function rounded(pts: [number, number][], r = 18): string {
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [p, c, n] = [pts[i - 1], pts[i], pts[i + 1]];
+    const into = Math.min(r, Math.hypot(c[0] - p[0], c[1] - p[1]) / 2), out = Math.min(r, Math.hypot(n[0] - c[0], n[1] - c[1]) / 2);
+    const a = [c[0] - Math.sign(c[0] - p[0]) * into, c[1] - Math.sign(c[1] - p[1]) * into];
+    const b = [c[0] + Math.sign(n[0] - c[0]) * out, c[1] + Math.sign(n[1] - c[1]) * out];
+    d += ` L${a[0]} ${a[1]} Q${c[0]} ${c[1]} ${b[0]} ${b[1]}`;
+  }
+  const last = pts[pts.length - 1];
+  return `${d} L${last[0]} ${last[1]}`;
+}
+
+function FlowPath({ k, node }: { k: FlowNodeKey; node?: FlowNode }) {
+  const pts = GEOM[k].pts;
+  const d = rounded(node?.state === "active" && !node.toBus ? [...pts].reverse() : pts);
+  if (!node || node.state === "idle") return <path d={d} fill="none" stroke="var(--inactive-flow)" strokeWidth={4} strokeLinecap="round" opacity={node ? 1 : 0.6} />;
+  if (node.state === "offline") return <path d={d} fill="none" stroke="var(--neutral)" strokeWidth={3} strokeDasharray="6 7" strokeLinecap="round" />;
   return (
     <>
-      <path d={d} fill="none" stroke="var(--action)" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" markerEnd="url(#flow-arrow)" />
-      <path className="flow-dash" d={d} fill="none" stroke="#fff" strokeOpacity={0.95} strokeWidth={2.5} strokeDasharray="0.1 31.9" strokeLinecap="round" />
+      <path d={d} fill="none" stroke="var(--action-subtle)" strokeWidth={10} strokeLinecap="round" />
+      <path d={d} fill="none" stroke="var(--action)" strokeWidth={4} strokeLinecap="round" />
+      <path className="flow-dash" d={d} fill="none" stroke="var(--surface)" strokeWidth={3} strokeDasharray="0.1 31.9" strokeLinecap="round" />
     </>
   );
 }
 
-function NodeArt({ node }: { node: FlowNode }) {
-  const g = GEOM[node.key];
-  const Icon = ICON[node.key];
-  const active = node.state === "active";
-  const soc = node.key === "ess" && node.socPercent != null ? Math.max(0, Math.min(100, node.socPercent)) : null;
+function NodeText({ k, node }: { k: FlowNodeKey; node?: FlowNode }) {
+  const { text: [x, y], anchor } = GEOM[k];
+  const [value, unit] = formatPower(node?.kw);
+  const extra = node && k === "ess"
+    ? [node.socPercent != null && `SOC ${Math.round(node.socPercent)}%`, node.storedKWh != null && t("{0} ที่เก็บอยู่", [formatEnergy(node.storedKWh).join(" ")])].filter(Boolean).join(" · ")
+    : "";
   return (
-    <g transform={`translate(${g.cx} ${g.cy})`}>
-      <circle r={38} fill="var(--surface)" stroke={active ? "var(--action-border)" : "var(--line)"} strokeWidth={2} />
-      <Icon x={-18} y={-18} width={36} height={36} stroke={active ? "var(--action-press)" : "var(--muted)"} strokeWidth={1.6} aria-hidden />
-      {soc !== null && <rect x={-20} y={26} width={40 * (soc / 100)} height={4} rx={2} fill="var(--success)" />}
+    <g textAnchor={anchor}>
+      <text x={x} y={y} fontSize={13} fontWeight={500} fill="var(--muted)">{NODE_LABEL[k]}</text>
+      {node ? (
+        <>
+          <text x={x} y={y + 30} fill="var(--ink)">
+            <tspan fontSize={28} fontWeight={500} className="flow-value">{value}</tspan>
+            <tspan fontSize={14} fill="var(--muted)" dx={5}>{unit}</tspan>
+          </text>
+          <text x={x} y={y + 50} fontSize={12} fontWeight={500} fill={node.state === "active" ? "var(--action-press)" : "var(--muted)"}>{MODE_LABEL[node.mode]}{extra && <tspan fill="var(--muted)" fontWeight={400}>{` · ${extra}`}</tspan>}</text>
+        </>
+      ) : (
+        <text x={x} y={y + 22} fontSize={12} fill="var(--muted)">{t("ยังไม่ได้ผูกจุดวัด")}</text>
+      )}
     </g>
   );
 }
 
-function NodeText({ node }: { node: FlowNode }) {
-  const g = GEOM[node.key];
-  const [value, unit] = formatPower(node.kw);
-  const extra = node.key === "ess" && (node.socPercent !== undefined || node.storedKWh !== undefined)
-    ? [node.socPercent !== undefined && `SOC ${node.socPercent == null ? "—" : `${Math.round(node.socPercent)}%`}`, node.storedKWh !== undefined && t("{0} ที่เก็บอยู่", [formatEnergy(node.storedKWh).join(" ")])].filter(Boolean).join(" · ")
-    : "";
-  return (
-    <>
-      <text x={g.tx} y={g.ty} textAnchor={g.anchor} fontSize={13} fontWeight={500} fill="var(--muted)">{NODE_LABEL[node.key]}</text>
-      <text x={g.tx} y={g.ty + 26} textAnchor={g.anchor} fill="var(--ink)">
-        <tspan fontSize={22} fontWeight={600}>{value}</tspan>
-        <tspan fontSize={13} fill="var(--muted)" dx={4}>{unit}</tspan>
-      </text>
-      <text x={g.tx} y={g.ty + 44} textAnchor={g.anchor} fontSize={12} fontWeight={500} fill={node.state === "active" ? "var(--action-press)" : "var(--muted)"}>{MODE_LABEL[node.mode]}</text>
-      {extra && <text x={g.tx} y={g.ty + 62} textAnchor={g.anchor} fontSize={12} fill="var(--muted)">{extra}</text>}
-    </>
-  );
-}
-
 export function EnergyFlowDiagram({ nodes, paused }: { nodes: FlowNode[]; paused: boolean }) {
-  // No WebGL (old GPU, locked-down browser): fall back to the flat SVG.
-  const [flat, setFlat] = useState(false);
-  const onUnsupported = useCallback(() => setFlat(true), []);
+  const byKey = new Map(nodes.map((n) => [n.key, n]));
   const summary = nodes.map((n) => `${NODE_LABEL[n.key]}: ${n.kw == null ? t("ไม่มีข้อมูล") : formatPower(n.kw).join(" ")} ${MODE_LABEL[n.mode]}`).join("; ");
   return (
     <div className={paused ? "flow-paused" : undefined}>
-      {!flat && <div className="flow3d-wrap" role="img" aria-label={summary}><EnergyFlow3D nodes={nodes} paused={paused} onUnsupported={onUnsupported} /></div>}
-      {flat && <svg className="flow-svg" viewBox="0 0 640 400" role="img" aria-label={summary}>
-        <defs>
-          <marker id="flow-arrow" viewBox="0 0 10 10" refX={7} refY={5} markerWidth={5} markerHeight={5} orient="auto-start-reverse">
-            <path d="M0 0 10 5 0 10z" fill="var(--action)" />
-          </marker>
-        </defs>
-        {nodes.map((n) => <FlowPath key={n.key} node={n} />)}
-        <rect x={240} y={208} width={160} height={44} rx={22} fill="var(--surface)" stroke="var(--line)" strokeWidth={2} />
-        <text x={320} y={235} textAnchor="middle" fontSize={12} fontWeight={500} fill="var(--muted)">{t("ตู้จ่ายไฟ AC")}</text>
-        {nodes.map((n) => <NodeArt key={n.key} node={n} />)}
-        {nodes.map((n) => <NodeText key={n.key} node={n} />)}
-      </svg>}
+      <svg className="flow-svg" viewBox="0 0 720 440" role="img" aria-label={summary}>
+        {KEYS.map((k) => <FlowPath key={k} k={k} node={byKey.get(k)} />)}
+        <circle cx={BUS[0]} cy={BUS[1]} r={6} fill="var(--surface)" stroke="var(--inactive-flow)" strokeWidth={2} />
+        <text x={BUS[0] + 14} y={BUS[1] - 10} fontSize={11} fontWeight={500} fill="var(--muted)">{t("ตู้จ่ายไฟ AC")}</text>
+        {KEYS.map((k) => (
+          <image key={k} className="flow-art" href={ART[k].src} x={GEOM[k].at[0] - ART[k].w / 2} y={GEOM[k].at[1] - ART[k].h} width={ART[k].w} height={ART[k].h} opacity={byKey.has(k) ? 1 : 0.35} />
+        ))}
+        {KEYS.map((k) => <NodeText key={k} k={k} node={byKey.get(k)} />)}
+      </svg>
       {/* Phones get a readable list instead of a scaled-down diagram. */}
       <ul className="flow-list">
         {nodes.map((n) => {
