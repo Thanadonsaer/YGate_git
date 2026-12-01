@@ -305,6 +305,7 @@ export const EN: Record<string, string> = {
   "ตั้งรหัสผ่านใหม่ให้ {0}": "Set a new password for {0}",
   "ติดตั้ง {0} kWp": "Installed {0} kWp",
   "ตู้จ่ายไฟ AC": "AC distribution",
+  "ยังไม่ได้ผูกจุดวัด": "No meter point linked",
   "ต้องตรวจสอบ": "Needs review",
   "ต้องตั้งค่า IP/Port ก่อน": "IP/Port must be configured first",
   "ต้องยืนยันอีเมลและกำหนด Role ก่อนเปิดใช้งาน User": "Confirm the email and assign a role before enabling the user",
