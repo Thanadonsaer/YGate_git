@@ -979,13 +979,13 @@ summary.nav-group-label svg { transition: transform .15s ease; }
 .flow3d { position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 320px; }
 .flow3d canvas { display: block; }
 .flow3d-labels { position: absolute; inset: 0; pointer-events: none; }
-.flow3d-label { display: grid; justify-items: center; gap: 1px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-md); background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--ink); font: 12px var(--font-body); text-align: center; white-space: nowrap; }
+.flow3d-label { display: grid; justify-items: center; gap: 1px; padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); border-radius: var(--radius-md); background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: var(--shadow-hover); backdrop-filter: blur(6px); color: var(--ink); font: 12px var(--font-body); text-align: center; white-space: nowrap; }
 .flow3d-label small { color: var(--muted); font-size: 12px; font-weight: 500; }
 .flow3d-label b { font: 600 20px var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .flow3d-label span { color: var(--muted); font-size: 12px; font-weight: 500; }
 .flow3d-label.active { border-color: var(--action-border); }
 .flow3d-label.active span { color: var(--action-press); }
-.flow3d-label.bus { padding: 3px 8px; color: var(--muted); font-size: 11px; font-weight: 500; }
+.flow3d-label.bus { padding: 3px 8px; box-shadow: none; color: var(--muted); font-size: 11px; font-weight: 500; }
 .flow-svg text { font-family: var(--font-body); }
 .flow-dash { animation: flow-move 1.2s linear infinite; }
 .flow-paused .flow-dash { animation: none; }

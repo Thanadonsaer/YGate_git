@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { FlowNode, FlowNodeKey } from "../../lib/energy-flow";
 import { t } from "../../lib/i18n";
 import { formatEnergy, formatPower } from "./format";
@@ -16,7 +17,7 @@ import { MODE_LABEL, NODE_LABEL } from "./energy-flow-diagram";
  */
 type Place = { at: THREE.Vector3; path: [number, number][]; labelY: number };
 const PLACE: Record<FlowNodeKey, Place> = {
-  load: { at: new THREE.Vector3(-2.6, 0, -2.6), path: [[-2.6, -2.6], [0, -2.6], [0, 0]], labelY: 2.2 },
+  load: { at: new THREE.Vector3(-2.6, 0, -2.6), path: [[-2.6, -2.6], [0, -2.6], [0, 0]], labelY: 1.95 },
   pv: { at: new THREE.Vector3(-3.9, 0, 0), path: [[-3.9, 0], [0, 0]], labelY: 1.1 },
   ess: { at: new THREE.Vector3(0, 0, 3.9), path: [[0, 3.9], [0, 0]], labelY: 1.4 },
   grid: { at: new THREE.Vector3(3.9, 0, 0), path: [[3.9, 0], [0, 0]], labelY: 3.1 },
@@ -34,10 +35,13 @@ function palette(el: HTMLElement) {
 }
 type Palette = ReturnType<typeof palette>;
 
-function box(w: number, h: number, d: number, color: THREE.Color, edge: THREE.Color) {
-  const geometry = new THREE.BoxGeometry(w, h, d);
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color }));
-  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: edge })));
+// Soft matte look: rounded volumes, no outlines, one shadow-casting light.
+const matte = (color: THREE.Color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0 });
+
+function box(w: number, h: number, d: number, color: THREE.Color, radius = 0.06) {
+  const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(radius, w / 2, h / 2, d / 2)), matte(color));
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
   return mesh;
 }
 
@@ -45,28 +49,33 @@ function model(key: FlowNodeKey, c: Palette, soc: number | null) {
   const group = new THREE.Group();
   const add = (mesh: THREE.Object3D, x: number, y: number, z: number) => { mesh.position.set(x, y, z); group.add(mesh); return mesh; };
   if (key === "load") {
-    add(box(1.8, 1.5, 1.6, c.body, c.ink), 0, 0.75, 0);
-    add(box(1.0, 0.6, 1.0, c.body, c.ink), -0.2, 1.8, 0.1);
-    for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) add(box(0.32, 0.18, 0.02, c.panel, c.panel), -0.55 + col * 0.55, 0.35 + row * 0.42, 0.81);
+    add(box(1.9, 1.3, 1.5, c.body, 0.1), 0, 0.65, 0);
+    add(box(0.6, 0.22, 0.45, c.edge), 0.45, 1.41, -0.2);
+    for (const y of [0.45, 0.9]) add(box(1.5, 0.16, 0.02, c.panel, 0.01), 0, y, 0.76);
   } else if (key === "pv") {
-    for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) {
-      const panel = add(box(0.8, 0.05, 0.55, c.panel, c.ink), -0.9 + col * 0.9, 0.45 + row * 0.12, -0.35 + row * 0.7);
-      panel.rotation.x = -0.45;
-      add(box(0.05, 0.4, 0.05, c.edge, c.edge), -0.9 + col * 0.9, 0.2, -0.35 + row * 0.7);
+    for (let row = 0; row < 2; row++) {
+      const z = -0.45 + row * 0.95;
+      for (let col = 0; col < 3; col++) {
+        const panel = add(box(0.82, 0.04, 0.7, c.panel, 0.02), -0.88 + col * 0.88, 0.42, z);
+        panel.rotation.x = -0.32;
+      }
+      for (const x of [-1.2, 1.2]) add(box(0.06, 0.36, 0.06, c.edge, 0.02), x, 0.18, z);
     }
   } else if (key === "ess") {
-    add(box(2.0, 1.1, 1.1, c.body, c.ink), 0, 0.55, 0);
-    for (let k = 0; k < 3; k++) add(box(0.02, 0.85, 0.3, c.edge, c.ink), 1.01, 0.55, -0.35 + k * 0.35);
-    const level = soc == null ? 0 : Math.max(0.02, soc / 100);
-    add(box(1.6, 0.14, 0.02, c.edge, c.edge), 0, 0.9, 0.56);
-    if (level > 0) add(box(1.6 * level, 0.14, 0.03, c.success, c.success), -0.8 + 0.8 * level, 0.9, 0.565);
+    add(box(1.9, 1.05, 0.95, c.body, 0.08), 0, 0.525, 0);
+    for (const x of [-0.32, 0.32]) add(box(0.015, 0.7, 0.02, c.edge, 0.005), x, 0.5, 0.48);
+    const level = soc == null ? 0 : Math.max(0.03, Math.min(1, soc / 100));
+    add(box(1.5, 0.08, 0.02, c.edge, 0.02), 0, 0.88, 0.48);
+    if (level > 0) add(box(1.5 * level, 0.08, 0.03, c.success, 0.02), -0.75 + 0.75 * level, 0.88, 0.485);
   } else {
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.5, 3, 4), new THREE.MeshLambertMaterial({ color: c.body }));
-    tower.add(new THREE.LineSegments(new THREE.EdgesGeometry(tower.geometry), new THREE.LineBasicMaterial({ color: c.ink })));
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.34, 2.8, 4), matte(c.body));
+    tower.castShadow = true;
     tower.rotation.y = Math.PI / 4;
-    add(tower, 0, 1.5, 0);
-    add(box(1.6, 0.08, 0.08, c.ink, c.ink), 0, 2.6, 0);
-    add(box(1.1, 0.08, 0.08, c.ink, c.ink), 0, 2.1, 0);
+    add(tower, 0, 1.4, 0);
+    for (const [width, y] of [[1.5, 2.45], [1.0, 1.95]] as const) {
+      add(box(width, 0.06, 0.06, c.ink, 0.02), 0, y, 0);
+      for (const x of [-width / 2 + 0.06, width / 2 - 0.06]) add(box(0.05, 0.16, 0.05, c.ink, 0.02), x, y - 0.1, 0);
+    }
   }
   return group;
 }
@@ -114,23 +123,34 @@ export function EnergyFlow3D({ nodes, paused, onUnsupported }: { nodes: FlowNode
     el.appendChild(labels.domElement);
 
     const scene = new THREE.Scene();
-    scene.add(new THREE.AmbientLight(0xffffff, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-    sun.position.set(-3, 8, 5);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    scene.add(new THREE.HemisphereLight(0xffffff, c.ground, 1.5));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+    sun.position.set(-4, 9, 5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.radius = 6;
+    sun.shadow.bias = -0.0005;
+    Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 25 });
     scene.add(sun);
 
-    const ground = new THREE.Mesh(new THREE.BoxGeometry(10, 0.12, 10), new THREE.MeshLambertMaterial({ color: c.ground }));
-    ground.position.y = -0.06;
+    const ground = box(9.6, 0.14, 9.6, c.ground, 0.07);
+    ground.castShadow = false;
+    ground.position.y = -0.07;
     scene.add(ground);
-    const cabinet = box(1.3, 1.2, 0.9, c.body, c.ink);
-    cabinet.position.set(0, 0.6, 0);
+    const cabinet = box(1.1, 1.0, 0.7, c.body, 0.06);
+    cabinet.position.set(0, 0.5, 0);
     scene.add(cabinet);
+    const indicator = box(0.5, 0.05, 0.02, c.active, 0.01);
+    indicator.position.set(0, 0.78, 0.36);
+    scene.add(indicator);
     const cabinetLabel = document.createElement("div");
     cabinetLabel.className = "flow3d-label bus";
     cabinetLabel.textContent = t("ตู้จ่ายไฟ AC");
     const cabinetTag = new CSS2DObject(cabinetLabel);
     cabinetTag.center.set(0.5, 1);
-    cabinetTag.position.set(0, 1.3, 0);
+    cabinetTag.position.set(0, 1.15, 0);
     scene.add(cabinetTag);
 
     // One marker set per active cable; each walks its path toward where power goes.
@@ -144,7 +164,7 @@ export function EnergyFlow3D({ nodes, paused, onUnsupported }: { nodes: FlowNode
       tag.position.set(place.at.x, place.labelY, place.at.z);
       scene.add(tag);
 
-      const points = (node.toBus ? place.path : [...place.path].reverse()).map(([x, z]) => new THREE.Vector3(x, 0.08, z));
+      const points = (node.toBus ? place.path : [...place.path].reverse()).map(([x, z]) => new THREE.Vector3(x, 0.05, z));
       const curve = new THREE.CurvePath<THREE.Vector3>();
       for (let i = 1; i < points.length; i++) curve.add(new THREE.LineCurve3(points[i - 1], points[i]));
       const color = node.state === "active" ? c.active : node.state === "idle" ? c.idle : c.offline;
@@ -154,18 +174,25 @@ export function EnergyFlow3D({ nodes, paused, onUnsupported }: { nodes: FlowNode
         scene.add(line);
         continue;
       }
-      for (const segment of curve.curves) {
-        scene.add(new THREE.Mesh(new THREE.TubeGeometry(segment as THREE.LineCurve3, 1, 0.07, 8), new THREE.MeshLambertMaterial({ color })));
+      const cable = matte(color);
+      for (const segment of curve.curves) scene.add(new THREE.Mesh(new THREE.TubeGeometry(segment as THREE.LineCurve3, 1, 0.045, 10), cable));
+      // Round joints so the bends read as one continuous cable.
+      for (const point of points.slice(1, -1)) {
+        const joint = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), cable);
+        joint.position.copy(point);
+        scene.add(joint);
       }
       if (node.state !== "active") continue;
-      // Static arrowhead mid-way on the last leg, so direction reads without motion.
+      // Small arrowhead mid-way on the last leg, so direction reads without motion.
       const last = curve.curves[curve.curves.length - 1] as THREE.LineCurve3;
-      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.45, 12), new THREE.MeshLambertMaterial({ color }));
+      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.3, 16), cable);
       arrow.position.copy(last.getPoint(0.5));
       arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), last.v2.clone().sub(last.v1).normalize());
       scene.add(arrow);
+      const dotGeometry = new THREE.SphereGeometry(0.075, 12, 8);
+      const dotMaterial = new THREE.MeshBasicMaterial({ color: c.body });
       const dots = [0, 1, 2].map(() => {
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), new THREE.MeshBasicMaterial({ color: c.body }));
+        const dot = new THREE.Mesh(dotGeometry, dotMaterial);
         scene.add(dot);
         return dot;
       });
