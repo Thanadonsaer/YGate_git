@@ -33,6 +33,8 @@ function Tooltip({ children }: { children: React.ReactNode }) {
       <PrimeTooltip
         target={"." + target}
         position="bottom"
+        // Focus too, so keyboard and touch users can read it (genesis-DESIGN.md: Tooltips).
+        event="both"
         showDelay={120}
         pt={{
           root: { className: "absolute z-50 max-w-72" },

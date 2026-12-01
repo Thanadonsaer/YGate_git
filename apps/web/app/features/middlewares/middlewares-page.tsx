@@ -215,7 +215,7 @@ export function MiddlewaresPage({ defaultOrganizationId }: { defaultOrganization
           </section>}
           {batchJob && <section className="mb-3 rounded-[var(--radius-md)] border border-line bg-surface p-3 text-xs">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><strong>Batch {batchJob.action === "stage" ? "Send to middleware" : "Apply"}: {batchJob.status === "running" ? t("กำลังทำงาน") : batchJob.status === "succeeded" ? t("สำเร็จ") : t("เสร็จแล้ว — มีบางเครื่องไม่สำเร็จ")}</strong><span>{batchJob.status === "running" ? (() => { const remaining = batchJob.action === "stage" ? estimateDownloadRemainingMs(Object.values(batchJob.items)) : estimateRemainingMs(Object.values(batchJob.items)); return remaining === null ? t("กำลังประเมินเวลาที่เหลือ...") : t("เหลือประมาณ {0}", [formatElapsed(remaining)]); })() : batchJob.durationMs ? t("ใช้เวลารวม {0}", [formatElapsed(batchJob.durationMs)]) : "-"}</span></div>
-            <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{Object.values(batchJob.items).map((item) => <div key={item.middlewareId} className="flex items-center justify-between gap-2 rounded border border-line px-2 py-1"><span className="truncate">{gateways.find((g) => g.id === item.middlewareId)?.name || item.middlewareId}</span><span className={item.status === "failed" ? "text-red-600" : "text-ink-soft"}>{middlewareItemProgress(item)}</span></div>)}</div>
+            <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{Object.values(batchJob.items).map((item) => <div key={item.middlewareId} className="flex items-center justify-between gap-2 rounded border border-line px-2 py-1"><span className="truncate">{gateways.find((g) => g.id === item.middlewareId)?.name || item.middlewareId}</span><span className={item.status === "failed" ? "text-danger-ink" : item.status === "succeeded" ? "text-success-ink" : "text-ink-soft"}>{middlewareItemProgress(item)}</span></div>)}</div>
           </section>}
           <DataTable key={`${selectionMode}:${selectedIds.join(",")}`} value={filteredGateways} dataKey="id" aria-label="Middleware Gateways" emptyMessage={<div className="table-state">{gateways.length === 0 ? t("ยังไม่มี Middleware Gateway") : t("ไม่พบ Middleware ที่ค้นหา")}</div>}>
             {selectionMode && <TableColumn header={<Checkbox checked={filteredGateways.length > 0 && filteredGateways.every((g) => selectedIds.includes(g.id))} onChange={(checked) => setSelectedIds(checked ? filteredGateways.map((g) => g.id) : [])} />} body={(row: MiddlewareGateway) => <Checkbox checked={selectedIds.includes(row.id)} onChange={() => toggleSelected(row.id)} />} />}
@@ -229,9 +229,9 @@ export function MiddlewaresPage({ defaultOrganizationId }: { defaultOrganization
               <div className="grid min-w-0 gap-1"><span className="truncate">{row.keyPrefix}...</span><small className="truncate text-[11px] text-ink-soft">{t("ไม่แสดง secret หลังสร้าง")}</small></div>
             )} />
             <TableColumn field="autoOnboard" header="Auto onboard" sortable body={(row: MiddlewareGateway) => <StatusTag tone={row.autoOnboard ? "active" : "revoked"}>{row.autoOnboard ? t("เปิด") : t("ปิด")}</StatusTag>} />
-            <TableColumn field="isOnline" header={t("เชื่อมต่อ")} sortable body={(row: MiddlewareGateway) => <StatusTag tone={row.isOnline ? "active" : "revoked"}>{row.isOnline ? "Online" : "Offline"}</StatusTag>} />
+            <TableColumn field="isOnline" header={t("เชื่อมต่อ")} sortable body={(row: MiddlewareGateway) => <StatusTag tone={row.isOnline ? "online" : "offline"}>{row.isOnline ? "Online" : "Offline"}</StatusTag>} />
             <TableColumn field="configVersion" header="Config version" sortable body={(row: MiddlewareGateway) => (
-              <div className="grid min-w-0 gap-1"><span>v{row.configAppliedVersion} / v{row.configVersion}</span><small className="text-[11px] text-ink-soft">{row.configAppliedVersion < row.configVersion ? t("รอ push ไป gateway") : t("อัปเดตล่าสุดแล้ว")}</small></div>
+              <div className="grid min-w-0 gap-1"><span>v{row.configAppliedVersion} / v{row.configVersion}</span><small className={`text-[11px] ${row.configAppliedVersion < row.configVersion ? "font-semibold text-warning-ink" : "text-ink-soft"}`}>{row.configAppliedVersion < row.configVersion ? t("รอ push ไป gateway") : t("อัปเดตล่าสุดแล้ว")}</small></div>
             )} />
             <TableColumn field="isActive" header={t("สถานะ")} sortable body={(row: MiddlewareGateway) => <StatusTag tone={row.isActive ? "active" : "revoked"}>{row.isActive ? t("ใช้งาน") : t("ปิดใช้งาน")}</StatusTag>} />
             <TableColumn header={t("คำสั่ง")} body={(row: MiddlewareGateway) => (
@@ -824,9 +824,9 @@ function MiddlewareConfigEditor({ gateway, onBack, canManageGateway, canManagePl
       {loading && <div className="table-state">{t("กำลังโหลดข้อมูล")}</div>}
 
       <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[var(--radius-md)] border border-line bg-surface px-4 py-3 text-sm">
-        <StatusTag tone={liveGateway.isOnline ? "active" : "revoked"}>{liveGateway.isOnline ? "Online" : "Offline"}</StatusTag>
+        <StatusTag tone={liveGateway.isOnline ? "online" : "offline"}>{liveGateway.isOnline ? "Online" : "Offline"}</StatusTag>
         <span className="text-ink-soft">Config <strong className="text-ink">v{liveGateway.configAppliedVersion}</strong> / <strong className="text-ink">v{liveGateway.configVersion}</strong></span>
-        <StatusTag tone={liveGateway.configAppliedVersion < liveGateway.configVersion ? "revoked" : "active"}>
+        <StatusTag tone={liveGateway.configAppliedVersion < liveGateway.configVersion ? "degraded" : "active"}>
           {liveGateway.configAppliedVersion < liveGateway.configVersion ? t("รอ push") : t("อัปเดตล่าสุดแล้ว")}
         </StatusTag>
         <span className="text-ink-soft">Software <strong className="text-ink">{liveGateway.softwareVersion || t("ไม่ทราบ")}</strong></span>

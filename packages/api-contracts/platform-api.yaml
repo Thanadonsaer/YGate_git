@@ -3732,6 +3732,58 @@ paths:
           description: Authentication required
         "403":
           description: Caller lacks device:read
+  /api/v1/energy/analysis:
+    get:
+      operationId: getEnergyAnalysis
+      summary: Hourly energy and per-inverter totals from telemetry.device_hourly for the Analytics page
+      description: >-
+        Covers every readable active plant, or only `plants` / `devices` when given. Only devices with an
+        energy register role (AC_POWER, DAILY_YIELD, TOTAL_YIELD) are listed. Daylight is local 06:00-17:59;
+        availability = okHours / daylightHours. peakKwh uses the Thai TOU peak (Mon-Fri 09:00-22:00 local).
+      security:
+        - cookieAuth: []
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time }, description: Exclusive; at most 800 days after from }
+        - { name: tz, in: query, required: false, schema: { type: string, default: Asia/Bangkok } }
+        - { name: plants, in: query, required: false, schema: { type: string }, description: Comma-separated plant ids }
+        - { name: devices, in: query, required: false, schema: { type: string }, description: Comma-separated device ids }
+      responses:
+        "200":
+          description: Energy analysis
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  from: { type: string, format: date-time }
+                  to: { type: string, format: date-time }
+                  timezone: { type: string }
+                  generatedAt: { type: string, format: date-time }
+                  daylightHours: { type: integer, description: Elapsed daylight hours in [from, min(to, now)) }
+                  hours:
+                    type: array
+                    description: "[unix seconds of the hour start, kWh summed over the scope]; hours without rollup rows are omitted"
+                    items: { type: array, items: { type: number }, minItems: 2, maxItems: 2 }
+                  devices:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        deviceId: { type: string }
+                        plantId: { type: string }
+                        name: { type: string }
+                        ratedKw: { type: number, nullable: true, description: RATED_POWER role, latest reading }
+                        energyKwh: { type: number }
+                        peakKwh: { type: number }
+                        dataHours: { type: integer, description: Daylight hours with at least one sample }
+                        okHours: { type: integer, description: Daylight hours with samples and no fault sample }
+        "400":
+          description: Bad range, timezone or id
+        "401":
+          description: Authentication required
+        "403":
+          description: Caller lacks device:read
   /api/v1/health-signals:
     get:
       operationId: getHealthSignals
