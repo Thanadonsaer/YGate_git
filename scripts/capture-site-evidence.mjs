@@ -36,7 +36,9 @@ await page.goto(base);
 await page.locator('input[autocomplete="username"]').fill(user);
 await page.locator('input[autocomplete="current-password"]').fill(password);
 await page.locator('input[autocomplete="current-password"]').press("Enter");
-await page.waitForLoadState("networkidle");
+// The app keeps a live connection open, so "networkidle" never comes: wait
+// for the login form to go away instead.
+await page.locator('input[autocomplete="current-password"]').waitFor({ state: "detached", timeout: 30000 });
 
 const response = await context.request.get(`${api}/api/v1/plants`);
 if (!response.ok()) {
@@ -48,14 +50,14 @@ for (const plant of plants) {
   const date = dates[norm(plant.name)] ?? dates[norm(plant.code)] ?? "";
   const file = path.join(outDir, plant.name.replace(/[^\w.-]+/g, "_"));
   await page.goto(`${base}/sites/${plant.id}${date ? `?evidence=${date}` : ""}`);
-  const card = page.locator("section", { has: page.locator("#dh-title") });
+  const card = page.locator('section[aria-labelledby="dh-title"]');
   try {
     await card.locator(".dh-calendar").waitFor({ timeout: 30000 });
   } catch {
     console.warn(`skip ${plant.name}: history card did not load`);
     continue;
   }
-  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(2000); // let the other dashboard cards finish loading
   await page.screenshot({ path: `${file}.png`, fullPage: true });
   await card.screenshot({ path: `${file}-history.png` });
   console.log(`${plant.name}${date ? ` @ ${date}` : ""} -> ${file}.png`);
