@@ -237,12 +237,19 @@ func defaultScadaTemplate(plantName, timezone string, flow EnergyFlowConfig, dev
 	}
 
 	// Inverter cards: symbol, AC power (gauge when rated power is known),
-	// today's yield. Three cards per row.
-	if len(inverters) > 0 {
-		const cardWidth, cardHeight, perRow = 420.0, 230.0, 3
-		rows := (len(inverters) + perRow - 1) / perRow
-		add("section", 20, y, 1260, 50+float64(rows)*cardHeight, ScadaNodeData{Label: "Inverters"})
-		for i, device := range inverters {
+	// today's yield. Three cards per row, at most 8 rows per section: the
+	// validator caps a node at 2000px, and one section too tall for it used
+	// to send the whole template to the blank fallback on large plants.
+	const cardWidth, cardHeight, perRow, blockRows = 420.0, 230.0, 3, 8
+	for start := 0; start < len(inverters); start += perRow * blockRows {
+		block := inverters[start:min(start+perRow*blockRows, len(inverters))]
+		rows := (len(block) + perRow - 1) / perRow
+		label := "Inverters"
+		if len(inverters) > perRow*blockRows {
+			label = fmt.Sprintf("Inverters %d-%d", start+1, start+len(block))
+		}
+		add("section", 20, y, 1260, 50+float64(rows)*cardHeight, ScadaNodeData{Label: label})
+		for i, device := range block {
 			x, top := 40+float64(i%perRow)*cardWidth, y+50+float64(i/perRow)*cardHeight
 			symbol := add("equipment", x, top+20, 0, 0, ScadaNodeData{Label: scadaLabel(device.Name, "Inverter"), EquipmentKind: "inverter"})
 			power := ScadaNodeData{Label: "AC power", Binding: device.Power, DisplayType: "text"}
