@@ -24,6 +24,8 @@ const (
 	maxScadaNodes  = 300
 	maxScadaEdges  = 500
 	maxScadaDesign = 512 << 10
+	// kpi and health nodes aggregate a whole plant's inverters.
+	maxScadaAggregateItems = 100
 )
 
 var (
@@ -224,6 +226,14 @@ func ValidateScadaDesign(design ScadaDesign) error {
 			}
 		case "table", "alarms":
 			if len(node.Data.Items) < 1 || len(node.Data.Items) > 20 {
+				return ErrInvalid
+			}
+		case "kpi", "health":
+			if len(node.Data.Items) < 1 || len(node.Data.Items) > maxScadaAggregateItems {
+				return ErrInvalid
+			}
+		case "inverter-card":
+			if node.Data.Binding == nil || len(node.Data.Items) > 1 || !validScadaRange(node.Data.MinValue, node.Data.MaxValue) {
 				return ErrInvalid
 			}
 		case "device-summary":

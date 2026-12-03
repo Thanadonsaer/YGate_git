@@ -161,7 +161,7 @@ export type ScadaDataItem = {
   maxAlarm?: number;
 };
 
-export type ScadaNodeType = "equipment" | "metric" | "label" | "shape" | "section" | "group" | "led" | "clock" | "image" | "table" | "alarms" | "ticker" | "device-summary";
+export type ScadaNodeType = "equipment" | "metric" | "label" | "shape" | "section" | "group" | "led" | "clock" | "image" | "table" | "alarms" | "ticker" | "device-summary" | "kpi" | "health" | "inverter-card";
 
 export type ScadaNodeData = {
   label: string;
