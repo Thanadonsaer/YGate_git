@@ -61,6 +61,8 @@ import {
   Undo2,
   Workflow,
   Zap,
+  Check,
+  X as XIcon,
 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
@@ -141,6 +143,9 @@ const nodeTypes = {
   alarms: AlarmListNode,
   ticker: TextTickerNode,
   "device-summary": DeviceSummaryNode,
+  kpi: KpiNode,
+  health: HealthNode,
+  "inverter-card": InverterCardNode,
 } satisfies NodeTypes;
 
 const paletteEntries: Array<{ type: ScadaNodeType; title: string; description: string; icon: typeof Zap; requiresDevice?: boolean }> = [
@@ -702,6 +707,9 @@ export function ScadaCanvas({ screenId, design, editable, devices, latestByDevic
       alarms: { label: "Threshold alarms", items: [{ label: "Active power", binding: binding!, minAlarm: 0, maxAlarm: 100 }] },
       ticker: { label: "Message", text: "Plant operating normally" },
       "device-summary": { label: "Device parameters", deviceId: devices[0]?.id },
+      kpi: { label: "Total", items: [{ label: "Point 1", binding: binding! }] },
+      health: { label: "Status", items: [{ label: "Point 1", binding: binding! }] },
+      "inverter-card": { label: devices[0]?.name || "Inverter", binding },
     };
     const defaultSize: { width?: number; height?: number } = type === "section" ? { width: 360, height: 220 } : type === "image" ? { width: 260, height: 160 } : type === "device-summary" ? { width: 300, height: 240 } : type === "table" || type === "alarms" ? { width: 280, height: 180 } : type === "shape" ? { width: 140, height: 90 } : {};
     const dimensions = options.size ?? defaultSize;
@@ -1214,8 +1222,8 @@ function ScadaInspector({ selected, devices, latestByDevice, catalogs, versions,
   if (!selected) return <aside className="scada-inspector"><header><History size={17} /><div><strong>Published history</strong><small>{t("เลือก Node เพื่อแก้ไขคุณสมบัติ")}</small></div></header><VersionHistory versions={versions} canPublish={canPublish} onRollback={onRollback} /></aside>;
   const data = selected.data;
   const update = (patch: Partial<ScadaNodeData>) => onUpdate({ ...data, ...patch });
-  const bound = selected.type === "metric" || selected.type === "led";
-  const listed = selected.type === "table" || selected.type === "alarms";
+  const bound = selected.type === "metric" || selected.type === "led" || selected.type === "inverter-card";
+  const listed = selected.type === "table" || selected.type === "alarms" || selected.type === "kpi" || selected.type === "health";
   const deviceOnly = selected.type === "device-summary";
   return <aside className="scada-inspector">
     <header><Pencil size={17} /><div><strong>Node properties</strong><Tooltip><TooltipTrigger asChild><small className="cursor-help underline decoration-dotted">{selected.type} · {selected.id.slice(0, 12)}</small></TooltipTrigger><TooltipContent>Node type: {selected.type}<br />Full ID: {selected.id}</TooltipContent></Tooltip></div></header>
@@ -1224,6 +1232,7 @@ function ScadaInspector({ selected, devices, latestByDevice, catalogs, versions,
     {bound && <BindingEditor binding={data.binding} devices={devices} latestByDevice={latestByDevice} catalogs={catalogs} onChange={(binding) => update({ binding })} />}
     {deviceOnly && <label>Device<Select value={data.deviceId || ""} onValueChange={(value) => update({ deviceId: value })}><SelectTrigger aria-label="Device"><SelectValue /></SelectTrigger><SelectContent>{devices.map((device) => <SelectItem key={device.id} value={device.id}>{device.name}</SelectItem>)}</SelectContent></Select></label>}
     {selected.type === "metric" && <><label>Display<Select value={data.displayType || "text"} onValueChange={(value) => update({ displayType: value as ScadaNodeData["displayType"] })}><SelectTrigger aria-label="Display"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="text">Text</SelectItem><SelectItem value="gauge">Gauge</SelectItem><SelectItem value="progress">Progress</SelectItem><SelectItem value="tank">Tank</SelectItem></SelectContent></Select></label><div className="inspector-grid"><NumberField label="Minimum" value={data.minValue} onChange={(minValue) => update({ minValue })} /><NumberField label="Maximum" value={data.maxValue} onChange={(maxValue) => update({ maxValue })} /></div></>}
+    {selected.type === "inverter-card" && <NumberField label="Rated power (bar 100%)" value={data.maxValue} onChange={(maxValue) => update({ maxValue, minValue: maxValue == null ? undefined : 0 })} />}
     {selected.type === "led" && <NumberField label="On when value equals" value={data.onValue} onChange={(onValue) => update({ onValue })} />}
     {selected.type === "shape" && <label>Shape<Select value={data.shapeKind || "rectangle"} onValueChange={(value) => update({ shapeKind: value as ScadaNodeData["shapeKind"] })}><SelectTrigger aria-label="Shape"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="rectangle">Rectangle</SelectItem><SelectItem value="circle">Circle</SelectItem><SelectItem value="triangle">Triangle</SelectItem><SelectItem value="diamond">Diamond</SelectItem><SelectItem value="hexagon">Hexagon</SelectItem></SelectContent></Select></label>}
     {selected.type === "clock" && <label>Timezone<Select value={data.timezone || "Asia/Bangkok"} onValueChange={(value) => update({ timezone: value })}><SelectTrigger aria-label="Timezone"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Asia/Bangkok">Asia/Bangkok</SelectItem><SelectItem value="UTC">UTC</SelectItem><SelectItem value="Asia/Singapore">Asia/Singapore</SelectItem><SelectItem value="Asia/Tokyo">Asia/Tokyo</SelectItem></SelectContent></Select></label>}
@@ -1434,6 +1443,68 @@ function TextTickerNode({ data, selected }: NodeProps<FlowNode>) {
     {data.editing
       ? <InlineTextEdit className="w-full rounded-[var(--radius-sm)] border border-focus bg-surface px-1.5 py-1 text-xs text-ink outline-none" value={data.text || ""} onCommit={(value) => data.onEditCommit?.({ text: value })} onCancel={() => data.onEditCancel?.()} />
       : <span>{reading ? (reading.missing ? "No data" : `${reading.formatted} ${data.binding?.unit}`) : data.text || "—"}</span>}
+  </div>;
+}
+
+// A reading older than this counts as stale. ponytail: fixed 10 min, the Site
+// Dashboard default; read the plant's staleAfterSeconds if sites need their own.
+const STALE_AFTER_MS = 10 * 60 * 1000;
+type PointStatus = "ok" | "stale" | "off";
+function pointStatus(reading: BindingReading, now = Date.now()): PointStatus {
+  if (reading.missing || !reading.observedAt) return "off";
+  return now - Date.parse(reading.observedAt) > STALE_AFTER_MS ? "stale" : "ok";
+}
+const statusText: Record<PointStatus, string> = { ok: "Normal", stale: "Stale", off: "Offline" };
+function StatusChip({ status, text = statusText[status] }: { status: PointStatus; text?: string }) {
+  const Icon = status === "ok" ? Check : status === "stale" ? Clock3 : XIcon;
+  return <span className={`scada-chip ${status}`}><Icon size={12} aria-hidden="true" />{text}</span>;
+}
+function bindingUnit(data: RuntimeScadaNodeData, binding?: ScadaNodeData["binding"]) {
+  return binding ? pointMeta(data.catalogs?.[binding.deviceId] || {}, binding.pointKey).unit || binding.unit : "";
+}
+
+// Plant total of one quantity (AC power, today's yield...). Sums every point
+// that has data; the footer says how many are current. ponytail: assumes all
+// points share the first point's unit -- the template only groups one role.
+function KpiNode({ data, selected }: NodeProps<FlowNode>) {
+  const now = Date.now();
+  const readings = (data.items || []).map((item) => readBinding(data, item.binding));
+  const live = readings.filter((reading) => !reading.missing);
+  const first = data.items?.[0]?.binding;
+  const decimals = first ? pointMeta(data.catalogs?.[first.deviceId] || {}, first.pointKey).decimals ?? first.decimals : 1;
+  const fresh = readings.filter((reading) => pointStatus(reading, now) === "ok").length;
+  const total = live.reduce((sum, reading) => sum + (reading.value ?? 0), 0);
+  return <div className={nodeClass("kpi", selected)}><NodeHandles selected={selected} />
+    <span className="kpi-label">{data.label}</span>
+    <strong className="kpi-value">{live.length ? formatPoint(total, decimals) : "—"}<em>{bindingUnit(data, first)}</em></strong>
+    <small>{readings.length > 1 ? `${fresh} of ${readings.length} reporting` : fresh ? "Current" : live.length ? "Stale" : "No data"}</small>
+  </div>;
+}
+
+// Count of points by data freshness: normal, stale, offline.
+function HealthNode({ data, selected }: NodeProps<FlowNode>) {
+  const now = Date.now();
+  const counts: Record<PointStatus, number> = { ok: 0, stale: 0, off: 0 };
+  for (const item of data.items || []) counts[pointStatus(readBinding(data, item.binding), now)]++;
+  return <div className={nodeClass("health", selected)} aria-label={data.label}><NodeHandles selected={selected} />
+    {(["ok", "stale", "off"] as const).map((status) => <StatusChip key={status} status={status} text={`${counts[status]} ${statusText[status].toLowerCase()}`} />)}
+  </div>;
+}
+
+// One inverter: AC power, share of rated power (maxValue), today's yield (items[0]).
+function InverterCardNode({ data, selected }: NodeProps<FlowNode>) {
+  const reading = readBinding(data, data.binding);
+  const status = pointStatus(reading);
+  const rated = data.maxValue;
+  const percent = rated && !reading.missing ? Math.max(0, Math.min(100, Math.round(((reading.value ?? 0) / rated) * 100))) : undefined;
+  const yieldItem = data.items?.[0];
+  const today = yieldItem ? readBinding(data, yieldItem.binding) : undefined;
+  const unit = bindingUnit(data, data.binding);
+  return <div className={nodeClass(`inverter-card ${status}`, selected)}><NodeHandles selected={selected} />
+    <strong className="card-name" title={data.label}>{data.label}</strong>
+    <div className="card-row"><span className="kpi-value">{reading.missing ? "—" : reading.formatted}<em>{unit}</em></span><StatusChip status={status} /></div>
+    {rated != null && <div className="card-bar" role="img" aria-label={`${percent ?? 0}% of rated power`}><i style={{ width: `${percent ?? 0}%` }} /></div>}
+    <div className="card-foot"><span>{status === "off" ? "No data" : percent != null ? `${percent}% of ${formatPoint(rated, 0)} ${unit}` : ""}</span><span>{today && !today.missing ? `${today.formatted} ${bindingUnit(data, yieldItem?.binding)} today` : ""}</span></div>
   </div>;
 }
 

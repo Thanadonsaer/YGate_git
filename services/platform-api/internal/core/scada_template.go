@@ -12,16 +12,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// ScadaTemplateDefault seeds a new screen from the plant's own data: the
-// energy-flow topology from the Site Dashboard, one card per device with an
-// AC_POWER register role, and a parameter list for every other device.
+// ScadaTemplateDefault seeds a new screen from the plant's own data: plant
+// KPIs (inverter totals, grid and load from the Site Dashboard energy flow)
+// and one card per device with an AC_POWER register role.
 const ScadaTemplateDefault = "default"
 
-// Node budget: 3 nodes per inverter card, 1 per other device, the rest is
-// header + energy flow. Stays well under maxScadaNodes.
+// One node per inverter (12 rows of 6 keeps the section under the 2000px
+// node limit); KPI and health nodes list at most scadaTemplateMaxItems points.
 const (
-	scadaTemplateMaxInverters = 60
+	scadaTemplateMaxInverters = 72
 	scadaTemplateMaxOthers    = 24
+	scadaTemplateMaxItems     = maxScadaAggregateItems
 )
 
 type scadaTemplateDevice struct {
@@ -116,117 +117,28 @@ ORDER BY d.name, d.id, k.role`, organizationID, plantID)
 	return design, nil
 }
 
-// defaultScadaTemplate lays the screen out top to bottom: title and clock,
-// energy flow, inverter cards, other devices. Pure, so it is unit tested.
+// defaultScadaTemplate lays the screen out on a 1600px-wide canvas (layout A
+// of apps/web/prototypes/scada-template.prototype.html): title, plant health
+// and clock; a KPI row; one card per inverter in a fixed 6-column grid, so
+// more inverters only add rows and no two nodes can overlap. Plants with no
+// AC_POWER role mapped get each device's parameter list instead. Pure, so it
+// is unit tested.
 func defaultScadaTemplate(plantName, timezone string, flow EnergyFlowConfig, devices []scadaTemplateDevice) ScadaDesign {
+	const width, pad, gap = 1600.0, 40.0, 16.0
+	const inner = width - 2*pad
 	design := DefaultScadaDesign()
 	design.Viewport.Zoom = .8
-	add := func(kind string, x, y, width, height float64, data ScadaNodeData) string {
-		id := fmt.Sprintf("tpl-%s-%d", kind, len(design.Nodes)+1)
-		node := ScadaNode{ID: id, Type: kind, Position: ScadaPosition{X: x, Y: y}, Width: width, Height: height, Data: data}
+	add := func(kind string, x, y, w, h float64, data ScadaNodeData) {
+		node := ScadaNode{ID: fmt.Sprintf("tpl-%s-%d", kind, len(design.Nodes)+1), Type: kind, Position: ScadaPosition{X: x, Y: y}, Width: w, Height: h, Data: data}
 		if kind == "section" {
 			node.ZIndex = -1
 		}
 		design.Nodes = append(design.Nodes, node)
-		return id
-	}
-	link := func(source, target string) {
-		design.Edges = append(design.Edges, ScadaEdge{ID: fmt.Sprintf("tpl-edge-%d", len(design.Edges)+1), Source: source, Target: target, Type: "smoothstep"})
 	}
 	byID := map[string]scadaTemplateDevice{}
 	for _, device := range devices {
 		byID[device.ID] = device
 	}
-
-	titleSize := 26.0
-	add("label", 40, 10, 0, 0, ScadaNodeData{Label: scadaLabel(plantName, "SCADA"), FontSize: &titleSize, FontWeight: "bold"})
-	if _, err := time.LoadLocation(timezone); err != nil || timezone == "" {
-		timezone = "Asia/Bangkok"
-	}
-	add("clock", 1080, 10, 0, 0, ScadaNodeData{Label: "Plant time", Timezone: timezone})
-	y := 90.0
-
-	// Energy flow: one column per installed part, values under the symbol.
-	// Only bindings to active plant devices are kept, so a stale flow config
-	// cannot make the new screen fail binding validation on save.
-	items := func(bindings []EnergyFlowBinding, fallback string) []ScadaDataItem {
-		var out []ScadaDataItem
-		for _, binding := range bindings {
-			device, ok := byID[binding.DeviceID]
-			if !ok || binding.PointKey == "" || len(out) == 20 {
-				continue
-			}
-			out = append(out, ScadaDataItem{Label: scadaLabel(device.Name, fallback), Binding: ScadaTelemetryBinding{DeviceID: binding.DeviceID, PointKey: binding.PointKey, Decimals: 1}})
-		}
-		return out
-	}
-	single := func(binding *EnergyFlowBinding, label string) []ScadaDataItem {
-		if binding == nil {
-			return nil
-		}
-		out := items([]EnergyFlowBinding{*binding}, label)
-		for i := range out {
-			out[i].Label = label
-		}
-		return out
-	}
-	type flowColumn struct {
-		label, kind string
-		items       []ScadaDataItem
-	}
-	ess := append(append(single(flow.ESSPower, "ESS power"), single(flow.ESSSoc, "State of charge")...), single(flow.ESSStored, "Stored energy")...)
-	var columns []flowColumn
-	for _, column := range []flowColumn{
-		{"Solar PV", "solar-panel", items(flow.PV, "PV")},
-		{"Battery (ESS)", "inverter", ess},
-		{"Load", "meter", items(flow.Load, "Load")},
-		{"Grid", "grid", single(flow.Grid, "Grid power")},
-	} {
-		if len(column.items) > 0 {
-			columns = append(columns, column)
-		}
-	}
-	if len(columns) > 0 {
-		tallest := 0
-		for _, column := range columns {
-			tallest = max(tallest, len(column.items))
-		}
-		valuesHeight := 110.0
-		if tallest > 1 {
-			valuesHeight = 70 + 32*float64(tallest)
-		}
-		add("section", 20, y, 1260, 140+valuesHeight, ScadaNodeData{Label: "Energy flow"})
-		symbols := make([]string, len(columns))
-		for i, column := range columns {
-			x := 60 + float64(i)*300
-			symbols[i] = add("equipment", x, y+40, 0, 0, ScadaNodeData{Label: column.label, EquipmentKind: column.kind})
-			if len(column.items) == 1 {
-				binding := column.items[0].Binding
-				data := ScadaNodeData{Label: column.items[0].Label, Binding: &binding, DisplayType: "text"}
-				if column.items[0].Label == "State of charge" {
-					minimum, maximum := 0.0, 100.0
-					data.DisplayType, data.MinValue, data.MaxValue = "progress", &minimum, &maximum
-				}
-				add("metric", x, y+140, 0, 0, data)
-			} else {
-				add("table", x, y+140, 260, valuesHeight-20, ScadaNodeData{Label: column.label, Items: column.items})
-			}
-		}
-		// Everything feeds the load bus; without a load meter, the grid.
-		hub := -1
-		for i, column := range columns {
-			if column.kind == "meter" || hub == -1 && column.kind == "grid" {
-				hub = i
-			}
-		}
-		for i := range columns {
-			if hub != -1 && i != hub {
-				link(symbols[i], symbols[hub])
-			}
-		}
-		y += 140 + valuesHeight + 30
-	}
-
 	var inverters, others []scadaTemplateDevice
 	for _, device := range devices {
 		if device.Power != nil && len(inverters) < scadaTemplateMaxInverters {
@@ -235,44 +147,92 @@ func defaultScadaTemplate(plantName, timezone string, flow EnergyFlowConfig, dev
 			others = append(others, device)
 		}
 	}
+	itemsOf := func(pick func(scadaTemplateDevice) *ScadaTelemetryBinding) []ScadaDataItem {
+		var out []ScadaDataItem
+		for _, device := range inverters {
+			if binding := pick(device); binding != nil {
+				out = append(out, ScadaDataItem{Label: scadaLabel(device.Name, "Inverter"), Binding: *binding})
+			}
+		}
+		return out
+	}
+	// Energy-flow meters, kept only when they point at an active plant device.
+	flowItems := func(bindings []EnergyFlowBinding, fallback string) []ScadaDataItem {
+		var out []ScadaDataItem
+		for _, binding := range bindings {
+			if device, ok := byID[binding.DeviceID]; ok && binding.PointKey != "" && len(out) < scadaTemplateMaxItems {
+				out = append(out, ScadaDataItem{Label: scadaLabel(device.Name, fallback), Binding: ScadaTelemetryBinding{DeviceID: binding.DeviceID, PointKey: binding.PointKey, Decimals: 1}})
+			}
+		}
+		return out
+	}
+	power := itemsOf(func(d scadaTemplateDevice) *ScadaTelemetryBinding { return d.Power })
 
-	// Inverter cards: symbol, AC power (gauge when rated power is known),
-	// today's yield. Three cards per row, at most 8 rows per section: the
-	// validator caps a node at 2000px, and one section too tall for it used
-	// to send the whole template to the blank fallback on large plants.
-	const cardWidth, cardHeight, perRow, blockRows = 420.0, 230.0, 3, 8
-	for start := 0; start < len(inverters); start += perRow * blockRows {
-		block := inverters[start:min(start+perRow*blockRows, len(inverters))]
-		rows := (len(block) + perRow - 1) / perRow
-		label := "Inverters"
-		if len(inverters) > perRow*blockRows {
-			label = fmt.Sprintf("Inverters %d-%d", start+1, start+len(block))
-		}
-		add("section", 20, y, 1260, 50+float64(rows)*cardHeight, ScadaNodeData{Label: label})
-		for i, device := range block {
-			x, top := 40+float64(i%perRow)*cardWidth, y+50+float64(i/perRow)*cardHeight
-			symbol := add("equipment", x, top+20, 0, 0, ScadaNodeData{Label: scadaLabel(device.Name, "Inverter"), EquipmentKind: "inverter"})
-			power := ScadaNodeData{Label: "AC power", Binding: device.Power, DisplayType: "text"}
-			if device.PowerMax != nil && *device.PowerMax <= 1e15 {
-				minimum := 0.0
-				power.DisplayType, power.MinValue, power.MaxValue = "gauge", &minimum, device.PowerMax
+	titleSize := 32.0
+	add("label", pad, 40, 680, 56, ScadaNodeData{Label: scadaLabel(plantName, "SCADA"), FontSize: &titleSize, FontWeight: "bold"})
+	if len(power) > 0 {
+		add("health", 760, 52, 420, 32, ScadaNodeData{Label: "Inverter status", Items: power})
+	}
+	if _, err := time.LoadLocation(timezone); err != nil || timezone == "" {
+		timezone = "Asia/Bangkok"
+	}
+	add("clock", width-pad-220, 12, 220, 120, ScadaNodeData{Label: "Plant time", Timezone: timezone})
+	y := 148.0
+
+	type kpi struct {
+		label string
+		items []ScadaDataItem
+	}
+	var kpis []kpi
+	for _, k := range []kpi{
+		{"AC power now", power},
+		{"Today's yield", itemsOf(func(d scadaTemplateDevice) *ScadaTelemetryBinding { return d.DailyYield })},
+		{"Grid", func() []ScadaDataItem {
+			if flow.Grid == nil {
+				return nil
 			}
-			powerID := add("metric", x+170, top, 0, 0, power)
-			link(symbol, powerID)
-			if device.DailyYield != nil {
-				add("metric", x+170, top+100, 0, 0, ScadaNodeData{Label: "Daily yield", Binding: device.DailyYield, DisplayType: "text"})
-			}
+			return flowItems([]EnergyFlowBinding{*flow.Grid}, "Grid")
+		}()},
+		{"Load", flowItems(flow.Load, "Load")},
+	} {
+		if len(k.items) > 0 {
+			kpis = append(kpis, k)
 		}
-		y += 50 + float64(rows)*cardHeight + 30
+	}
+	if len(kpis) > 0 {
+		w := (inner - gap*float64(len(kpis)-1)) / float64(len(kpis))
+		for i, k := range kpis {
+			add("kpi", pad+float64(i)*(w+gap), y, w, 112, ScadaNodeData{Label: k.label, Items: k.items})
+		}
+		y += 112 + 24
 	}
 
-	// Meters, weather stations, anything else: the full parameter list.
+	if len(inverters) > 0 {
+		const cols, cardHeight = 6, 132.0
+		cardWidth := (inner - 40 - gap*(cols-1)) / cols
+		rows := (len(inverters) + cols - 1) / cols
+		add("section", pad, y, inner, 72+float64(rows)*cardHeight+float64(rows-1)*gap, ScadaNodeData{Label: fmt.Sprintf("Inverters · %d", len(inverters))})
+		for i, device := range inverters {
+			card := ScadaNodeData{Label: scadaLabel(device.Name, "Inverter"), Binding: device.Power}
+			if device.PowerMax != nil && *device.PowerMax <= 1e15 {
+				minimum := 0.0
+				card.MinValue, card.MaxValue = &minimum, device.PowerMax
+			}
+			if device.DailyYield != nil {
+				card.Items = []ScadaDataItem{{Label: "Today", Binding: *device.DailyYield}}
+			}
+			add("inverter-card", pad+20+float64(i%cols)*(cardWidth+gap), y+52+float64(i/cols)*(cardHeight+gap), cardWidth, cardHeight, card)
+		}
+		return design
+	}
+
+	// No AC_POWER role mapped yet: show what each device reports.
 	if len(others) > 0 {
-		const cellWidth, cellHeight, perRow = 310.0, 260.0, 4
+		const cellWidth, cellHeight, perRow = 370.0, 260.0, 4
 		rows := (len(others) + perRow - 1) / perRow
-		add("section", 20, y, 1260, 50+float64(rows)*cellHeight, ScadaNodeData{Label: "Other devices"})
+		add("section", pad, y, inner, 50+float64(rows)*cellHeight, ScadaNodeData{Label: "Devices"})
 		for i, device := range others {
-			add("device-summary", 40+float64(i%perRow)*cellWidth, y+50+float64(i/perRow)*cellHeight, 290, 240, ScadaNodeData{Label: scadaLabel(device.Name, "Device"), DeviceID: device.ID})
+			add("device-summary", pad+20+float64(i%perRow)*cellWidth, y+50+float64(i/perRow)*cellHeight, 350, 240, ScadaNodeData{Label: scadaLabel(device.Name, "Device"), DeviceID: device.ID})
 		}
 	}
 	return design

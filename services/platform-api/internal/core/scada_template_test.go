@@ -35,15 +35,26 @@ func TestDefaultScadaTemplate(t *testing.T) {
 			t.Fatal("binding to a device outside the plant kept")
 		}
 	}
-	// title, clock; flow: section + PV/Grid symbols + 2 values; inverters: section + 3; others: section + 1
-	want := map[string]int{"label": 1, "clock": 1, "section": 3, "equipment": 3, "metric": 4, "device-summary": 1}
+	// title, health, clock; KPIs: AC power, today's yield, grid; one card for the inverter
+	want := map[string]int{"label": 1, "health": 1, "clock": 1, "kpi": 3, "section": 1, "inverter-card": 1}
 	for kind, n := range want {
 		if count[kind] != n {
 			t.Fatalf("%s nodes = %d, want %d (all: %v)", kind, count[kind], n, count)
 		}
 	}
-	if len(design.Edges) != 2 {
-		t.Fatalf("edges = %d, want PV->Grid and inverter->power", len(design.Edges))
+	if len(design.Nodes) != 8 || len(design.Edges) != 0 {
+		t.Fatalf("nodes = %d edges = %d, want 8 and 0 (all: %v)", len(design.Nodes), len(design.Edges), count)
+	}
+	for _, node := range design.Nodes {
+		if node.Type == "inverter-card" && (node.Data.MaxValue == nil || *node.Data.MaxValue != rated || len(node.Data.Items) != 1) {
+			t.Fatalf("inverter card lost rated power or daily yield: %+v", node.Data)
+		}
+	}
+
+	// No AC_POWER role mapped: fall back to each device's parameter list.
+	plain := defaultScadaTemplate("Site B", "Asia/Bangkok", defaultEnergyFlowConfig(), []scadaTemplateDevice{{ID: meter, Name: "Main meter"}})
+	if err := ValidateScadaDesign(plain); err != nil || plain.Nodes[len(plain.Nodes)-1].Type != "device-summary" {
+		t.Fatalf("plant without roles: err=%v nodes=%+v", err, plain.Nodes)
 	}
 
 	if err := ValidateScadaDesign(defaultScadaTemplate("", "Asia/Bangkok", defaultEnergyFlowConfig(), nil)); err != nil {
@@ -73,5 +84,16 @@ func TestDefaultScadaTemplateLargePlant(t *testing.T) {
 	design := defaultScadaTemplate("Big site", "Asia/Bangkok", flow, devices)
 	if err := ValidateScadaDesign(design); err != nil {
 		t.Fatalf("large plant template rejected: %v", err)
+	}
+	// Cards are a fixed grid: no two nodes may overlap.
+	for i, a := range design.Nodes {
+		for _, b := range design.Nodes[i+1:] {
+			if a.Type == "section" || b.Type == "section" || a.Width == 0 || b.Width == 0 {
+				continue
+			}
+			if a.Position.X < b.Position.X+b.Width && b.Position.X < a.Position.X+a.Width && a.Position.Y < b.Position.Y+b.Height && b.Position.Y < a.Position.Y+a.Height {
+				t.Fatalf("%s overlaps %s", a.ID, b.ID)
+			}
+		}
 	}
 }

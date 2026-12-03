@@ -915,7 +915,7 @@ summary.nav-group-label svg { transition: transform .15s ease; }
 .metric-bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--action); transition: width .25s ease; }
 .metric-tank { width: 34px; height: 54px; border: 1px solid var(--line); display: flex; align-items: end; background: var(--canvas); }
 .metric-tank span { width: 100%; background: var(--action); }
-.scada-node.label { min-width: 120px; padding: 4px; border-color: transparent; background: transparent; box-shadow: none; }
+.scada-node.label { min-width: 120px; justify-items: start; padding: 4px; border-color: transparent; background: transparent; box-shadow: none; }
 .scada-node.label > strong { color: inherit; font-size: var(--node-font-size, 18px); font-weight: var(--node-font-weight, 700); }
 .scada-node.shape, .scada-node.section, .scada-node.image, .scada-node.data-table, .scada-node.alarm-list { width: 100%; height: 100%; min-width: 0; min-height: 0; }
 .scada-node.shape { padding: 0; border: 0; background: transparent; box-shadow: none; }
@@ -951,6 +951,25 @@ summary.nav-group-label svg { transition: transform .15s ease; }
 .alarm-items b.missing { color: var(--muted); background: var(--canvas); }
 .scada-node.ticker { min-width: 240px; grid-template-columns: auto auto minmax(80px, 1fr); justify-items: start; overflow: hidden; }
 .scada-node.ticker > span { width: 100%; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+/* Default-template nodes: plant KPI, inverter status counts, inverter card. Fill the node box. */
+.scada-node.kpi, .scada-node.health, .scada-node.inverter-card { width: 100%; height: 100%; min-width: 0; min-height: 0; justify-items: stretch; text-align: left; }
+.scada-node.kpi { padding: 16px 20px; border-radius: var(--radius-lg, 12px); align-content: space-between; }
+.scada-node .kpi-label { color: var(--scada-muted); font-size: 13px; font-weight: 500; }
+.scada-node .kpi-value { font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.scada-node .kpi-value em { margin-left: 4px; color: var(--scada-muted); font: 500 13px var(--font-body); font-style: normal; letter-spacing: 0; }
+.scada-dark .scada-node.kpi small, .scada-dark .scada-node.inverter-card .card-foot { color: var(--scada-muted); font-size: 12px; }
+.scada-node.health { padding: 0; border: 0; background: transparent; box-shadow: none; display: flex; align-items: center; gap: 8px; }
+.scada-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.scada-chip.ok { background: var(--success-tint); color: var(--success-ink); }
+.scada-chip.stale { background: var(--warning-tint); color: var(--warning-ink); }
+.scada-chip.off { background: var(--neutral-tint); color: var(--offline); }
+.scada-node.inverter-card { padding: 12px 14px; border-radius: var(--radius-lg, 12px); gap: 4px; align-content: start; }
+.scada-node.inverter-card .card-name { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.scada-node.inverter-card .card-row, .scada-node.inverter-card .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.scada-node.inverter-card .kpi-value { font-size: 24px; }
+.scada-node.inverter-card.off .kpi-value { color: var(--offline); }
+.scada-node.inverter-card .card-bar { height: 6px; overflow: hidden; border-radius: 999px; background: var(--neutral-tint); }
+.scada-node.inverter-card .card-bar i { display: block; height: 100%; border-radius: inherit; background: var(--action); }
 .node-quality { width: 100%; padding-top: 6px; border-top: 1px solid var(--line); font-size: 9px; font-weight: 600; }
 .node-quality.good { color: var(--success); }
 .node-quality.missing { color: var(--danger); }
