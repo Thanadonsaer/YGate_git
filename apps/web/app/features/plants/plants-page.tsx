@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   ArchiveX,
   ArrowLeft,
@@ -7,6 +8,7 @@ import {
   Download,
   Eye,
   MapPin,
+  LayoutDashboard,
   Pencil,
   PlugZap,
   Plus,
@@ -42,6 +44,7 @@ import type {
   AlarmNotifyRole,
 } from "../../lib/types";
 import {
+  formatPoint,
   loadRegisterCatalog,
   type PointMeta,
 } from "../../lib/telemetry-history";
@@ -66,6 +69,7 @@ import { Button } from "../../components/ui/button";
 import { DataTable, TableColumn } from "../../components/ui/data-table";
 import { usePlatformSession } from "../../components/platform-shell";
 import { can, isSystemAdmin } from "../../lib/permissions";
+import { t } from "../../lib/i18n";
 
 export function PlantsPage({
   defaultOrganizationId,
@@ -90,8 +94,8 @@ export function PlantsPage({
       setPlants(
         await apiJson<Plant[]>("/api/v1/plants", {
           messages: {
-            403: "บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลโรงไฟฟ้า",
-            default: "ไม่สามารถโหลดข้อมูลโรงไฟฟ้าได้",
+            403: t("บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลโรงไฟฟ้า"),
+            default: t("ไม่สามารถโหลดข้อมูลโรงไฟฟ้าได้"),
           },
         }),
       );
@@ -126,7 +130,7 @@ export function PlantsPage({
   async function decommissionPlant(plant: Plant) {
     if (
       !window.confirm(
-        `ปิดใช้งานโรงไฟฟ้า “${plant.name}”? ข้อมูลเดิมจะยังอยู่ แต่ Middleware จะส่งข้อมูลเข้า Plant นี้ไม่ได้`,
+        t("ปิดใช้งานโรงไฟฟ้า “{0}”? ข้อมูลเดิมจะยังอยู่ แต่ Middleware จะส่งข้อมูลเข้า Plant นี้ไม่ได้", [plant.name]),
       )
     )
       return;
@@ -144,13 +148,13 @@ export function PlantsPage({
           lifecycleStatus: "OFFLINE",
           isActive: false,
         },
-        messages: { default: "ไม่สามารถปิดใช้งานโรงไฟฟ้าได้" },
+        messages: { default: t("ไม่สามารถปิดใช้งานโรงไฟฟ้าได้") },
       });
     } catch (cause) {
       setError(errorMessage(cause));
       return;
     }
-    toast.success(`ปิดใช้งานโรงไฟฟ้า "${plant.name}" แล้ว`);
+    toast.success(t("ปิดใช้งานโรงไฟฟ้า \"{0}\" แล้ว", [plant.name]));
     void loadPlants();
   }
 
@@ -158,7 +162,7 @@ export function PlantsPage({
     const expected = "DELETE";
     if (
       window.prompt(
-        `คำสั่งนี้จะลบ Plant, Device, Metadata และ normalized telemetry ถาวร\nพิมพ์ ${expected}`,
+        t("คำสั่งนี้จะลบ Plant, Device, Metadata และ normalized telemetry ถาวร\nพิมพ์ {0}", [expected]),
       ) !== expected
     )
       return;
@@ -167,15 +171,15 @@ export function PlantsPage({
         method: "DELETE",
         headers: { "X-Hard-Delete-Confirm": expected },
         messages: {
-          403: "เฉพาะ Platform Admin เท่านั้นที่ลบ Plant ถาวรได้",
-          default: "ไม่สามารถลบ Plant ถาวรได้",
+          403: t("เฉพาะ Platform Admin เท่านั้นที่ลบ Plant ถาวรได้"),
+          default: t("ไม่สามารถลบ Plant ถาวรได้"),
         },
       });
     } catch (cause) {
       setError(errorMessage(cause));
       return;
     }
-    toast.success(`ลบโรงไฟฟ้า "${plant.name}" ถาวรแล้ว`);
+    toast.success(t("ลบโรงไฟฟ้า \"{0}\" ถาวรแล้ว", [plant.name]));
     await loadPlants();
   }
 
@@ -184,7 +188,7 @@ export function PlantsPage({
   async function exportAllCSV() {
     const response = await api("/api/v1/plants/export-all");
     if (!response.ok) {
-      toast.error("ดาวน์โหลด CSV ไม่สำเร็จ");
+      toast.error(t("ดาวน์โหลด CSV ไม่สำเร็จ"));
       return;
     }
     downloadBlob(await response.blob(), "plants-devices.csv");
@@ -195,7 +199,7 @@ export function PlantsPage({
       `/api/v1/plants/${encodeURIComponent(plant.id)}/export`,
     );
     if (!response.ok) {
-      toast.error("ดาวน์โหลด CSV ไม่สำเร็จ");
+      toast.error(t("ดาวน์โหลด CSV ไม่สำเร็จ"));
       return;
     }
     downloadBlob(await response.blob(), `${plant.code}-devices.csv`);
@@ -204,7 +208,7 @@ export function PlantsPage({
   async function downloadPlantTemplate() {
     const response = await api("/api/v1/plants/import-template");
     if (!response.ok) {
-      toast.error("ดาวน์โหลด Template ไม่สำเร็จ");
+      toast.error(t("ดาวน์โหลด Template ไม่สำเร็จ"));
       return;
     }
     downloadBlob(await response.blob(), "plant-device-template.csv");
@@ -220,7 +224,7 @@ export function PlantsPage({
         body: formData,
       });
       if (!response.ok)
-        throw new Error("Import CSV ไม่สำเร็จ — ตรวจรูปแบบไฟล์");
+        throw new Error(t("Import CSV ไม่สำเร็จ — ตรวจรูปแบบไฟล์"));
       const result = (await response.json()) as {
         plantsCreated: number;
         plantsUpdated: number;
@@ -230,9 +234,9 @@ export function PlantsPage({
         errors?: string[];
       };
       toast.success(
-        `Import สำเร็จ: Plant ใหม่ ${result.plantsCreated}, Plant อัปเดต ${result.plantsUpdated}, Device ใหม่ ${result.devicesCreated}, Device อัปเดต ${result.devicesUpdated}` +
+        t("Import สำเร็จ: Plant ใหม่ {0}, Plant อัปเดต {1}, Device ใหม่ {2}, Device อัปเดต {3}", [result.plantsCreated, result.plantsUpdated, result.devicesCreated, result.devicesUpdated]) +
           (result.rowsSkipped > 0
-            ? `, ข้าม ${result.rowsSkipped} แถว (${(result.errors ?? []).slice(0, 2).join("; ")})`
+            ? t(", ข้าม {0} แถว ({1})", [result.rowsSkipped, (result.errors ?? []).slice(0, 2).join("; ")])
             : ""),
       );
       await loadPlants();
@@ -271,14 +275,14 @@ export function PlantsPage({
       <div className="section-heading">
         <div>
           <p>Plant registry</p>
-          <h2>โรงไฟฟ้าทั้งหมด</h2>
+          <h2>{t("โรงไฟฟ้าทั้งหมด")}</h2>
         </div>
         <div className="heading-actions">
           <Button
             variant="icon"
             onClick={() => void loadPlants()}
-            title="รีเฟรช"
-            aria-label="รีเฟรชรายการโรงไฟฟ้า"
+            title={t("รีเฟรช")}
+            aria-label={t("รีเฟรชรายการโรงไฟฟ้า")}
           >
             <RefreshCw size={18} />
           </Button>
@@ -286,7 +290,7 @@ export function PlantsPage({
             variant="secondary"
             compact
             onClick={() => void exportAllCSV()}
-            title="Export CSV (ทุกโรงไฟฟ้า)"
+            title={t("Export CSV (ทุกโรงไฟฟ้า)")}
           >
             <Download size={16} /> Export CSV
           </Button>}
@@ -294,7 +298,7 @@ export function PlantsPage({
             variant="secondary"
             compact
             onClick={() => void downloadPlantTemplate()}
-            title="ดาวน์โหลด Template เปล่า"
+            title={t("ดาวน์โหลด Template เปล่า")}
           >
             Template
           </Button>
@@ -303,7 +307,7 @@ export function PlantsPage({
               variant="secondary"
               compact
               onClick={() => importInputRef.current?.click()}
-              title="Import CSV (อัปเดตทับของเดิม)"
+              title={t("Import CSV (อัปเดตทับของเดิม)")}
             >
               <Upload size={16} /> Import CSV
             </Button>
@@ -320,7 +324,7 @@ export function PlantsPage({
             />
           </>}
           {can(user, "plant", "create") && <Button compact onClick={() => setEditor("create")}>
-            <Plus size={18} /> เพิ่มโรงไฟฟ้า
+            <Plus size={18} /> {t("เพิ่มโรงไฟฟ้า")}
           </Button>}
         </div>
       </div>
@@ -329,16 +333,16 @@ export function PlantsPage({
         <TextInput
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="ค้นหาโรงไฟฟ้า ด้วยชื่อ, รหัส หรือ องค์กร"
-          aria-label="ค้นหาโรงไฟฟ้า"
+          placeholder={t("ค้นหาโรงไฟฟ้า ด้วยชื่อ, รหัส หรือ องค์กร")}
+          aria-label={t("ค้นหาโรงไฟฟ้า")}
         />
       </div>
       <Select value={lifecycleFilter} onValueChange={setLifecycleFilter}>
-        <SelectTrigger className="min-w-44" aria-label="กรอง Lifecycle">
+        <SelectTrigger className="min-w-44" aria-label={t("กรอง Lifecycle")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="ALL">ทุก Lifecycle</SelectItem>
+          <SelectItem value="ALL">{t("ทุก Lifecycle")}</SelectItem>
           <SelectItem value="IN_CONSTRUCTION">In Construction</SelectItem>
           <SelectItem value="OPERATIONAL">Operational</SelectItem>
           <SelectItem value="OFFLINE">Offline</SelectItem>
@@ -347,12 +351,12 @@ export function PlantsPage({
       </Select>
       {error && <FormMessage>{error}</FormMessage>}
       {loading ? (
-        <div className="table-state">กำลังโหลดข้อมูล</div>
+        <div className="table-state">{t("กำลังโหลดข้อมูล")}</div>
       ) : (
         <DataTable
           value={filteredPlants}
           dataKey="id"
-          aria-label="โรงไฟฟ้า"
+          aria-label={t("โรงไฟฟ้า")}
           paginator
           rows={20}
           emptyMessage={
@@ -360,14 +364,14 @@ export function PlantsPage({
               {error
                 ? ""
                 : plants.length === 0
-                  ? "ยังไม่มีโรงไฟฟ้าในขอบเขตที่คุณเข้าถึงได้"
-                  : "ไม่พบโรงไฟฟ้าที่ตรงกับตัวกรอง"}
+                  ? t("ยังไม่มีโรงไฟฟ้าในขอบเขตที่คุณเข้าถึงได้")
+                  : t("ไม่พบโรงไฟฟ้าที่ตรงกับตัวกรอง")}
             </div>
           }
         >
           <TableColumn
             field="name"
-            header="โรงไฟฟ้า"
+            header={t("โรงไฟฟ้า")}
             sortable
             body={(plant: Plant) => (
               <div className="grid gap-1">
@@ -380,7 +384,7 @@ export function PlantsPage({
           />
           <TableColumn
             field="organizationName"
-            header="องค์กร"
+            header={t("องค์กร")}
             sortable
             body={(plant: Plant) => (
               <div className="grid gap-1">
@@ -393,7 +397,7 @@ export function PlantsPage({
           />
           <TableColumn
             field="installedDcKw"
-            header="กำลังติดตั้ง"
+            header={t("กำลังติดตั้ง")}
             sortable
             body={(plant: Plant) => (
               <div className="grid gap-1">
@@ -404,7 +408,7 @@ export function PlantsPage({
                 </span>
                 <small className="block text-[11px] text-ink-soft">
                   {plant.installedAcKw == null
-                    ? "ไม่ระบุ AC"
+                    ? t("ไม่ระบุ AC")
                     : `${plant.installedAcKw.toLocaleString()} kWac`}
                 </small>
               </div>
@@ -430,11 +434,11 @@ export function PlantsPage({
           />
           <TableColumn
             field="isActive"
-            header="สถานะ"
+            header={t("สถานะ")}
             sortable
             body={(plant: Plant) => (
               <StatusTag tone={plant.isActive ? "active" : "revoked"}>
-                {plant.isActive ? "ใช้งาน" : "ปิดใช้งาน"}
+                {plant.isActive ? t("ใช้งาน") : t("ปิดใช้งาน")}
               </StatusTag>
             )}
           />
@@ -442,11 +446,14 @@ export function PlantsPage({
             header=""
             body={(plant: Plant) => (
               <div className="row-actions">
+                <Link href={`/sites/${plant.id}`} className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-[var(--radius-sm)] text-ink-soft transition hover:bg-[var(--neutral-tint)] hover:text-ink" title={t("เปิด Site Dashboard")} aria-label={t("เปิด Site Dashboard ของ {0}", [plant.name])}>
+                  <LayoutDashboard size={17} />
+                </Link>
                 <Button
                   variant="icon"
                   onClick={() => setSelectedPlant(plant)}
-                  title="จัดการ Device"
-                  aria-label={`จัดการ Device ใน ${plant.name}`}
+                  title={t("จัดการ Device")}
+                  aria-label={t("จัดการ Device ใน {0}", [plant.name])}
                 >
                   <Cpu size={17} />
                 </Button>
@@ -454,15 +461,15 @@ export function PlantsPage({
                   variant="icon"
                   onClick={() => void exportOneCSV(plant)}
                   title="Export CSV"
-                  aria-label={`Export CSV ของ ${plant.name}`}
+                  aria-label={t("Export CSV ของ {0}", [plant.name])}
                 >
                   <Download size={17} />
                 </Button>
                 {can(user, "plant", "update") && <Button
                   variant="icon"
                   onClick={() => setEditor(plant)}
-                  title="แก้ไขโรงไฟฟ้า"
-                  aria-label={`แก้ไข ${plant.name}`}
+                  title={t("แก้ไขโรงไฟฟ้า")}
+                  aria-label={t("แก้ไข {0}", [plant.name])}
                 >
                   <Pencil size={17} />
                 </Button>}
@@ -470,8 +477,8 @@ export function PlantsPage({
                   <Button
                     variant="icon"
                     onClick={() => void decommissionPlant(plant)}
-                    title="ปิดใช้งาน"
-                    aria-label={`ปิดใช้งาน ${plant.name}`}
+                    title={t("ปิดใช้งาน")}
+                    aria-label={t("ปิดใช้งาน {0}", [plant.name])}
                   >
                     <ArchiveX size={17} />
                   </Button>
@@ -480,8 +487,8 @@ export function PlantsPage({
                   variant="icon"
                   danger
                   onClick={() => void hardDeletePlant(plant)}
-                  title="ลบถาวร (Platform Admin)"
-                  aria-label={`ลบ ${plant.name} ถาวร`}
+                  title={t("ลบถาวร (Platform Admin)")}
+                  aria-label={t("ลบ {0} ถาวร", [plant.name])}
                 >
                   <Trash2 size={17} />
                 </Button>}
@@ -535,6 +542,7 @@ function DeviceManagement({
   const [testReadResult, setTestReadResult] = useState<{
     device: Device;
     dataItemMap: Record<string, number>;
+    displayItemMap?: Record<string, string>;
     collectTime?: number;
   } | null>(null);
 
@@ -546,7 +554,7 @@ function DeviceManagement({
   async function decommissionDevice(device: Device) {
     if (
       !window.confirm(
-        `ปิดใช้งาน Device “${device.name}”? ข้อมูล telemetry เดิมจะยังคงอยู่`,
+        t("ปิดใช้งาน Device “{0}”? ข้อมูล telemetry เดิมจะยังคงอยู่", [device.name]),
       )
     )
       return;
@@ -561,13 +569,13 @@ function DeviceManagement({
           modbusUnitId: device.modbusUnitId,
           isActive: false,
         },
-        messages: { default: "ไม่สามารถปิดใช้งาน Device ได้" },
+        messages: { default: t("ไม่สามารถปิดใช้งาน Device ได้") },
       });
     } catch (cause) {
       setError(errorMessage(cause));
       return;
     }
-    toast.success(`ปิดใช้งาน Device "${device.name}" แล้ว`);
+    toast.success(t("ปิดใช้งาน Device \"{0}\" แล้ว", [device.name]));
     loadDevices();
   }
 
@@ -575,7 +583,7 @@ function DeviceManagement({
     const expected = "DELETE";
     if (
       window.prompt(
-        `คำสั่งนี้จะลบ Device, Metadata และ normalized telemetry ถาวร\nพิมพ์ ${expected}`,
+        t("คำสั่งนี้จะลบ Device, Metadata และ normalized telemetry ถาวร\nพิมพ์ {0}", [expected]),
       ) !== expected
     )
       return;
@@ -586,8 +594,8 @@ function DeviceManagement({
           method: "DELETE",
           headers: { "X-Hard-Delete-Confirm": expected },
           messages: {
-            403: "เฉพาะ Platform Admin เท่านั้นที่ลบ Device ถาวรได้",
-            default: "ไม่สามารถลบ Device ถาวรได้",
+            403: t("เฉพาะ Platform Admin เท่านั้นที่ลบ Device ถาวรได้"),
+            default: t("ไม่สามารถลบ Device ถาวรได้"),
           },
         },
       );
@@ -595,7 +603,7 @@ function DeviceManagement({
       setError(errorMessage(cause));
       return;
     }
-    toast.success(`ลบ Device "${device.name}" ถาวรแล้ว`);
+    toast.success(t("ลบ Device \"{0}\" ถาวรแล้ว", [device.name]));
     loadDevices();
   }
 
@@ -611,39 +619,45 @@ function DeviceManagement({
         data?: {
           reading?: {
             registerAddressMap?: Record<string, number>;
+            dataItemMap?: Record<string, number>;
+            displayItemMap?: Record<string, string>;
             collectTime?: number;
           };
         };
       }>(`/api/v1/plants/${plant.id}/devices/${device.id}/${kind}`, {
         method: "POST",
         messages: {
-          503: "ไม่มี Middleware ดูแล Plant นี้อยู่ หรือออฟไลน์อยู่",
-          504: "Middleware ไม่ตอบสนองภายในเวลาที่กำหนด",
-          default: "ทดสอบไม่สำเร็จ",
+          503: t("ไม่มี Middleware ดูแล Plant นี้อยู่ หรือออฟไลน์อยู่"),
+          504: t("Middleware ไม่ตอบสนองภายในเวลาที่กำหนด"),
+          default: t("ทดสอบไม่สำเร็จ"),
         },
       });
       setTestOutcomes((prev) => ({ ...prev, [device.id]: { pending: false } }));
       if (data.ok === false) {
-        toast.error(data.error || "ทดสอบไม่สำเร็จ");
+        toast.error(data.error || t("ทดสอบไม่สำเร็จ"));
         return;
       }
       if (kind === "test-connection") {
-        toast.success("เชื่อมต่อสำเร็จ");
+        toast.success(t("เชื่อมต่อสำเร็จ"));
         return;
       }
       // Show the actual register values read, not just a success toast --
       // "success" alone doesn't tell the user whether the values look right.
-      const dataItemMap = data.data?.reading?.registerAddressMap ?? {};
+      // dataItemMap is the platform-decoded (scaled, enabled) view; an older
+      // platform only returns the raw registers.
+      const reading = data.data?.reading;
+      const dataItemMap = reading?.dataItemMap ?? reading?.registerAddressMap ?? {};
       const count = Object.keys(dataItemMap).length;
       setTestReadResult({
         device,
         dataItemMap,
-        collectTime: data.data?.reading?.collectTime,
+        displayItemMap: reading?.displayItemMap,
+        collectTime: reading?.collectTime,
       });
       toast.success(
         count > 0
-          ? `อ่านค่าสำเร็จ (${count} ค่า)`
-          : "อ่านค่าสำเร็จ แต่ไม่มีค่า Register กลับมา — เช็ก Register Metadata ของ Device Model นี้",
+          ? t("อ่านค่าสำเร็จ ({0} ค่า)", [count])
+          : t("อ่านค่าสำเร็จ แต่ไม่มีค่า Register กลับมา — เช็ก Register Metadata ของ Device Model นี้"),
       );
     } catch (cause) {
       const message = errorMessage(cause);
@@ -677,14 +691,14 @@ function DeviceManagement({
           <Button
             variant="icon"
             onClick={onBack}
-            title="กลับไปโรงไฟฟ้า"
-            aria-label="กลับไปโรงไฟฟ้า"
+            title={t("กลับไปโรงไฟฟ้า")}
+            aria-label={t("กลับไปโรงไฟฟ้า")}
           >
             <ArrowLeft size={18} />
           </Button>
           <div>
             <p>{plant.code}</p>
-            <h2>Device ใน {plant.name}</h2>
+            <h2>{t("Device ใน")} {plant.name}</h2>
           </div>
         </div>
         <div className="row-actions">
@@ -699,73 +713,73 @@ function DeviceManagement({
           <Button
             variant="icon"
             onClick={() => void loadDevices()}
-            title="รีเฟรช"
-            aria-label="รีเฟรชรายการ Device"
+            title={t("รีเฟรช")}
+            aria-label={t("รีเฟรชรายการ Device")}
           >
             <RefreshCw size={18} />
           </Button>
           {canCreateDevice && <Button compact onClick={() => setEditor("create")}>
-            <Plus size={18} /> เพิ่ม Device
+            <Plus size={18} /> {t("เพิ่ม Device")}
           </Button>}
         </div>
       </div>
       {(error || loadError) && <FormMessage>{error || loadError}</FormMessage>}
       <section
-        className="grid gap-px overflow-hidden rounded-md border border-slate-200 bg-slate-200 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-px overflow-hidden rounded-md border border-line bg-[var(--neutral-tint)] sm:grid-cols-2 xl:grid-cols-4"
         aria-label="Plant summary"
       >
-        <div className="bg-white p-4">
-          <small className="font-bold text-slate-500">Installed capacity</small>
-          <strong className="mt-1 block text-xl text-slate-900">
+        <div className="bg-surface p-4">
+          <small className="font-semibold text-ink-soft">Installed capacity</small>
+          <strong className="mt-1 block text-xl text-ink">
             {plant.installedDcKw?.toLocaleString() ?? "-"} kWdc
           </strong>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-ink-soft">
             {plant.installedAcKw?.toLocaleString() ?? "-"} kWac
           </span>
         </div>
-        <div className="bg-white p-4">
-          <small className="font-bold text-slate-500">Devices</small>
-          <strong className="mt-1 block text-xl text-slate-900">
+        <div className="bg-surface p-4">
+          <small className="font-semibold text-ink-soft">Devices</small>
+          <strong className="mt-1 block text-xl text-ink">
             {devices.length.toLocaleString()}
           </strong>
-          <span className="text-xs text-slate-500">
-            ใช้งาน{" "}
+          <span className="text-xs text-ink-soft">
+            {t("ใช้งาน")}{" "}
             {devices
               .filter((device) => device.isActive)
               .length.toLocaleString()}
           </span>
         </div>
-        <div className="bg-white p-4">
-          <small className="font-bold text-slate-500">Reporting</small>
-          <strong className="mt-1 block text-xl text-slate-900">
+        <div className="bg-surface p-4">
+          <small className="font-semibold text-ink-soft">Reporting</small>
+          <strong className="mt-1 block text-xl text-ink">
             {latestReadings.length.toLocaleString()}
           </strong>
-          <span className="text-xs text-slate-500">Device ที่มีค่าล่าสุด</span>
+          <span className="text-xs text-ink-soft">{t("Device ที่มีค่าล่าสุด")}</span>
         </div>
-        <div className="bg-white p-4">
-          <small className="font-bold text-slate-500">Latest observed</small>
-          <strong className="mt-1 block text-sm text-slate-900">
-            {lastObservedAt ? formatDate(lastObservedAt) : "ยังไม่มีข้อมูล"}
+        <div className="bg-surface p-4">
+          <small className="font-semibold text-ink-soft">Latest observed</small>
+          <strong className="mt-1 block text-sm text-ink">
+            {lastObservedAt ? formatDate(lastObservedAt) : t("ยังไม่มีข้อมูล")}
           </strong>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-ink-soft">
             Timezone: {plant.timezone}
           </span>
         </div>
       </section>
       {loading ? (
-        <div className="table-state">กำลังโหลดข้อมูล</div>
+        <div className="table-state">{t("กำลังโหลดข้อมูล")}</div>
       ) : (
         <DataTable
           value={devices}
           dataKey="id"
-          aria-label={`Device ใน ${plant.name}`}
+          aria-label={t("Device ใน {0}", [plant.name])}
           paginator
           rows={20}
           emptyMessage={
             <div className="table-state">
               {error || loadError
                 ? ""
-                : "ยังไม่มี Device กดเพิ่ม Device หรือให้ Middleware auto onboard เมื่อส่งข้อมูลเข้ามา"}
+                : t("ยังไม่มี Device กดเพิ่ม Device หรือให้ Middleware auto onboard เมื่อส่งข้อมูลเข้ามา")}
             </div>
           }
         >
@@ -784,7 +798,7 @@ function DeviceManagement({
           />
           <TableColumn
             field="model"
-            header="รุ่น"
+            header={t("รุ่น")}
             sortable
             body={(device: Device) => (
               <div className="grid gap-1">
@@ -796,13 +810,13 @@ function DeviceManagement({
             )}
           />
           <TableColumn
-            header="ประเภท"
+            header={t("ประเภท")}
             body={(device: Device) => (
               <div className="grid gap-1">
                 <span>
                   {device.modbusHost
                     ? `${device.modbusHost}:${device.modbusPort}`
-                    : "ไม่ใช่ Modbus device"}
+                    : t("ไม่ใช่ Modbus device")}
                 </span>
                 <small className="block text-[11px] text-ink-soft">
                   {device.modbusHost
@@ -813,18 +827,18 @@ function DeviceManagement({
             )}
           />
           <TableColumn
-            header="ค่าล่าสุด"
+            header={t("ค่าล่าสุด")}
             body={(device: Device) => (
               <LatestValues reading={latestByDevice[device.id]} />
             )}
           />
           <TableColumn
             field="isActive"
-            header="สถานะ"
+            header={t("สถานะ")}
             sortable
             body={(device: Device) => (
               <StatusTag tone={device.isActive ? "active" : "revoked"}>
-                {device.isActive ? "ใช้งาน" : "ปิดใช้งาน"}
+                {device.isActive ? t("ใช้งาน") : t("ปิดใช้งาน")}
               </StatusTag>
             )}
           />
@@ -840,9 +854,9 @@ function DeviceManagement({
                     disabled={!canTest || outcome?.pending}
                     onClick={() => void runCommand("test-connection", device)}
                     title={
-                      canTest ? "ทดสอบการเชื่อมต่อ" : "ต้องตั้งค่า IP/Port ก่อน"
+                      canTest ? t("ทดสอบการเชื่อมต่อ") : t("ต้องตั้งค่า IP/Port ก่อน")
                     }
-                    aria-label={`ทดสอบการเชื่อมต่อ ${device.name}`}
+                    aria-label={t("ทดสอบการเชื่อมต่อ {0}", [device.name])}
                   >
                     <PlugZap size={17} />
                   </Button>}
@@ -850,24 +864,24 @@ function DeviceManagement({
                     variant="icon"
                     disabled={!canTest || outcome?.pending}
                     onClick={() => void runCommand("test-read", device)}
-                    title="ทดสอบอ่านค่า"
-                    aria-label={`ทดสอบอ่านค่า ${device.name}`}
+                    title={t("ทดสอบอ่านค่า")}
+                    aria-label={t("ทดสอบอ่านค่า {0}", [device.name])}
                   >
                     <RefreshCw size={17} />
                   </Button>}
                   <Button
                     variant="icon"
                     onClick={() => setSelectedDevice(device)}
-                    title="ดูค่าล่าสุดทั้งหมด"
-                    aria-label={`ดูค่าล่าสุดของ ${device.name}`}
+                    title={t("ดูค่าล่าสุดทั้งหมด")}
+                    aria-label={t("ดูค่าล่าสุดของ {0}", [device.name])}
                   >
                     <Eye size={17} />
                   </Button>
                   {canUpdateDevice && <Button
                     variant="icon"
                     onClick={() => setEditor(device)}
-                    title="แก้ไข Device"
-                    aria-label={`แก้ไข ${device.name}`}
+                    title={t("แก้ไข Device")}
+                    aria-label={t("แก้ไข {0}", [device.name])}
                   >
                     <Pencil size={17} />
                   </Button>}
@@ -875,8 +889,8 @@ function DeviceManagement({
                     <Button
                       variant="icon"
                       onClick={() => void decommissionDevice(device)}
-                      title="ปิดใช้งาน"
-                      aria-label={`ปิดใช้งาน ${device.name}`}
+                      title={t("ปิดใช้งาน")}
+                      aria-label={t("ปิดใช้งาน {0}", [device.name])}
                     >
                       <ArchiveX size={17} />
                     </Button>
@@ -885,8 +899,8 @@ function DeviceManagement({
                     variant="icon"
                     danger
                     onClick={() => void hardDeleteDevice(device)}
-                    title="ลบถาวร (Platform Admin)"
-                    aria-label={`ลบ ${device.name} ถาวร`}
+                    title={t("ลบถาวร (Platform Admin)")}
+                    aria-label={t("ลบ {0} ถาวร", [device.name])}
                   >
                     <Trash2 size={17} />
                   </Button>}
@@ -939,7 +953,7 @@ function DeviceDetailView({
       .then(setMetadataByKey)
       .catch(() => {
         if (!controller.signal.aborted)
-          setMetadataError("ไม่สามารถโหลด Unit ของ Parameter ได้");
+          setMetadataError(t("ไม่สามารถโหลด Unit ของ Parameter ได้"));
       });
     return () => controller.abort();
   }, [plant.id, device]);
@@ -956,8 +970,8 @@ function DeviceDetailView({
           <Button
             variant="icon"
             onClick={onBack}
-            title="กลับไป Device"
-            aria-label="กลับไป Device"
+            title={t("กลับไป Device")}
+            aria-label={t("กลับไป Device")}
           >
             <ArrowLeft size={18} />
           </Button>
@@ -972,41 +986,31 @@ function DeviceDetailView({
       </div>
       {metadataError && <FormMessage>{metadataError}</FormMessage>}
       <section
-        className="grid gap-px overflow-hidden rounded-md border border-slate-200 bg-slate-200 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
-        aria-label="ค่าปัจจุบัน (เฉพาะ parameter ที่เปิดใช้งาน)"
+        className="grid gap-px overflow-hidden rounded-md border border-line bg-[var(--neutral-tint)] sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
+        aria-label={t("ค่าปัจจุบัน (เฉพาะ parameter ที่เปิดใช้งาน)")}
       >
         {values.length === 0 && (
           <div className="table-state col-span-full">
-            ยังไม่มี telemetry (เฉพาะ parameter ที่เปิดใช้งาน) สำหรับ Device นี้
+            {t("ยังไม่มี telemetry (เฉพาะ parameter ที่เปิดใช้งาน) สำหรับ Device นี้")}
           </div>
         )}
         {values.map(([key, value]) => {
           const meta = metadataByKey[key];
           return (
-            <div className="bg-white p-2.5" key={key}>
+            <div className="bg-surface p-2.5" key={key}>
               <small
-                className="block truncate text-[11px] font-bold text-slate-500"
+                className="block truncate text-[11px] font-semibold text-ink-soft"
                 title={meta?.displayName || key}
               >
                 {meta?.displayName || key}
               </small>
               <strong
-                className="mt-0.5 block truncate text-base text-slate-900"
+                className="mt-0.5 block truncate text-base text-ink"
                 title={String(value)}
               >
-                {reading?.displayItemMap?.[key] ?? (Number.isFinite(value)
-                  ? value.toLocaleString(
-                      undefined,
-                      meta
-                        ? {
-                            minimumFractionDigits: meta.decimals,
-                            maximumFractionDigits: meta.decimals,
-                          }
-                    : undefined,
-                    )
-                  : "-")}
+                {formatPoint(value, meta?.decimals, reading?.displayItemMap?.[key])}
                 {meta?.unit ? (
-                  <span className="ml-1 text-xs font-normal text-slate-500">
+                  <span className="ml-1 text-xs font-normal text-ink-soft">
                     {meta.unit}
                   </span>
                 ) : null}
@@ -1032,6 +1036,7 @@ function TestReadDialog({
   result: {
     device: Device;
     dataItemMap: Record<string, number>;
+    displayItemMap?: Record<string, string>;
     collectTime?: number;
   };
   onClose: () => void;
@@ -1050,30 +1055,30 @@ function TestReadDialog({
         <DialogHeader>
           <div>
             <DialogDescription>{result.device.externalId}</DialogDescription>
-            <DialogTitle>ผลทดสอบอ่านค่า {result.device.name}</DialogTitle>
+            <DialogTitle>{t("ผลทดสอบอ่านค่า")} {result.device.name}</DialogTitle>
           </div>
         </DialogHeader>
         <DialogBody>
           {result.collectTime && (
             <div className="px-5 pt-4 text-sm">
-              <small className="block text-slate-500">อ่านเมื่อ</small>
+              <small className="block text-ink-soft">{t("อ่านเมื่อ")}</small>
               <strong>
                 {formatDate(new Date(result.collectTime).toISOString())}
               </strong>
             </div>
           )}
-          <div className="max-h-[55vh] overflow-auto border-t border-slate-200 px-5 py-3">
+          <div className="max-h-[55vh] overflow-auto border-t border-line px-5 py-3">
             {entries.length === 0 ? (
-              <div className="table-state">ไม่มีค่า Register กลับมา</div>
+              <div className="table-state">{t("ไม่มีค่า Register กลับมา")}</div>
             ) : (
               entries.map(([key, value]) => (
                 <div
                   key={key}
-                  className="flex items-center justify-between gap-4 border-b border-slate-100 py-2 text-sm last:border-0"
+                  className="flex items-center justify-between gap-4 border-b border-line py-2 text-sm last:border-0"
                 >
-                  <code className="text-slate-600">{key}</code>
-                  <strong className="text-slate-900">
-                    {Number.isFinite(value) ? value.toLocaleString() : "-"}
+                  <code className="text-ink-soft">{key}</code>
+                  <strong className="text-ink">
+                    {formatPoint(value, undefined, result.displayItemMap?.[key])}
                   </strong>
                 </div>
               ))
@@ -1090,18 +1095,18 @@ function LatestValues({ reading }: { reading?: LatestTelemetry }) {
     return (
       <div>
         <span>-</span>
-        <small>ยังไม่มี telemetry</small>
+        <small>{t("ยังไม่มี telemetry")}</small>
       </div>
     );
   const values = Object.entries(reading.dataItemMap).slice(0, 3);
   return (
     <div
       className="grid gap-0.5"
-      title={`รับเมื่อ ${formatDate(reading.receivedAt)}`}
+      title={t("รับเมื่อ {0}", [formatDate(reading.receivedAt)])}
     >
       {values.map(([key, value]) => (
         <small key={key}>
-          {key}: {reading.displayItemMap?.[key] ?? (Number.isFinite(value) ? value.toLocaleString() : "-")}
+          {key}: {formatPoint(value, undefined, reading.displayItemMap?.[key])}
         </small>
       ))}
       {reading.parameterCount > values.length && (
@@ -1178,13 +1183,13 @@ function DeviceEditor({
         },
       );
       if (response.status === 404)
-        throw new Error("ไม่พบ Plant/Device หรือบัญชีนี้ไม่มีสิทธิ์");
+        throw new Error(t("ไม่พบ Plant/Device หรือบัญชีนี้ไม่มีสิทธิ์"));
       if (response.status === 409)
-        throw new Error("External ID นี้มีอยู่แล้วใน Plant");
+        throw new Error(t("External ID นี้มีอยู่แล้วใน Plant"));
       if (!response.ok) {
         const detail = await response.text().catch(() => "");
         throw new Error(
-          `บันทึกไม่ได้ (${response.status})${detail ? `: ${detail}` : ""}`,
+          t("บันทึกไม่ได้ ({0}){1}", [response.status, detail ? `: ${detail}` : ""]),
         );
       }
       onSaved();
@@ -1207,7 +1212,7 @@ function DeviceEditor({
           <div>
             <DialogDescription>{plant.code}</DialogDescription>
             <DialogTitle>
-              {device ? "แก้ไข Device" : "เพิ่ม Device"}
+              {device ? t("แก้ไข Device") : t("เพิ่ม Device")}
             </DialogTitle>
           </div>
         </DialogHeader>
@@ -1225,7 +1230,7 @@ function DeviceEditor({
               />
             </label>
             <label>
-              ชื่อ Device
+              {t("ชื่อ Device")}
               <TextInput
                 autoFocus={Boolean(device)}
                 value={name}
@@ -1242,7 +1247,7 @@ function DeviceEditor({
                 disabled={models.length === 0}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="ยังไม่มี Device Model — สร้างที่หน้า Register Metadata ก่อน" />
+                  <SelectValue placeholder={t("ยังไม่มี Device Model — สร้างที่หน้า Register Metadata ก่อน")} />
                 </SelectTrigger>
                 <SelectContent>
                   {models.map((m) => (
@@ -1258,7 +1263,7 @@ function DeviceEditor({
               <TextInput
                 value={modbusHost}
                 onChange={(event) => setModbusHost(event.target.value)}
-                placeholder="192.168.1.100 (เว้นว่างถ้าไม่ใช่ Modbus device)"
+                placeholder={t("192.168.1.100 (เว้นว่างถ้าไม่ใช่ Modbus device)")}
               />
             </label>
             <label>
@@ -1283,7 +1288,7 @@ function DeviceEditor({
             </label>
             <label className="toggle-field full-field">
               <Checkbox checked={isActive} onChange={setIsActive} />
-              <span>เปิดใช้งาน Device</span>
+              <span>{t("เปิดใช้งาน Device")}</span>
             </label>
             {error && <FormMessage className="full-field">{error}</FormMessage>}
             <div className="editor-actions full-field">
@@ -1293,10 +1298,10 @@ function DeviceEditor({
                 onClick={onClose}
                 disabled={pending}
               >
-                ยกเลิก
+                {t("ยกเลิก")}
               </Button>
               <Button disabled={pending}>
-                {pending ? "กำลังบันทึก" : device ? "บันทึก" : "สร้าง Device"}
+                {pending ? t("กำลังบันทึก") : device ? t("บันทึก") : t("สร้าง Device")}
               </Button>
             </div>
           </form>
@@ -1396,7 +1401,7 @@ function PlantEditor({
       (!supportedType && !supportedExtension) ||
       file.size > 2 * 1024 * 1024
     ) {
-      setError("รูปต้องเป็น PNG, JPEG หรือ WebP และมีขนาดไม่เกิน 2 MiB");
+      setError(t("รูปต้องเป็น PNG, JPEG หรือ WebP และมีขนาดไม่เกิน 2 MiB"));
       return;
     }
     setImagePending(true);
@@ -1413,8 +1418,8 @@ function PlantEditor({
         const detail = (await response.text()).trim();
         throw new Error(
           detail === "invalid image"
-            ? "ไฟล์รูปไม่ใช่ PNG, JPEG หรือ WebP หรือมีขนาดเกิน 2 MiB"
-            : "ไม่สามารถอัปโหลดรูปโรงไฟฟ้าได้",
+            ? t("ไฟล์รูปไม่ใช่ PNG, JPEG หรือ WebP หรือมีขนาดเกิน 2 MiB")
+            : t("ไม่สามารถอัปโหลดรูปโรงไฟฟ้าได้"),
         );
       }
       const updated = (await response.json()) as Plant;
@@ -1427,13 +1432,13 @@ function PlantEditor({
   }
 
   async function removeImage() {
-    if (!plant || !window.confirm("ลบรูปของโรงไฟฟ้านี้หรือไม่")) return;
+    if (!plant || !window.confirm(t("ลบรูปของโรงไฟฟ้านี้หรือไม่"))) return;
     setImagePending(true);
     setError("");
     try {
       await apiJson("/api/v1/plants/" + plant.id + "/image", {
         method: "DELETE",
-        messages: { default: "ไม่สามารถลบรูปโรงไฟฟ้าได้" },
+        messages: { default: t("ไม่สามารถลบรูปโรงไฟฟ้าได้") },
       });
       setImagePreview(null);
     } catch (cause) {
@@ -1447,7 +1452,7 @@ function PlantEditor({
     const parsedLatitude = optionalCoordinate(latitude);
     const parsedLongitude = optionalCoordinate(longitude);
     if (Number.isNaN(parsedLatitude) || Number.isNaN(parsedLongitude)) {
-      setError("รูปแบบ Latitude/Longitude ไม่ถูกต้อง");
+      setError(t("รูปแบบ Latitude/Longitude ไม่ถูกต้อง"));
       return;
     }
     setPending(true);
@@ -1471,9 +1476,9 @@ function PlantEditor({
         method: plant ? "PUT" : "POST",
         body,
         messages: {
-          403: "บัญชีนี้ไม่มีสิทธิ์เปลี่ยนข้อมูลโรงไฟฟ้า",
-          409: "รหัสโรงไฟฟ้านี้ถูกใช้งานแล้วในองค์กร",
-          default: "ข้อมูลไม่ถูกต้องหรือไม่สามารถบันทึกได้",
+          403: t("บัญชีนี้ไม่มีสิทธิ์เปลี่ยนข้อมูลโรงไฟฟ้า"),
+          409: t("รหัสโรงไฟฟ้านี้ถูกใช้งานแล้วในองค์กร"),
+          default: t("ข้อมูลไม่ถูกต้องหรือไม่สามารถบันทึกได้"),
         },
       });
       onSaved();
@@ -1496,7 +1501,7 @@ function PlantEditor({
           <div>
             <DialogDescription>Plant registry</DialogDescription>
             <DialogTitle>
-              {plant ? "แก้ไขโรงไฟฟ้า" : "เพิ่มโรงไฟฟ้า"}
+              {plant ? t("แก้ไขโรงไฟฟ้า") : t("เพิ่มโรงไฟฟ้า")}
             </DialogTitle>
           </div>
         </DialogHeader>
@@ -1506,13 +1511,13 @@ function PlantEditor({
               <label className="full-field">
                 Organization
                 <Select value={organizationId} onValueChange={setOrganizationId} disabled={!canChooseOrganization}>
-                  <SelectTrigger><SelectValue placeholder="เลือก Organization" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={t("เลือก Organization")} /></SelectTrigger>
                   <SelectContent>{organizations.filter((organization) => canChooseOrganization || organization.id === defaultOrganizationId).map((organization) => <SelectItem key={organization.id} value={organization.id}>{organization.name}</SelectItem>)}</SelectContent>
                 </Select>
               </label>
             )}
             <label>
-              รหัสโรงไฟฟ้า
+              {t("รหัสโรงไฟฟ้า")}
               <TextInput
                 autoFocus={Boolean(plant)}
                 value={code}
@@ -1522,7 +1527,7 @@ function PlantEditor({
               />
             </label>
             <label>
-              ชื่อโรงไฟฟ้า
+              {t("ชื่อโรงไฟฟ้า")}
               <TextInput
                 value={name}
                 onChange={(event) => setName(event.target.value)}
@@ -1536,7 +1541,7 @@ function PlantEditor({
                 value={timezone}
                 onChange={(event) => setTimezone(event.target.value)}
                 maxLength={100}
-                placeholder="ไม่กรอก = Asia/Bangkok"
+                placeholder={t("ไม่กรอก = Asia/Bangkok")}
               />
             </label>
             <label>
@@ -1544,7 +1549,7 @@ function PlantEditor({
               <TextInput
                 type="text"
                 inputMode="decimal"
-                placeholder="12.789507 หรือ 12.789507 N"
+                placeholder={t("12.789507 หรือ 12.789507 N")}
                 value={latitude}
                 onChange={(event) => setLatitude(event.target.value)}
               />
@@ -1554,7 +1559,7 @@ function PlantEditor({
               <TextInput
                 type="text"
                 inputMode="decimal"
-                placeholder="101.853718 หรือ 101.853718 E"
+                placeholder={t("101.853718 หรือ 101.853718 E")}
                 value={longitude}
                 onChange={(event) => setLongitude(event.target.value)}
               />
@@ -1602,34 +1607,34 @@ function PlantEditor({
             </label>
             <label className="toggle-field full-field">
               <Checkbox checked={alarmEmailEnabled} onChange={setAlarmEmailEnabled} />
-              <span>ส่ง Email เมื่อเกิด Alarm</span>
+              <span>{t("ส่ง Email เมื่อเกิด Alarm")}</span>
             </label>
             <label className="full-field">
-              ผู้รับ Email Alarm
+              {t("ผู้รับ Email Alarm")}
               <Select value={alarmNotifyRoleId || "__none__"} onValueChange={(value) => setAlarmNotifyRoleId(value === "__none__" ? "" : value)} disabled={!alarmEmailEnabled || notifyRoles.length === 0}>
-                <SelectTrigger><SelectValue placeholder={notifyRoles.length === 0 ? "ไม่มี Role ที่เลือกได้" : "เลือก Role ผู้รับ"} /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder={notifyRoles.length === 0 ? t("ไม่มี Role ที่เลือกได้") : t("เลือก Role ผู้รับ")} /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__none__">ไม่ระบุ Role</SelectItem>
+                  <SelectItem value="__none__">{t("ไม่ระบุ Role")}</SelectItem>
                   {notifyRoles.map((role) => <SelectItem key={role.id} value={role.id}>{role.name}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <small className="block text-[11px] text-ink-soft">ใช้ email ของสมาชิกใน Role นี้ และใช้ร่วมกับ Alarm Rule</small>
+              <small className="block text-[11px] text-ink-soft">{t("ใช้ email ของสมาชิกใน Role นี้ และใช้ร่วมกับ Alarm Rule")}</small>
             </label>
             {plant && (
               <div className="plant-image-field full-field">
-                <span className="field-label">รูปโรงไฟฟ้า</span>
+                <span className="field-label">{t("รูปโรงไฟฟ้า")}</span>
                 {imagePreview ? (
                   <img
                     className="plant-image-preview"
                     src={imagePreview}
-                    alt={"รูป " + plant.name}
+                    alt={t("รูป ") + plant.name}
                   />
                 ) : (
-                  <div className="plant-image-fallback">ยังไม่มีรูป</div>
+                  <div className="plant-image-fallback">{t("ยังไม่มีรูป")}</div>
                 )}
                 <div className="plant-image-actions">
                   <label className="button secondary-button">
-                    เลือก/เปลี่ยนรูป
+                    {t("เลือก/เปลี่ยนรูป")}
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -1645,17 +1650,17 @@ function PlantEditor({
                       onClick={() => void removeImage()}
                       disabled={imagePending}
                     >
-                      ลบรูป
+                      {t("ลบรูป")}
                     </Button>
                   )}
                 </div>
-                <small>PNG, JPEG หรือ WebP ไม่เกิน 2 MiB</small>
+                <small>{t("PNG, JPEG หรือ WebP ไม่เกิน 2 MiB")}</small>
               </div>
             )}
             {plant && (
               <label className="toggle-field full-field">
                 <Checkbox checked={isActive} onChange={setIsActive} />
-                <span>เปิดใช้งานโรงไฟฟ้า</span>
+                <span>{t("เปิดใช้งานโรงไฟฟ้า")}</span>
               </label>
             )}
             {error && <FormMessage className="full-field">{error}</FormMessage>}
@@ -1666,10 +1671,10 @@ function PlantEditor({
                 onClick={onClose}
                 disabled={pending}
               >
-                ยกเลิก
+                {t("ยกเลิก")}
               </Button>
               <Button disabled={pending}>
-                {pending ? "กำลังบันทึก" : "บันทึก"}
+                {pending ? t("กำลังบันทึก") : t("บันทึก")}
               </Button>
             </div>
           </form>

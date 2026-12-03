@@ -1,5 +1,3 @@
-//go:build mips || mipsle
-
 package store
 
 import (
@@ -31,8 +29,8 @@ func mipsValidSnapshot() domain.ConfigSnapshot {
 	}
 }
 
-func TestApplyConfigSnapshotPromotesSlaveIDToUnitID(t *testing.T) {
-	st, err := OpenNormalized(filepath.Join(t.TempDir(), "test.store"))
+func TestFileStoreApplyConfigSnapshotPromotesSlaveIDToUnitID(t *testing.T) {
+	st, err := openFileStore(filepath.Join(t.TempDir(), "test.store"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,8 +51,8 @@ func TestApplyConfigSnapshotPromotesSlaveIDToUnitID(t *testing.T) {
 	}
 }
 
-func TestApplyConfigSnapshotDanglingDeviceSetIDFailsAndLeavesStateUntouched(t *testing.T) {
-	st, err := OpenNormalized(filepath.Join(t.TempDir(), "test.store"))
+func TestFileStoreApplyConfigSnapshotDanglingDeviceSetIDFailsAndLeavesStateUntouched(t *testing.T) {
+	st, err := openFileStore(filepath.Join(t.TempDir(), "test.store"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -145,8 +145,9 @@ type ScadaScreenVersion struct {
 }
 
 type CreateScadaScreenInput struct {
-	PlantID string `json:"plantId"`
-	Name    string `json:"name"`
+	PlantID  string `json:"plantId"`
+	Name     string `json:"name"`
+	Template string `json:"template,omitempty"` // "" = blank, ScadaTemplateDefault
 }
 
 type UpdateScadaScreenInput struct {
@@ -362,7 +363,7 @@ LIMIT 200`, principal.UserID, filter, "view")
 func (s *Service) CreateScadaScreen(ctx context.Context, principal auth.Principal, input CreateScadaScreenInput, sourceIP *netip.Addr) (ScadaScreen, error) {
 	plantID, err := parseUUID(input.PlantID)
 	input.Name = strings.TrimSpace(input.Name)
-	if err != nil || input.Name == "" || len(input.Name) > 100 {
+	if err != nil || input.Name == "" || len(input.Name) > 100 || !oneOf(input.Template, "", ScadaTemplateDefault) {
 		return ScadaScreen{}, ErrInvalid
 	}
 	tx, err := s.pool.Begin(ctx)
@@ -379,6 +380,11 @@ func (s *Service) CreateScadaScreen(ctx context.Context, principal auth.Principa
 		return ScadaScreen{}, err
 	}
 	design := DefaultScadaDesign()
+	if input.Template == ScadaTemplateDefault {
+		if design, err = loadDefaultScadaDesign(ctx, tx, organizationID, plantID); err != nil {
+			return ScadaScreen{}, err
+		}
+	}
 	designJSON, _ := json.Marshal(design)
 	var updatedAt pgtype.Timestamptz
 	if err = tx.QueryRow(ctx, `
@@ -391,7 +397,7 @@ RETURNING updated_at`, id, organizationID, plantID, input.Name, designJSON, prin
 	if err = s.fillScadaCapabilities(ctx, tx, principal, organizationID, plantID, &screen); err != nil {
 		return ScadaScreen{}, err
 	}
-	if err = auditScada(ctx, s.queries.WithTx(tx), principal, organizationID, id, "scada_screen.created", nil, screen, sourceIP); err != nil {
+	if err = writeAudit(ctx, s.queries.WithTx(tx), principal, sourceIP, auditRecord{OrganizationID: organizationID, Action: "scada_screen.created", TargetType: "scada_screen", TargetID: id, Before: nil, After: screen}); err != nil {
 		return ScadaScreen{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -454,7 +460,7 @@ RETURNING draft_version, updated_at`, id, input.Name, designJSON, principal.User
 	if err = s.fillScadaCapabilities(ctx, tx, principal, stored.OrgID, stored.PlantID, &after); err != nil {
 		return ScadaScreen{}, err
 	}
-	if err = auditScada(ctx, s.queries.WithTx(tx), principal, stored.OrgID, id, "scada_screen.draft_saved", before, after, sourceIP); err != nil {
+	if err = writeAudit(ctx, s.queries.WithTx(tx), principal, sourceIP, auditRecord{OrganizationID: stored.OrgID, Action: "scada_screen.draft_saved", TargetType: "scada_screen", TargetID: id, Before: before, After: after}); err != nil {
 		return ScadaScreen{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -500,7 +506,7 @@ RETURNING published_at`, publicationID, stored.OrgID, stored.PlantID, id, versio
 	}
 	stored.Summary.PublishedVersion = version
 	result := publishedFromStored(stored, stored.Summary.DraftVersion, stored.Design, publishedAt.Time)
-	if err = auditScada(ctx, s.queries.WithTx(tx), principal, stored.OrgID, id, "scada_screen.published", nil, result, sourceIP); err != nil {
+	if err = writeAudit(ctx, s.queries.WithTx(tx), principal, sourceIP, auditRecord{OrganizationID: stored.OrgID, Action: "scada_screen.published", TargetType: "scada_screen", TargetID: id, Before: nil, After: result}); err != nil {
 		return PublishedScadaScreen{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -584,7 +590,7 @@ func (s *Service) RollbackScadaScreen(ctx context.Context, principal auth.Princi
 	before := map[string]int32{"publishedVersion": stored.Summary.PublishedVersion}
 	stored.Summary.PublishedVersion = input.TargetVersion
 	result.ScadaScreenSummary.PublishedVersion = input.TargetVersion
-	if err = auditScada(ctx, s.queries.WithTx(tx), principal, stored.OrgID, id, "scada_screen.rolled_back", before, result, sourceIP); err != nil {
+	if err = writeAudit(ctx, s.queries.WithTx(tx), principal, sourceIP, auditRecord{OrganizationID: stored.OrgID, Action: "scada_screen.rolled_back", TargetType: "scada_screen", TargetID: id, Before: before, After: result}); err != nil {
 		return PublishedScadaScreen{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -617,7 +623,7 @@ func (s *Service) HardDeleteScadaScreen(ctx context.Context, principal auth.Prin
 	if !validHardDeleteConfirmation(confirmation, "DELETE SCADA "+stored.Summary.Name) {
 		return ErrInvalid
 	}
-	if err = auditScada(ctx, s.queries.WithTx(tx), principal, stored.OrgID, id, "scada_screen.hard_deleted", screenFromStored(stored), map[string]bool{"hardDeleted": true}, sourceIP); err != nil {
+	if err = writeAudit(ctx, s.queries.WithTx(tx), principal, sourceIP, auditRecord{OrganizationID: stored.OrgID, Action: "scada_screen.hard_deleted", TargetType: "scada_screen", TargetID: id, Before: screenFromStored(stored), After: map[string]bool{"hardDeleted": true}}); err != nil {
 		return err
 	}
 	if _, err = tx.Exec(ctx, `DELETE FROM scada.scada_screen WHERE id=$1`, id); err != nil {
@@ -788,19 +794,6 @@ func getScadaPublication(ctx context.Context, querier rowQuerier, stored storedS
 
 func publishedFromStored(stored storedScadaScreen, sourceVersion int32, design ScadaDesign, publishedAt time.Time) PublishedScadaScreen {
 	return PublishedScadaScreen{ScadaScreenSummary: stored.Summary, SourceDraftVersion: sourceVersion, Design: design, PublishedAt: publishedAt}
-}
-
-func auditScada(ctx context.Context, q *dbgen.Queries, principal auth.Principal, organizationID, targetID pgtype.UUID, action string, before, after any, sourceIP *netip.Addr) error {
-	correlationID, err := newUUID()
-	if err != nil {
-		return err
-	}
-	beforeJSON, _ := json.Marshal(before)
-	afterJSON, _ := json.Marshal(after)
-	if err = q.CreateAuditEventFull(ctx, dbgen.CreateAuditEventFullParams{OrganizationID: organizationID, ActorUserID: principal.UserID, Action: action, TargetType: "scada_screen", TargetID: targetID, BeforeData: beforeJSON, AfterData: afterJSON, SourceIp: sourceIP, CorrelationID: correlationID}); err != nil {
-		return fmt.Errorf("audit scada change: %w", err)
-	}
-	return nil
 }
 
 func mapScadaWriteError(err error) error {

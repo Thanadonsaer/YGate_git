@@ -237,45 +237,39 @@ LIMIT 500`, principal.UserID)
 }
 
 func (s *Service) CreateDeviceModel(ctx context.Context, principal auth.Principal, input DeviceModelInput, sourceIP *netip.Addr) (DeviceModelOption, error) {
+	var model DeviceModelOption
+	err := s.audited(ctx, principal, sourceIP, func(tx pgx.Tx, q *dbgen.Queries) (record auditRecord, err error) {
+		model, record, err = s.createDeviceModelTx(ctx, tx, q, principal, input)
+		return record, err
+	})
+	return model, err
+}
+
+// createDeviceModelTx creates a model and its own register profile inside
+// tx. Shared by the Device Model page and the register CSV import.
+func (s *Service) createDeviceModelTx(ctx context.Context, tx pgx.Tx, q *dbgen.Queries, principal auth.Principal, input DeviceModelInput) (DeviceModelOption, auditRecord, error) {
 	organizationID, err := s.deviceModelInputOrganization(input, principal)
 	if err != nil {
-		return DeviceModelOption{}, err
+		return DeviceModelOption{}, auditRecord{}, err
 	}
 	if err = validateDeviceModelInput(&input); err != nil {
-		return DeviceModelOption{}, err
+		return DeviceModelOption{}, auditRecord{}, err
 	}
 	id, err := newUUID()
 	if err != nil {
-		return DeviceModelOption{}, err
+		return DeviceModelOption{}, auditRecord{}, err
 	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return DeviceModelOption{}, fmt.Errorf("begin create device model: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	q := s.queries.WithTx(tx)
 	if err = s.requireOrganizationPermission(ctx, q, principal, "create", "device_model", organizationID); err != nil {
-		return DeviceModelOption{}, err
+		return DeviceModelOption{}, auditRecord{}, err
 	}
 	if _, err = tx.Exec(ctx, `INSERT INTO plant.register_profile(id, organization_id, name, manufacturer) VALUES($1,$2,$3,$4)`, id, organizationID, input.Manufacturer+" "+input.Model, input.Manufacturer); err != nil {
-		return DeviceModelOption{}, mapWriteError(err)
+		return DeviceModelOption{}, auditRecord{}, mapWriteError(err)
 	}
 	model, err := upsertDeviceModelRow(ctx, tx, id, organizationID, input, true)
 	if err != nil {
-		return DeviceModelOption{}, err
+		return DeviceModelOption{}, auditRecord{}, err
 	}
-	correlationID, err := newUUID()
-	if err != nil {
-		return DeviceModelOption{}, err
-	}
-	after, _ := json.Marshal(model)
-	if err = q.CreateAuditEventFull(ctx, dbgen.CreateAuditEventFullParams{OrganizationID: organizationID, ActorUserID: principal.UserID, Action: "device_model.created", TargetType: "device_model", TargetID: id, AfterData: after, SourceIp: sourceIP, CorrelationID: correlationID}); err != nil {
-		return DeviceModelOption{}, fmt.Errorf("audit device model create: %w", err)
-	}
-	if err = tx.Commit(ctx); err != nil {
-		return DeviceModelOption{}, fmt.Errorf("commit create device model: %w", err)
-	}
-	return model, nil
+	return model, auditRecord{OrganizationID: organizationID, Action: "device_model.created", TargetType: "device_model", TargetID: id, After: model}, nil
 }
 
 func (s *Service) UpdateDeviceModel(ctx context.Context, principal auth.Principal, modelID string, input DeviceModelInput, sourceIP *netip.Addr) (DeviceModelOption, error) {
@@ -358,89 +352,54 @@ func (s *Service) SetDeviceModelRegisterMetadata(ctx context.Context, principal 
 	if err != nil {
 		return DeviceModelRegisterMetadata{}, ErrNotFound
 	}
-	if err = validateRegisterMetadata(&input.UpdateDeviceRegisterMetadataInput); err != nil {
+	address := input.profileAddress()
+	if err = validateRegisterProfileAddress(&address); err != nil {
 		return DeviceModelRegisterMetadata{}, err
 	}
-	input.ModbusWordOrder = strings.TrimSpace(input.ModbusWordOrder)
-	input.ModbusDataType = strings.TrimSpace(input.ModbusDataType)
-	if err = validateModbusRegisterFields(input.ModbusFunctionCode, input.ModbusRegister, input.ModbusWordOrder, input.ModbusDataType); err != nil {
-		return DeviceModelRegisterMetadata{}, err
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return DeviceModelRegisterMetadata{}, fmt.Errorf("begin model register metadata update: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	organizationID, err := authorizedDeviceModelScopeQuery(ctx, tx, principal, modelUUID, "update")
-	if err != nil {
-		return DeviceModelRegisterMetadata{}, err
-	}
-	before, err := getDeviceModelRegisterMetadataInTx(ctx, tx, organizationID, modelUUID, input.AddressKey)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return DeviceModelRegisterMetadata{}, err
-	}
-	id := pgtype.UUID{}
-	if errors.Is(err, pgx.ErrNoRows) {
-		id, err = newUUID()
-		if err != nil {
-			return DeviceModelRegisterMetadata{}, err
-		}
-	} else {
-		id, _ = parseUUID(before.ID)
-	}
-	row := tx.QueryRow(ctx, `
-INSERT INTO plant.device_model_register_metadata (
-    id, organization_id, device_model_id, address_key, display_name, unit, data_type,
-    scale, value_offset, decimals, is_enabled, notes,
-    modbus_function_code, modbus_register, modbus_word_order, modbus_data_type
-) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
-ON CONFLICT (organization_id, device_model_id, address_key) DO UPDATE
-SET display_name=EXCLUDED.display_name, unit=EXCLUDED.unit, data_type=EXCLUDED.data_type,
-    scale=EXCLUDED.scale, value_offset=EXCLUDED.value_offset, decimals=EXCLUDED.decimals,
-    is_enabled=EXCLUDED.is_enabled, notes=EXCLUDED.notes,
-    modbus_function_code=EXCLUDED.modbus_function_code, modbus_register=EXCLUDED.modbus_register,
-    modbus_word_order=EXCLUDED.modbus_word_order, modbus_data_type=EXCLUDED.modbus_data_type, updated_at=now()
-RETURNING id, organization_id, device_model_id, address_key, display_name, unit, data_type,
-          scale, value_offset, decimals, is_enabled, notes,
-          modbus_function_code, modbus_register, modbus_word_order, modbus_data_type, created_at, updated_at`,
-		id, organizationID, modelUUID, input.AddressKey, input.DisplayName, input.Unit, input.DataType,
-		input.Scale, input.Offset, input.Decimals, input.IsEnabled, input.Notes,
-		nullableInt32(input.ModbusFunctionCode), nullableInt32(input.ModbusRegister),
-		nullableText(input.ModbusWordOrder), nullableText(input.ModbusDataType))
-	after, err := scanDeviceModelRegisterMetadata(row)
-	if err != nil {
-		return DeviceModelRegisterMetadata{}, err
-	}
-	correlationID, err := newUUID()
-	if err != nil {
-		return DeviceModelRegisterMetadata{}, err
-	}
-	var beforeJSON []byte
-	if before.ID != "" {
-		beforeJSON, _ = json.Marshal(before)
-	}
-	afterJSON, _ := json.Marshal(after)
-	q := s.queries.WithTx(tx)
-	if err = q.CreateAuditEventFull(ctx, dbgen.CreateAuditEventFullParams{OrganizationID: organizationID, ActorUserID: principal.UserID, Action: "device_model_register_metadata.updated", TargetType: "device_model", TargetID: modelUUID, BeforeData: beforeJSON, AfterData: afterJSON, SourceIp: sourceIP, CorrelationID: correlationID}); err != nil {
-		return DeviceModelRegisterMetadata{}, fmt.Errorf("audit model register metadata update: %w", err)
-	}
-	if err = tx.Commit(ctx); err != nil {
-		return DeviceModelRegisterMetadata{}, fmt.Errorf("commit model register metadata update: %w", err)
-	}
-	var profileID pgtype.UUID
-	if err = s.pool.QueryRow(ctx, `SELECT register_profile_id FROM plant.device_model WHERE organization_id=$1 AND id=$2`, organizationID, modelUUID).Scan(&profileID); err != nil {
-		return DeviceModelRegisterMetadata{}, fmt.Errorf("load device model register profile: %w", err)
-	}
-	profileAddress, err := s.UpsertRegisterProfileAddress(ctx, principal, uuidString(profileID), RegisterProfileAddressInput{
+	var after DeviceModelRegisterMetadata
+	err = s.audited(ctx, principal, sourceIP, func(tx pgx.Tx, _ *dbgen.Queries) (record auditRecord, err error) {
+		after, record, err = setModelRegisterTx(ctx, tx, principal, modelUUID, address)
+		return record, err
+	})
+	return after, err
+}
+
+// profileAddress is the register profile row this model-level input writes.
+func (input UpdateDeviceModelRegisterMetadataInput) profileAddress() RegisterProfileAddressInput {
+	return RegisterProfileAddressInput{
 		AddressKey: input.AddressKey, DisplayName: input.DisplayName, Unit: input.Unit, DataType: input.DataType,
 		Scale: input.Scale, Offset: input.Offset, Decimals: input.Decimals, IsEnabled: input.IsEnabled, Notes: input.Notes,
 		ModbusFunctionCode: input.ModbusFunctionCode, ModbusRegister: input.ModbusRegister, ModbusWordOrder: input.ModbusWordOrder, ModbusDataType: input.ModbusDataType,
 		IsAlarm: input.IsAlarm, MappingMode: input.MappingMode, BitInterpretation: input.BitInterpretation, Mappings: input.Mappings,
-	}, sourceIP)
-	if err != nil {
-		return DeviceModelRegisterMetadata{}, err
 	}
-	return modelMetadataFromProfileAddress(modelUUID, profileAddress), nil
+}
+
+// setModelRegisterTx writes one validated address into the profile modelID
+// uses, inside tx, and returns the audit record for it. Shared by the
+// Register Metadata page and the register CSV import.
+func setModelRegisterTx(ctx context.Context, tx pgx.Tx, principal auth.Principal, modelID pgtype.UUID, address RegisterProfileAddressInput) (DeviceModelRegisterMetadata, auditRecord, error) {
+	organizationID, err := authorizedDeviceModelScopeQuery(ctx, tx, principal, modelID, "update")
+	if err != nil {
+		return DeviceModelRegisterMetadata{}, auditRecord{}, err
+	}
+	profileID, err := modelProfileTx(ctx, tx, organizationID, modelID)
+	if err != nil {
+		return DeviceModelRegisterMetadata{}, auditRecord{}, err
+	}
+	before, err := getProfileAddressTx(ctx, tx, organizationID, profileID, address.AddressKey)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return DeviceModelRegisterMetadata{}, auditRecord{}, err
+	}
+	saved, err := upsertProfileAddressTx(ctx, tx, organizationID, profileID, address)
+	if err != nil {
+		return DeviceModelRegisterMetadata{}, auditRecord{}, err
+	}
+	after := modelMetadataFromProfileAddress(modelID, saved)
+	record := auditRecord{OrganizationID: organizationID, Action: "device_model_register_metadata.updated", TargetType: "device_model", TargetID: modelID, After: after}
+	if before.ID != "" {
+		record.Before = modelMetadataFromProfileAddress(modelID, before)
+	}
+	return after, record, nil
 }
 
 func (s *Service) DeleteDeviceModelRegisterMetadata(ctx context.Context, principal auth.Principal, modelID, addressKey string, sourceIP *netip.Addr) error {
@@ -452,45 +411,49 @@ func (s *Service) DeleteDeviceModelRegisterMetadata(ctx context.Context, princip
 	if addressKey == "" || len(addressKey) > 200 {
 		return ErrInvalid
 	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin delete model register metadata: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	organizationID, err := authorizedDeviceModelScopeQuery(ctx, tx, principal, modelUUID, "update")
-	if err != nil {
-		return err
-	}
-	before, err := getDeviceModelRegisterMetadataInTx(ctx, tx, organizationID, modelUUID, addressKey)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-	if _, err = tx.Exec(ctx, `DELETE FROM plant.device_model_register_metadata WHERE organization_id=$1 AND device_model_id=$2 AND address_key=$3`, organizationID, modelUUID, addressKey); err != nil {
-		return fmt.Errorf("delete model register metadata: %w", err)
-	}
-	if _, err = tx.Exec(ctx, `DELETE FROM plant.register_profile_address WHERE organization_id=$1 AND profile_id=(SELECT register_profile_id FROM plant.device_model WHERE organization_id=$1 AND id=$2) AND address_key=$3`, organizationID, modelUUID, addressKey); err != nil {
-		return fmt.Errorf("delete register profile address: %w", err)
-	}
-	correlationID, err := newUUID()
-	if err != nil {
-		return err
-	}
-	beforeJSON, _ := json.Marshal(before)
-	q := s.queries.WithTx(tx)
-	if err = q.CreateAuditEventFull(ctx, dbgen.CreateAuditEventFullParams{OrganizationID: organizationID, ActorUserID: principal.UserID, Action: "device_model_register_metadata.deleted", TargetType: "device_model", TargetID: modelUUID, BeforeData: beforeJSON, SourceIp: sourceIP, CorrelationID: correlationID}); err != nil {
-		return fmt.Errorf("audit model register metadata delete: %w", err)
-	}
-	if err = tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit delete model register metadata: %w", err)
-	}
-	return nil
+	return s.audited(ctx, principal, sourceIP, func(tx pgx.Tx, _ *dbgen.Queries) (auditRecord, error) {
+		organizationID, err := authorizedDeviceModelScopeQuery(ctx, tx, principal, modelUUID, "update")
+		if err != nil {
+			return auditRecord{}, err
+		}
+		profileID, err := modelProfileTx(ctx, tx, organizationID, modelUUID)
+		if err != nil {
+			return auditRecord{}, err
+		}
+		before, err := getProfileAddressTx(ctx, tx, organizationID, profileID, addressKey)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return auditRecord{}, ErrNotFound
+		}
+		if err != nil {
+			return auditRecord{}, err
+		}
+		if _, err = tx.Exec(ctx, `DELETE FROM plant.register_profile_address WHERE organization_id=$1 AND profile_id=$2 AND address_key=$3`, organizationID, profileID, addressKey); err != nil {
+			return auditRecord{}, fmt.Errorf("delete register profile address: %w", err)
+		}
+		return auditRecord{OrganizationID: organizationID, Action: "device_model_register_metadata.deleted", TargetType: "device_model", TargetID: modelUUID, Before: modelMetadataFromProfileAddress(modelUUID, before)}, nil
+	})
 }
 
-// pruneModbusRegisterMetadata deletes device_model_register_metadata rows
-// for modelID that have a Modbus function code set but whose address_key is
+// modelProfileTx returns the register profile modelID decodes with. Never
+// assume it is modelID: AssignRegisterProfile points a model at a shared one.
+func modelProfileTx(ctx context.Context, tx pgx.Tx, organizationID, modelID pgtype.UUID) (pgtype.UUID, error) {
+	var profileID pgtype.UUID
+	err := tx.QueryRow(ctx, `SELECT register_profile_id FROM plant.device_model WHERE organization_id=$1 AND id=$2`, organizationID, modelID).Scan(&profileID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return profileID, ErrNotFound
+	}
+	if err != nil {
+		return profileID, fmt.Errorf("load device model register profile: %w", err)
+	}
+	return profileID, nil
+}
+
+func getProfileAddressTx(ctx context.Context, tx pgx.Tx, organizationID, profileID pgtype.UUID, addressKey string) (RegisterProfileAddress, error) {
+	return scanRegisterProfileAddress(tx.QueryRow(ctx, `SELECT id, organization_id, profile_id, address_key, display_name, unit, data_type, scale, value_offset, decimals, is_enabled, notes, modbus_function_code, modbus_register, modbus_word_order, modbus_data_type, is_alarm, mapping_mode, bit_interpretation, created_at, updated_at FROM plant.register_profile_address WHERE organization_id=$1 AND profile_id=$2 AND address_key=$3`, organizationID, profileID, addressKey))
+}
+
+// pruneModbusRegisterMetadata deletes the rows of modelID's register profile
+// that have a Modbus function code set but whose address_key is
 // not in keepKeys -- called after a middleware config import so a model's
 // Modbus register map is fully replaced by what the middleware reports now
 // instead of silently accumulating stale rows across repeated imports (see
@@ -501,51 +464,28 @@ func (s *Service) pruneModbusRegisterMetadata(ctx context.Context, principal aut
 	if err != nil {
 		return 0, ErrNotFound
 	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("begin prune model register metadata: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	organizationID, err := authorizedDeviceModelScopeQuery(ctx, tx, principal, modelUUID, "update")
-	if err != nil {
-		return 0, err
-	}
-	rows, err := tx.Query(ctx, `
-DELETE FROM plant.device_model_register_metadata
-WHERE organization_id=$1 AND device_model_id=$2 AND modbus_function_code IS NOT NULL AND NOT (address_key = ANY($3))
-RETURNING address_key`, organizationID, modelUUID, keepKeys)
-	if err != nil {
-		return 0, fmt.Errorf("prune model register metadata: %w", err)
-	}
 	var deletedKeys []string
-	for rows.Next() {
-		var key string
-		if err = rows.Scan(&key); err != nil {
-			rows.Close()
-			return 0, err
+	err = s.audited(ctx, principal, sourceIP, func(tx pgx.Tx, _ *dbgen.Queries) (auditRecord, error) {
+		organizationID, err := authorizedDeviceModelScopeQuery(ctx, tx, principal, modelUUID, "update")
+		if err != nil {
+			return auditRecord{}, err
 		}
-		deletedKeys = append(deletedKeys, key)
-	}
-	rows.Close()
-	if err = rows.Err(); err != nil {
-		return 0, err
-	}
-	if len(deletedKeys) == 0 {
-		return 0, tx.Commit(ctx)
-	}
-	correlationID, err := newUUID()
-	if err != nil {
-		return 0, err
-	}
-	beforeJSON, _ := json.Marshal(deletedKeys)
-	q := s.queries.WithTx(tx)
-	if err = q.CreateAuditEventFull(ctx, dbgen.CreateAuditEventFullParams{OrganizationID: organizationID, ActorUserID: principal.UserID, Action: "device_model_register_metadata.pruned", TargetType: "device_model", TargetID: modelUUID, BeforeData: beforeJSON, SourceIp: sourceIP, CorrelationID: correlationID}); err != nil {
-		return 0, fmt.Errorf("audit model register metadata prune: %w", err)
-	}
-	if err = tx.Commit(ctx); err != nil {
-		return 0, fmt.Errorf("commit prune model register metadata: %w", err)
-	}
-	return len(deletedKeys), nil
+		rows, err := tx.Query(ctx, `
+DELETE FROM plant.register_profile_address
+WHERE organization_id=$1
+  AND profile_id=(SELECT register_profile_id FROM plant.device_model WHERE organization_id=$1 AND id=$2)
+  AND modbus_function_code IS NOT NULL AND NOT (address_key = ANY($3))
+RETURNING address_key`, organizationID, modelUUID, keepKeys)
+		if err != nil {
+			return auditRecord{}, fmt.Errorf("prune model register metadata: %w", err)
+		}
+		deletedKeys, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil || len(deletedKeys) == 0 {
+			return auditRecord{}, err // nothing pruned: no audit event
+		}
+		return auditRecord{OrganizationID: organizationID, Action: "device_model_register_metadata.pruned", TargetType: "device_model", TargetID: modelUUID, Before: deletedKeys}, nil
+	})
+	return len(deletedKeys), err
 }
 
 func (s *Service) CreateDevice(ctx context.Context, principal auth.Principal, plantID string, input CreateDeviceInput, sourceIP *netip.Addr) (Device, error) {
@@ -715,9 +655,9 @@ func (s *Service) DeviceRegisterMetadata(ctx context.Context, principal auth.Pri
 		return nil, err
 	}
 	// Nobody curates device_register_metadata directly in practice -- the
-	// real catalog operators maintain is device_model_register_metadata
-	// (Register Metadata admin page, one entry per device model shared by
-	// every device of that model). Left-join a per-device override on top of
+	// real catalog operators maintain is the model's register profile
+	// (Register Metadata admin page, shared by every device of that model).
+	// Left-join a per-device override on top of
 	// that model catalog so this endpoint returns something even when no
 	// device-level row has ever been written, and still lets a device-level
 	// row (when one exists) win field-by-field over the model default.
@@ -728,7 +668,8 @@ SELECT COALESCE(dr.id, mm.id), mm.organization_id, d.plant_id, d.id, mm.address_
        COALESCE(dr.is_enabled, mm.is_enabled), COALESCE(dr.notes, mm.notes),
        COALESCE(dr.created_at, mm.created_at), COALESCE(dr.updated_at, mm.updated_at)
 FROM plant.device d
-JOIN plant.device_model_register_metadata mm ON mm.organization_id = d.organization_id AND mm.device_model_id = d.device_model_id
+JOIN plant.device_model dm ON dm.organization_id = d.organization_id AND dm.id = d.device_model_id
+JOIN plant.register_profile_address mm ON mm.organization_id = d.organization_id AND mm.profile_id = dm.register_profile_id
 LEFT JOIN plant.device_register_metadata dr ON dr.organization_id = d.organization_id AND dr.plant_id = d.plant_id AND dr.device_id = d.id AND dr.address_key = mm.address_key
 WHERE d.organization_id=$1 AND d.plant_id=$2 AND d.id=$3
 ORDER BY mm.address_key
@@ -1030,38 +971,6 @@ func scanDeviceRegisterMetadata(row registerMetadataScanner) (DeviceRegisterMeta
 	item.OrganizationID = uuidString(organizationID)
 	item.PlantID = uuidString(plantID)
 	item.DeviceID = uuidString(deviceID)
-	item.CreatedAt = createdAt.Time
-	item.UpdatedAt = updatedAt.Time
-	return item, nil
-}
-
-func getDeviceModelRegisterMetadataInTx(ctx context.Context, tx pgx.Tx, organizationID, modelID pgtype.UUID, addressKey string) (DeviceModelRegisterMetadata, error) {
-	row := tx.QueryRow(ctx, `
-SELECT id, organization_id, device_model_id, address_key, display_name, unit, data_type,
-       scale, value_offset, decimals, is_enabled, notes,
-       modbus_function_code, modbus_register, modbus_word_order, modbus_data_type, created_at, updated_at
-FROM plant.device_model_register_metadata
-WHERE organization_id=$1 AND device_model_id=$2 AND address_key=$3`, organizationID, modelID, addressKey)
-	return scanDeviceModelRegisterMetadata(row)
-}
-
-func scanDeviceModelRegisterMetadata(row registerMetadataScanner) (DeviceModelRegisterMetadata, error) {
-	var item DeviceModelRegisterMetadata
-	var id, organizationID, modelID pgtype.UUID
-	var modbusFunctionCode, modbusRegister pgtype.Int4
-	var modbusWordOrder, modbusDataType pgtype.Text
-	var createdAt, updatedAt pgtype.Timestamptz
-	if err := row.Scan(&id, &organizationID, &modelID, &item.AddressKey, &item.DisplayName, &item.Unit, &item.DataType, &item.Scale, &item.Offset, &item.Decimals, &item.IsEnabled, &item.Notes,
-		&modbusFunctionCode, &modbusRegister, &modbusWordOrder, &modbusDataType, &createdAt, &updatedAt); err != nil {
-		return DeviceModelRegisterMetadata{}, fmt.Errorf("scan model register metadata: %w", err)
-	}
-	item.ID = uuidString(id)
-	item.OrganizationID = uuidString(organizationID)
-	item.DeviceModelID = uuidString(modelID)
-	item.ModbusFunctionCode = int32Pointer(modbusFunctionCode)
-	item.ModbusRegister = int32Pointer(modbusRegister)
-	item.ModbusWordOrder = textPointer(modbusWordOrder)
-	item.ModbusDataType = textPointer(modbusDataType)
 	item.CreatedAt = createdAt.Time
 	item.UpdatedAt = updatedAt.Time
 	return item, nil

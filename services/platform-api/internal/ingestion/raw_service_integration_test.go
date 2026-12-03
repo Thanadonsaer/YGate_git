@@ -76,7 +76,7 @@ func TestRawIngestionPersistsRegisterMapAgainstPostgreSQL(t *testing.T) {
 	// ingestRawReading); the raw payload carries the bare address. Targeting
 	// the bare key here matched zero rows, so this asserted scaling that was
 	// never actually applied.
-	tag, err := pool.Exec(ctx, `UPDATE plant.device_model_register_metadata SET scale=2, value_offset=1 WHERE organization_id=$1 AND device_model_id=$2 AND address_key='reg40084'`, organizationID, modelID)
+	tag, err := pool.Exec(ctx, `UPDATE plant.register_profile_address a SET scale=2, value_offset=1 FROM plant.device_model m WHERE m.organization_id=$1 AND m.id=$2 AND a.organization_id=m.organization_id AND a.profile_id=m.register_profile_id AND a.address_key='reg40084'`, organizationID, modelID)
 	if err != nil {
 		t.Fatal(err)
 	}

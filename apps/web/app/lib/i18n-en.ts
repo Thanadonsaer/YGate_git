@@ -560,6 +560,7 @@ export const EN: Record<string, string> = {
   "สมัครสำเร็จ กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชี จากนั้นรอ Admin ตั้งสิทธิ์": "Sign-up successful. Check your email to verify your account, then wait for an admin to assign permissions",
   "สร้าง Device": "Create device",
   "สร้าง Draft": "Create draft",
+  "เริ่มจาก Template default ของ Site (Energy flow, Inverter, Device ทั้งหมด)": "Start from the site's default template (energy flow, inverters, all devices)",
   "สร้าง SCADA Screen": "Create SCADA screen",
   "สร้าง Screen": "Create screen",
   "สร้างเมื่อ": "Created",

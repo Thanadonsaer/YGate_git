@@ -85,7 +85,7 @@ import {
   snapToGuides,
   type Guide,
 } from "../../lib/canvas-geometry";
-import { FormMessage, StatusTag, TextInput } from "../../components/ui/form";
+import { Checkbox, FormMessage, StatusTag, TextInput } from "../../components/ui/form";
 import { api, apiJson, errorMessage, csrfToken, formatDate } from "../../lib/api";
 import { sameSelection } from "../../lib/selection";
 import { usePlantTelemetry } from "../../lib/realtime";
@@ -108,9 +108,10 @@ import type {
   ScadaScreenSummary,
   ScadaScreenVersion,
 } from "../../lib/types";
-import { pointMeta, type PointMeta } from "../../lib/telemetry-history";
+import { formatPoint, pointMeta, type PointMeta } from "../../lib/telemetry-history";
 import { usePlatformSession } from "../../components/platform-shell";
 import { can } from "../../lib/permissions";
+import { t } from "../../lib/i18n";
 
 type RuntimeScadaNodeData = ScadaNodeData & {
   latest?: LatestTelemetry;
@@ -144,16 +145,16 @@ const nodeTypes = {
 
 const paletteEntries: Array<{ type: ScadaNodeType; title: string; description: string; icon: typeof Zap; requiresDevice?: boolean }> = [
   { type: "metric", title: "Live value", description: "Text, gauge, progress, tank", icon: CircleGauge, requiresDevice: true },
-  { type: "led", title: "LED status", description: "สถานะ on/off จากค่าล่าสุด", icon: Radio, requiresDevice: true },
-  { type: "table", title: "Data table", description: "แสดงค่าหลาย point", icon: Table2, requiresDevice: true },
-  { type: "alarms", title: "Alarm list", description: "ตรวจ threshold หลาย point", icon: BellRing, requiresDevice: true },
-  { type: "device-summary", title: "Device parameters", description: "แสดงทุก parameter ของ Device ที่เลือก", icon: Rows3, requiresDevice: true },
-  { type: "label", title: "Label", description: "หัวข้อและคำอธิบาย", icon: TypeIcon },
-  { type: "ticker", title: "Text ticker", description: "ข้อความประกาศบนจอ", icon: TextQuote },
+  { type: "led", title: "LED status", description: t("สถานะ on/off จากค่าล่าสุด"), icon: Radio, requiresDevice: true },
+  { type: "table", title: "Data table", description: t("แสดงค่าหลาย point"), icon: Table2, requiresDevice: true },
+  { type: "alarms", title: "Alarm list", description: t("ตรวจ threshold หลาย point"), icon: BellRing, requiresDevice: true },
+  { type: "device-summary", title: "Device parameters", description: t("แสดงทุก parameter ของ Device ที่เลือก"), icon: Rows3, requiresDevice: true },
+  { type: "label", title: "Label", description: t("หัวข้อและคำอธิบาย"), icon: TypeIcon },
+  { type: "ticker", title: "Text ticker", description: t("ข้อความประกาศบนจอ"), icon: TextQuote },
   { type: "shape", title: "Shape", description: "Rectangle, circle, diamond", icon: Shapes },
-  { type: "section", title: "Section", description: "กรอบจัดกลุ่มอุปกรณ์", icon: SquareDashed },
-  { type: "image", title: "Image", description: "เลือกไฟล์หรือลากรูปลง canvas", icon: ImageIcon },
-  { type: "clock", title: "Plant clock", description: "เวลาและ timezone ที่ระบุ", icon: Clock3 },
+  { type: "section", title: "Section", description: t("กรอบจัดกลุ่มอุปกรณ์"), icon: SquareDashed },
+  { type: "image", title: "Image", description: t("เลือกไฟล์หรือลากรูปลง canvas"), icon: ImageIcon },
+  { type: "clock", title: "Plant clock", description: t("เวลาและ timezone ที่ระบุ"), icon: Clock3 },
 ];
 
 /** Layer-row icons. The palette covers most types; equipment and group are builder-only. */
@@ -180,6 +181,7 @@ export function ScadaPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createPlantID, setCreatePlantID] = useState("");
   const [createName, setCreateName] = useState("");
+  const [createTemplate, setCreateTemplate] = useState(true);
   const [canvasEpoch, setCanvasEpoch] = useState(0);
   const revisionRef = useRef(0);
   const savingRef = useRef(false);
@@ -193,8 +195,8 @@ export function ScadaPage() {
     setError("");
     try {
       const [nextPlants, nextScreens] = await Promise.all([
-        apiJson<Plant[]>("/api/v1/plants", { messages: { default: "ไม่สามารถโหลด Plant สำหรับ SCADA ได้" } }),
-        apiJson<ScadaScreenSummary[]>("/api/v1/scada/screens", { messages: { 403: "บัญชีนี้ไม่มีสิทธิ์ดู SCADA Screen", default: "ไม่สามารถโหลด SCADA Screen ได้" } }),
+        apiJson<Plant[]>("/api/v1/plants", { messages: { default: t("ไม่สามารถโหลด Plant สำหรับ SCADA ได้") } }),
+        apiJson<ScadaScreenSummary[]>("/api/v1/scada/screens", { messages: { 403: t("บัญชีนี้ไม่มีสิทธิ์ดู SCADA Screen"), default: t("ไม่สามารถโหลด SCADA Screen ได้") } }),
       ]);
       setPlants(nextPlants);
       setCreatePlantID((current) => current || nextPlants[0]?.id || "");
@@ -212,7 +214,7 @@ export function ScadaPage() {
     setLoading(true);
     setError("");
     try {
-      const next = await apiJson<ScadaScreen>(`/api/v1/scada/screens/${encodeURIComponent(screenID)}`, { messages: { 404: "ไม่พบ SCADA Screen หรืออยู่นอกขอบเขตสิทธิ์", default: "ไม่สามารถโหลด SCADA Screen ได้" } });
+      const next = await apiJson<ScadaScreen>(`/api/v1/scada/screens/${encodeURIComponent(screenID)}`, { messages: { 404: t("ไม่พบ SCADA Screen หรืออยู่นอกขอบเขตสิทธิ์"), default: t("ไม่สามารถโหลด SCADA Screen ได้") } });
       const nextVersions = await apiJson<ScadaScreenVersion[]>(`/api/v1/scada/screens/${encodeURIComponent(next.id)}/versions`).catch(() => []);
       setScreen(next);
       setDraftName(next.name);
@@ -262,7 +264,7 @@ export function ScadaPage() {
     } else if (response.status === 409) setSaveState("conflict");
     else {
       setSaveState("error");
-      setError("ไม่สามารถบันทึก Draft ได้ กรุณาตรวจ binding และลองอีกครั้ง");
+      setError(t("ไม่สามารถบันทึก Draft ได้ กรุณาตรวจ binding และลองอีกครั้ง"));
     }
     savingRef.current = false;
   }
@@ -286,8 +288,8 @@ export function ScadaPage() {
     try {
       next = await apiJson<ScadaScreen>("/api/v1/scada/screens", {
         method: "POST",
-        body: { plantId: createPlantID, name: createName },
-        messages: { 409: "ชื่อ Screen นี้มีอยู่แล้วใน Plant", 403: "บัญชีนี้ไม่มีสิทธิ์สร้าง Screen ใน Plant นี้", 404: "บัญชีนี้ไม่มีสิทธิ์สร้าง Screen ใน Plant นี้", default: "ไม่สามารถสร้าง SCADA Screen ได้" },
+        body: { plantId: createPlantID, name: createName, template: createTemplate ? "default" : "" },
+        messages: { 409: t("ชื่อ Screen นี้มีอยู่แล้วใน Plant"), 403: t("บัญชีนี้ไม่มีสิทธิ์สร้าง Screen ใน Plant นี้"), 404: t("บัญชีนี้ไม่มีสิทธิ์สร้าง Screen ใน Plant นี้"), default: t("ไม่สามารถสร้าง SCADA Screen ได้") },
       });
     } catch (cause) { setError(errorMessage(cause)); return; }
     setCreateOpen(false);
@@ -301,7 +303,7 @@ export function ScadaPage() {
     setMode("published");
     setError("");
     try {
-      setPublished(await apiJson<PublishedScadaScreen>(`/api/v1/scada/screens/${encodeURIComponent(screen.id)}/published`, { messages: { default: "Screen นี้ยังไม่มี Published version" } }));
+      setPublished(await apiJson<PublishedScadaScreen>(`/api/v1/scada/screens/${encodeURIComponent(screen.id)}/published`, { messages: { default: t("Screen นี้ยังไม่มี Published version") } }));
     } catch (cause) {
       setPublished(null);
       setError(errorMessage(cause));
@@ -315,7 +317,7 @@ export function ScadaPage() {
       result = await apiJson<PublishedScadaScreen>(`/api/v1/scada/screens/${encodeURIComponent(screen.id)}/publish`, {
         method: "POST",
         body: { draftVersion: screen.draftVersion, publishedVersion: screen.publishedVersion },
-        messages: { 409: "Draft หรือ Published version เปลี่ยนแล้ว กรุณาโหลดใหม่", default: "ไม่สามารถ Publish Screen ได้" },
+        messages: { 409: t("Draft หรือ Published version เปลี่ยนแล้ว กรุณาโหลดใหม่"), default: t("ไม่สามารถ Publish Screen ได้") },
       });
     } catch (cause) { setError(errorMessage(cause)); return; }
     setScreen({ ...screen, publishedVersion: result.publishedVersion });
@@ -330,13 +332,13 @@ export function ScadaPage() {
   }
 
   async function rollback(version: ScadaScreenVersion) {
-    if (!screen || !window.confirm(`Rollback Published Viewer ไป Version ${version.version}? Draft ปัจจุบันจะไม่ถูกแก้ไข`)) return;
+    if (!screen || !window.confirm(t("Rollback Published Viewer ไป Version {0}? Draft ปัจจุบันจะไม่ถูกแก้ไข", [version.version]))) return;
     let result: PublishedScadaScreen;
     try {
       result = await apiJson<PublishedScadaScreen>(`/api/v1/scada/screens/${encodeURIComponent(screen.id)}/rollback`, {
         method: "POST",
         body: { targetVersion: version.version, publishedVersion: screen.publishedVersion },
-        messages: { 409: "Published version เปลี่ยนแล้ว กรุณาโหลดใหม่", default: "ไม่สามารถ Rollback ได้" },
+        messages: { 409: t("Published version เปลี่ยนแล้ว กรุณาโหลดใหม่"), default: t("ไม่สามารถ Rollback ได้") },
       });
     } catch (cause) { setError(errorMessage(cause)); return; }
     setScreen({ ...screen, publishedVersion: result.publishedVersion });
@@ -348,12 +350,12 @@ export function ScadaPage() {
   async function hardDelete() {
     if (!screen) return;
     const expected = "DELETE";
-    if (window.prompt(`คำสั่งนี้จะลบ Draft และ Published history ทั้งหมดถาวร\nพิมพ์ ${expected}`) !== expected) return;
+    if (window.prompt(t("คำสั่งนี้จะลบ Draft และ Published history ทั้งหมดถาวร\nพิมพ์ {0}", [expected])) !== expected) return;
     try {
       await apiJson(`/api/v1/scada/screens/${encodeURIComponent(screen.id)}`, {
         method: "DELETE",
         headers: { "X-Hard-Delete-Confirm": expected },
-        messages: { 403: "เฉพาะ Platform Admin เท่านั้นที่ลบ Screen ถาวรได้", default: "ไม่สามารถลบ Screen ได้" },
+        messages: { 403: t("เฉพาะ Platform Admin เท่านั้นที่ลบ Screen ถาวรได้"), default: t("ไม่สามารถลบ Screen ได้") },
       });
     } catch (cause) { setError(errorMessage(cause)); return; }
     setScreen(null);
@@ -362,7 +364,7 @@ export function ScadaPage() {
   }
 
   if (!screen || !draftDesign) {
-    return <ScadaLibrary plants={plants} screens={screens} loading={loading} error={error} createOpen={createOpen} createPlantID={createPlantID} createName={createName} onRefresh={loadLibrary} onOpen={loadScreen} onCreateOpen={setCreateOpen} onCreatePlantID={setCreatePlantID} onCreateName={setCreateName} onCreate={createScreen} canCreate={canCreateScreen} />;
+    return <ScadaLibrary plants={plants} screens={screens} loading={loading} error={error} createOpen={createOpen} createPlantID={createPlantID} createName={createName} createTemplate={createTemplate} onCreateTemplate={setCreateTemplate} onRefresh={loadLibrary} onOpen={loadScreen} onCreateOpen={setCreateOpen} onCreatePlantID={setCreatePlantID} onCreateName={setCreateName} onCreate={createScreen} canCreate={canCreateScreen} />;
   }
 
   const activeDesign = mode === "published" ? published?.design : draftDesign;
@@ -370,47 +372,47 @@ export function ScadaPage() {
   return <div className="content scada-content">
     <div className="scada-titlebar">
       <div className="registry-title">
-        <Button variant="icon" onClick={() => { setScreen(null); setDraftDesign(null); void loadLibrary(); }} title="กลับไปรายการ Screen" aria-label="กลับไปรายการ Screen"><ArrowLeft size={18} /></Button>
-        <div><p>{screen.plantCode} · {screen.plantName}</p><TextInput aria-label="ชื่อ SCADA Screen" value={draftName} onChange={(event) => markName(event.target.value)} disabled={!editable} maxLength={100} /></div>
+        <Button variant="icon" onClick={() => { setScreen(null); setDraftDesign(null); void loadLibrary(); }} title={t("กลับไปรายการ Screen")} aria-label={t("กลับไปรายการ Screen")}><ArrowLeft size={18} /></Button>
+        <div><p>{screen.plantCode} · {screen.plantName}</p><TextInput aria-label={t("ชื่อ SCADA Screen")} value={draftName} onChange={(event) => markName(event.target.value)} disabled={!editable} maxLength={100} /></div>
       </div>
       <div className="scada-actions">
         {screen.canEdit && <SaveState state={saveState} />}
         <Tabs value={mode} onValueChange={(value) => { if (value === "published") void showPublished(); else setMode(value as BuilderMode); }}>
-          <TabsList aria-label="โหมด SCADA">
+          <TabsList aria-label={t("โหมด SCADA")}>
             {screen.canEdit && <TabsTrigger value="edit"><Pencil size={15} /> Edit</TabsTrigger>}
             {screen.canEdit && <TabsTrigger value="preview"><Eye size={15} /> Preview</TabsTrigger>}
             <TabsTrigger value="published"><Radio size={15} /> Published</TabsTrigger>
           </TabsList>
         </Tabs>
         {screen.canPublish && <Button compact disabled={saveState !== "saved"} onClick={() => void publishScreen()}><Send size={16} /> Publish</Button>}
-        {screen.canHardDelete && <Button variant="icon" danger onClick={() => void hardDelete()} title="ลบ Screen ถาวร" aria-label="ลบ Screen ถาวร"><Trash2 size={17} /></Button>}
+        {screen.canHardDelete && <Button variant="icon" danger onClick={() => void hardDelete()} title={t("ลบ Screen ถาวร")} aria-label={t("ลบ Screen ถาวร")}><Trash2 size={17} /></Button>}
       </div>
     </div>
     {(error || telemetryError) && <FormMessage>{error || telemetryError}</FormMessage>}
-    {saveState === "conflict" && <div className="scada-conflict"><strong>Draft มีการแก้ไขจากที่อื่น</strong><span>โหลดเวอร์ชันล่าสุดก่อนแก้ต่อเพื่อป้องกันข้อมูลหาย</span><Button variant="secondary" compact onClick={() => void loadScreen(screen.id)}><RefreshCw size={16} /> โหลดใหม่</Button></div>}
-    {activeDesign ? <ScadaCanvas key={`${screen.id}-${canvasEpoch}-${mode}`} screenId={screen.id} design={activeDesign} editable={editable} devices={devices} latestByDevice={latestByDevice} catalogs={catalogs} versions={versions} canPublish={screen.canPublish} onDesignChange={markDesign} onRollback={rollback} /> : <div className="table-state">ยังไม่มี Published version</div>}
+    {saveState === "conflict" && <div className="scada-conflict"><strong>{t("Draft มีการแก้ไขจากที่อื่น")}</strong><span>{t("โหลดเวอร์ชันล่าสุดก่อนแก้ต่อเพื่อป้องกันข้อมูลหาย")}</span><Button variant="secondary" compact onClick={() => void loadScreen(screen.id)}><RefreshCw size={16} /> {t("โหลดใหม่")}</Button></div>}
+    {activeDesign ? <ScadaCanvas key={`${screen.id}-${canvasEpoch}-${mode}`} screenId={screen.id} design={activeDesign} editable={editable} devices={devices} latestByDevice={latestByDevice} catalogs={catalogs} versions={versions} canPublish={screen.canPublish} onDesignChange={markDesign} onRollback={rollback} /> : <div className="table-state">{t("ยังไม่มี Published version")}</div>}
   </div>;
 }
 
-function ScadaLibrary({ plants, screens, loading, error, createOpen, createPlantID, createName, onRefresh, onOpen, onCreateOpen, onCreatePlantID, onCreateName, onCreate, canCreate }: {
-  plants: Plant[]; screens: ScadaScreenSummary[]; loading: boolean; error: string; createOpen: boolean; createPlantID: string; createName: string;
+function ScadaLibrary({ plants, screens, loading, error, createOpen, createPlantID, createName, createTemplate, onCreateTemplate, onRefresh, onOpen, onCreateOpen, onCreatePlantID, onCreateName, onCreate, canCreate }: {
+  plants: Plant[]; screens: ScadaScreenSummary[]; loading: boolean; error: string; createOpen: boolean; createPlantID: string; createName: string; createTemplate: boolean; onCreateTemplate: (value: boolean) => void;
   onRefresh: () => Promise<void>; onOpen: (id: string) => Promise<void>; onCreateOpen: (open: boolean) => void; onCreatePlantID: (value: string) => void; onCreateName: (value: string) => void; onCreate: (event: FormEvent) => Promise<void>; canCreate: boolean;
 }) {
   return <div className="content scada-content">
-    <div className="section-heading"><div><p>Fixed-canvas operational screens</p><h2>SCADA Screens</h2></div><div className="heading-actions"><Button variant="icon" onClick={() => void onRefresh()} title="รีเฟรช" aria-label="รีเฟรช SCADA Screens"><RefreshCw size={18} /></Button>{canCreate && <Button compact onClick={() => onCreateOpen(true)}><FilePlus2 size={17} /> สร้าง Screen</Button>}</div></div>
+    <div className="section-heading"><div><p>Fixed-canvas operational screens</p><h2>SCADA Screens</h2></div><div className="heading-actions"><Button variant="icon" onClick={() => void onRefresh()} title={t("รีเฟรช")} aria-label={t("รีเฟรช SCADA Screens")}><RefreshCw size={18} /></Button>{canCreate && <Button compact onClick={() => onCreateOpen(true)}><FilePlus2 size={17} /> {t("สร้าง Screen")}</Button>}</div></div>
     {error && <FormMessage>{error}</FormMessage>}
     <section className="scada-library" aria-label="SCADA Screens">
-      <div className="scada-library-head"><span>Screen</span><span>Plant</span><span>Draft</span><span>Published</span><span>Updated</span><span aria-label="คำสั่ง" /></div>
+      <div className="scada-library-head"><span>Screen</span><span>Plant</span><span>Draft</span><span>Published</span><span>Updated</span><span aria-label={t("คำสั่ง")} /></div>
       {screens.map((item) => <Button variant="bare" key={item.id} className="scada-library-row" onClick={() => void onOpen(item.id)}>
-        <div><Workflow size={18} /><span><strong>{item.name}</strong><small>{item.id}</small></span></div><div><strong>{item.plantName}</strong><small>{item.plantCode}</small></div><span>v{item.draftVersion}</span><StatusTag tone={item.publishedVersion > 0 ? "active" : "revoked"}>{item.publishedVersion > 0 ? `v${item.publishedVersion}` : "ยังไม่ Publish"}</StatusTag><time>{formatDate(item.updatedAt)}</time><Pencil size={17} />
+        <div><Workflow size={18} /><span><strong>{item.name}</strong><small>{item.id}</small></span></div><div><strong>{item.plantName}</strong><small>{item.plantCode}</small></div><span>v{item.draftVersion}</span><StatusTag tone={item.publishedVersion > 0 ? "active" : "revoked"}>{item.publishedVersion > 0 ? `v${item.publishedVersion}` : t("ยังไม่ Publish")}</StatusTag><time>{formatDate(item.updatedAt)}</time><Pencil size={17} />
       </Button>)}
-      {loading && <div className="table-state">กำลังโหลด SCADA Screens</div>}
-      {!loading && !error && screens.length === 0 && <div className="table-state">ยังไม่มี SCADA Screen — สร้าง Screen แรกสำหรับ Plant ที่ต้องการ</div>}
+      {loading && <div className="table-state">{t("กำลังโหลด SCADA Screens")}</div>}
+      {!loading && !error && screens.length === 0 && <div className="table-state">{t("ยังไม่มี SCADA Screen — สร้าง Screen แรกสำหรับ Plant ที่ต้องการ")}</div>}
     </section>
     <Dialog open={createOpen} onOpenChange={onCreateOpen}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <div><DialogDescription>Phase 3B</DialogDescription><DialogTitle>สร้าง SCADA Screen</DialogTitle></div>
+          <div><DialogDescription>Phase 3B</DialogDescription><DialogTitle>{t("สร้าง SCADA Screen")}</DialogTitle></div>
         </DialogHeader>
         <DialogBody>
           <form className="plant-editor-form" onSubmit={(event) => void onCreate(event)}>
@@ -420,8 +422,9 @@ function ScadaLibrary({ plants, screens, loading, error, createOpen, createPlant
                 <SelectContent>{plants.map((plant) => <SelectItem key={plant.id} value={plant.id}>{plant.code} · {plant.name}</SelectItem>)}</SelectContent>
               </Select>
             </label>
-            <label className="full-field">ชื่อ Screen<TextInput autoFocus value={createName} onChange={(event) => onCreateName(event.target.value)} maxLength={100} placeholder="Single Line Diagram" required /></label>
-            <div className="editor-actions full-field"><Button type="button" variant="secondary" onClick={() => onCreateOpen(false)}>ยกเลิก</Button><Button><FilePlus2 size={17} /> สร้าง Draft</Button></div>
+            <label className="full-field">{t("ชื่อ Screen")}<TextInput autoFocus value={createName} onChange={(event) => onCreateName(event.target.value)} maxLength={100} placeholder="Single Line Diagram" required /></label>
+            <label className="toggle-field full-field"><Checkbox checked={createTemplate} onChange={onCreateTemplate} /><span>{t("เริ่มจาก Template default ของ Site (Energy flow, Inverter, Device ทั้งหมด)")}</span></label>
+            <div className="editor-actions full-field"><Button type="button" variant="secondary" onClick={() => onCreateOpen(false)}>{t("ยกเลิก")}</Button><Button><FilePlus2 size={17} /> {t("สร้าง Draft")}</Button></div>
           </form>
         </DialogBody>
       </DialogContent>
@@ -1006,11 +1009,11 @@ export function ScadaCanvas({ screenId, design, editable, devices, latestByDevic
 
   async function uploadImage(file: File, targetID?: string, position?: { x: number; y: number }) {
     if (!screenId || !file.type.startsWith("image/")) return;
-    if (file.size > 2 * 1024 * 1024) { setImageError("รูปต้องมีขนาดไม่เกิน 2 MB"); return; }
+    if (file.size > 2 * 1024 * 1024) { setImageError(t("รูปต้องมีขนาดไม่เกิน 2 MB")); return; }
     setImageError("");
     const form = new FormData(); form.append("image", file);
     const response = await api(`/api/v1/scada/screens/${encodeURIComponent(screenId)}/images`, { method: "POST", headers: { "X-CSRF-Token": csrfToken() }, body: form });
-    if (!response.ok) { setImageError("อัปโหลดรูปไม่สำเร็จ รองรับ PNG, JPEG และ WebP ไม่เกิน 2 MB"); return; }
+    if (!response.ok) { setImageError(t("อัปโหลดรูปไม่สำเร็จ รองรับ PNG, JPEG และ WebP ไม่เกิน 2 MB")); return; }
     const { url } = await response.json() as { url: string };
     pushHistory();
     if (targetID) {
@@ -1125,15 +1128,15 @@ export function ScadaCanvas({ screenId, design, editable, devices, latestByDevic
               insertEntries={paletteEntries.map(({ type, title, description, icon, requiresDevice }) => ({
                 type, title, description, icon,
                 disabled: requiresDevice && devices.length === 0,
-                disabledReason: "Plant นี้ยังไม่มี Device",
+                disabledReason: t("Plant นี้ยังไม่มี Device"),
               }))}
             />
           : <span>Operational viewer · Read only</span>}
         <div className="flex items-center gap-1">
-          {editable && <Button variant="icon" disabled={historyRef.current.past.length === 0} onClick={undo} title="เลิกทำ (Ctrl+Z)" aria-label="เลิกทำ"><Undo2 size={16} /></Button>}
-          {editable && <Button variant="icon" disabled={historyRef.current.future.length === 0} onClick={redo} title="ทำซ้ำ (Ctrl+Shift+Z)" aria-label="ทำซ้ำ"><Redo2 size={16} /></Button>}
+          {editable && <Button variant="icon" disabled={historyRef.current.past.length === 0} onClick={undo} title={t("เลิกทำ (Ctrl+Z)")} aria-label={t("เลิกทำ")}><Undo2 size={16} /></Button>}
+          {editable && <Button variant="icon" disabled={historyRef.current.future.length === 0} onClick={redo} title={t("ทำซ้ำ (Ctrl+Shift+Z)")} aria-label={t("ทำซ้ำ")}><Redo2 size={16} /></Button>}
           {!locked && <ZoomControl zoom={zoom} hasSelection={selectedIDs.length > 0} onZoom={(direction) => applyZoom(direction > 0 ? zoom * 1.2 : zoom / 1.2)} onFit={fitAll} onZoomSelection={zoomToSelection} onReset={() => applyZoom(1)} />}
-          <Button variant="icon" onClick={() => void stageRef.current?.requestFullscreen()} title="เต็มจอ" aria-label="แสดง SCADA เต็มจอ"><Fullscreen size={17} /></Button>
+          <Button variant="icon" onClick={() => void stageRef.current?.requestFullscreen()} title={t("เต็มจอ")} aria-label={t("แสดง SCADA เต็มจอ")}><Fullscreen size={17} /></Button>
         </div>
       </div>
       <div className="scada-stage" style={{ cursor: editable ? toolCursor(tool, spaceHeld) : undefined }} onPointerDown={beginDraw} onPointerMove={trackDraw} onPointerUp={finishDraw} onDragOver={(event) => { if (editable && Array.from(event.dataTransfer.items).some((item) => item.type.startsWith("image/"))) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={(event) => { const file = event.dataTransfer.files[0]; if (!editable || !file?.type.startsWith("image/")) return; event.preventDefault(); const position = flowRef.current?.screenToFlowPosition({ x: event.clientX, y: event.clientY }); void uploadImage(file, undefined, position); }}>
@@ -1153,22 +1156,22 @@ export function ScadaCanvas({ screenId, design, editable, devices, latestByDevic
           {editable && selectedIDs.length > 0 && (
             <Panel position="top-center">
               <div className="scada-selection-toolbar">
-                {selectedIDs.length >= 2 && <><Button variant="icon" compact onClick={() => alignSelection("left")} title="ชิดซ้าย" aria-label="จัดชิดซ้าย"><AlignHorizontalJustifyStart size={16} /></Button>
-                <Button variant="icon" compact onClick={() => alignSelection("center-h")} title="กึ่งกลางแนวนอน" aria-label="จัดกึ่งกลางแนวนอน"><AlignHorizontalJustifyCenter size={16} /></Button>
-                <Button variant="icon" compact onClick={() => alignSelection("right")} title="ชิดขวา" aria-label="จัดชิดขวา"><AlignHorizontalJustifyEnd size={16} /></Button>
+                {selectedIDs.length >= 2 && <><Button variant="icon" compact onClick={() => alignSelection("left")} title={t("ชิดซ้าย")} aria-label={t("จัดชิดซ้าย")}><AlignHorizontalJustifyStart size={16} /></Button>
+                <Button variant="icon" compact onClick={() => alignSelection("center-h")} title={t("กึ่งกลางแนวนอน")} aria-label={t("จัดกึ่งกลางแนวนอน")}><AlignHorizontalJustifyCenter size={16} /></Button>
+                <Button variant="icon" compact onClick={() => alignSelection("right")} title={t("ชิดขวา")} aria-label={t("จัดชิดขวา")}><AlignHorizontalJustifyEnd size={16} /></Button>
                 <span className="mx-1 h-5 w-px bg-line" />
-                <Button variant="icon" compact onClick={() => alignSelection("top")} title="ชิดบน" aria-label="จัดชิดบน"><AlignVerticalJustifyStart size={16} /></Button>
-                <Button variant="icon" compact onClick={() => alignSelection("middle-v")} title="กึ่งกลางแนวตั้ง" aria-label="จัดกึ่งกลางแนวตั้ง"><AlignVerticalJustifyCenter size={16} /></Button>
-                <Button variant="icon" compact onClick={() => alignSelection("bottom")} title="ชิดล่าง" aria-label="จัดชิดล่าง"><AlignVerticalJustifyEnd size={16} /></Button>
+                <Button variant="icon" compact onClick={() => alignSelection("top")} title={t("ชิดบน")} aria-label={t("จัดชิดบน")}><AlignVerticalJustifyStart size={16} /></Button>
+                <Button variant="icon" compact onClick={() => alignSelection("middle-v")} title={t("กึ่งกลางแนวตั้ง")} aria-label={t("จัดกึ่งกลางแนวตั้ง")}><AlignVerticalJustifyCenter size={16} /></Button>
+                <Button variant="icon" compact onClick={() => alignSelection("bottom")} title={t("ชิดล่าง")} aria-label={t("จัดชิดล่าง")}><AlignVerticalJustifyEnd size={16} /></Button>
                 <span className="mx-1 h-5 w-px bg-line" /></>}
                 <label title="Background color">Fill <input type="color" value={selected?.data.backgroundColor || "#ffffff"} onChange={(event) => updateSelection({ backgroundColor: event.target.value })} /></label>
                 <label title="Border color">Stroke <input type="color" value={selected?.data.borderColor || "#94a3b8"} onChange={(event) => updateSelection({ borderColor: event.target.value })} /></label>
-                <select aria-label="ชนิดเส้นขอบ" value={selected?.data.borderStyle || "solid"} onChange={(event) => updateSelection({ borderStyle: event.target.value as ScadaNodeData["borderStyle"] })}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select>
+                <select aria-label={t("ชนิดเส้นขอบ")} value={selected?.data.borderStyle || "solid"} onChange={(event) => updateSelection({ borderStyle: event.target.value as ScadaNodeData["borderStyle"] })}><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select>
                 <Button variant="text" compact onClick={() => updateSelection({ borderEnabled: !(selected?.data.borderEnabled ?? true) })}>{selected?.data.borderEnabled === false ? "Border off" : "Border on"}</Button>
                 <Button variant="text" compact onClick={renameSelection}>Rename</Button>
                 <Button variant="text" compact onClick={() => updateSelection({ hidden: !selected?.data.hidden })}>{selected?.data.hidden ? "Unhide" : "Hide"}</Button>
                 <Button variant="text" compact onClick={() => updateSelection({ locked: !selectionLocked })}>{selectionLocked ? "Unlock" : "Lock"}</Button>
-                <span className="px-1.5 text-xs font-bold text-ink-soft">{selectedIDs.length} รายการ</span>
+                <span className="px-1.5 text-xs font-semibold text-ink-soft">{selectedIDs.length} {t("รายการ")}</span>
               </div>
             </Panel>
           )}
@@ -1191,12 +1194,12 @@ export function ScadaCanvas({ screenId, design, editable, devices, latestByDevic
       {canUngroup && <><span /><button onClick={() => { ungroupSelection(); setContextMenu(null); }}>Ungroup</button></>}
     </div>}
     {editable && <ScadaInspector selected={selected} devices={devices} latestByDevice={latestByDevice} catalogs={catalogs} versions={versions} canPublish={canPublish} onUpdate={updateSelected} onImageUpload={(file) => selected && uploadImage(file, selected.id)} onRollback={onRollback} />}
-    {!editable && !hideInspector && <aside className="scada-inspector viewer-info"><header><History size={17} /><div><strong>Published history</strong><small>เวอร์ชัน immutable</small></div></header><VersionHistory versions={versions} canPublish={canPublish} onRollback={onRollback} /></aside>}
+    {!editable && !hideInspector && <aside className="scada-inspector viewer-info"><header><History size={17} /><div><strong>Published history</strong><small>{t("เวอร์ชัน immutable")}</small></div></header><VersionHistory versions={versions} canPublish={canPublish} onRollback={onRollback} /></aside>}
   </div>;
 }
 
 function VersionHistory({ versions, canPublish, onRollback }: { versions: ScadaScreenVersion[]; canPublish: boolean; onRollback: (version: ScadaScreenVersion) => Promise<void> }) {
-  return <div className="version-list">{versions.map((version) => <div key={version.version}><span><strong>Version {version.version}</strong><small><Clock3 size={12} /> {formatDate(version.publishedAt)} · Draft {version.sourceDraftVersion}</small></span>{version.current ? <StatusTag tone="active">Current</StatusTag> : canPublish ? <Button variant="icon" onClick={() => void onRollback(version)} title={`Rollback ไป Version ${version.version}`} aria-label={`Rollback ไป Version ${version.version}`}><RotateCcw size={15} /></Button> : null}</div>)}{versions.length === 0 && <p className="muted-text">ยังไม่มี Published version</p>}</div>;
+  return <div className="version-list">{versions.map((version) => <div key={version.version}><span><strong>Version {version.version}</strong><small><Clock3 size={12} /> {formatDate(version.publishedAt)} · Draft {version.sourceDraftVersion}</small></span>{version.current ? <StatusTag tone="active">Current</StatusTag> : canPublish ? <Button variant="icon" onClick={() => void onRollback(version)} title={t("Rollback ไป Version {0}", [version.version])} aria-label={t("Rollback ไป Version {0}", [version.version])}><RotateCcw size={15} /></Button> : null}</div>)}{versions.length === 0 && <p className="muted-text">{t("ยังไม่มี Published version")}</p>}</div>;
 }
 
 function SaveState({ state }: { state: "saved" | "dirty" | "saving" | "conflict" | "error" }) {
@@ -1208,7 +1211,7 @@ function ScadaInspector({ selected, devices, latestByDevice, catalogs, versions,
   selected?: FlowNode; devices: Device[]; latestByDevice: Record<string, LatestTelemetry>; catalogs: Record<string, Record<string, PointMeta>>; versions: ScadaScreenVersion[]; canPublish: boolean;
   onUpdate: (data: ScadaNodeData) => void; onImageUpload: (file: File) => void | Promise<void>; onRollback: (version: ScadaScreenVersion) => Promise<void>;
 }) {
-  if (!selected) return <aside className="scada-inspector"><header><History size={17} /><div><strong>Published history</strong><small>เลือก Node เพื่อแก้ไขคุณสมบัติ</small></div></header><VersionHistory versions={versions} canPublish={canPublish} onRollback={onRollback} /></aside>;
+  if (!selected) return <aside className="scada-inspector"><header><History size={17} /><div><strong>Published history</strong><small>{t("เลือก Node เพื่อแก้ไขคุณสมบัติ")}</small></div></header><VersionHistory versions={versions} canPublish={canPublish} onRollback={onRollback} /></aside>;
   const data = selected.data;
   const update = (patch: Partial<ScadaNodeData>) => onUpdate({ ...data, ...patch });
   const bound = selected.type === "metric" || selected.type === "led";
@@ -1224,7 +1227,7 @@ function ScadaInspector({ selected, devices, latestByDevice, catalogs, versions,
     {selected.type === "led" && <NumberField label="On when value equals" value={data.onValue} onChange={(onValue) => update({ onValue })} />}
     {selected.type === "shape" && <label>Shape<Select value={data.shapeKind || "rectangle"} onValueChange={(value) => update({ shapeKind: value as ScadaNodeData["shapeKind"] })}><SelectTrigger aria-label="Shape"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="rectangle">Rectangle</SelectItem><SelectItem value="circle">Circle</SelectItem><SelectItem value="triangle">Triangle</SelectItem><SelectItem value="diamond">Diamond</SelectItem><SelectItem value="hexagon">Hexagon</SelectItem></SelectContent></Select></label>}
     {selected.type === "clock" && <label>Timezone<Select value={data.timezone || "Asia/Bangkok"} onValueChange={(value) => update({ timezone: value })}><SelectTrigger aria-label="Timezone"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Asia/Bangkok">Asia/Bangkok</SelectItem><SelectItem value="UTC">UTC</SelectItem><SelectItem value="Asia/Singapore">Asia/Singapore</SelectItem><SelectItem value="Asia/Tokyo">Asia/Tokyo</SelectItem></SelectContent></Select></label>}
-    {selected.type === "image" && <><label>Image URL<TextInput value={data.imageUrl || ""} maxLength={2048} placeholder="https://… or /images/…" onChange={(event) => update({ imageUrl: event.target.value })} /></label><label className="scada-image-picker">Upload from computer<input className="nodrag" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { const file = event.target.files?.[0]; if (file) void onImageUpload(file); event.currentTarget.value = ""; }} /><small>PNG, JPEG หรือ WebP ไม่เกิน 2 MB</small></label></>}
+    {selected.type === "image" && <><label>Image URL<TextInput value={data.imageUrl || ""} maxLength={2048} placeholder="https://… or /images/…" onChange={(event) => update({ imageUrl: event.target.value })} /></label><label className="scada-image-picker">Upload from computer<input className="nodrag" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { const file = event.target.files?.[0]; if (file) void onImageUpload(file); event.currentTarget.value = ""; }} /><small>{t("PNG, JPEG หรือ WebP ไม่เกิน 2 MB")}</small></label></>}
     {selected.type === "ticker" && <label>Message<TextInput value={data.text || ""} maxLength={200} onChange={(event) => update({ text: event.target.value })} /></label>}
     {selected.type === "label" && <><div className="inspector-grid"><label>Text color<input className="scada-color-input" type="color" value={data.textColor || "#0f172a"} onChange={(event) => update({ textColor: event.target.value })} /></label><NumberField label="Font size" value={data.fontSize ?? 18} min={8} max={144} onChange={(fontSize) => update({ fontSize })} /></div><label>Weight<Select value={data.fontWeight || "bold"} onValueChange={(value) => update({ fontWeight: value as ScadaNodeData["fontWeight"] })}><SelectTrigger aria-label="Text weight"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="normal">Normal</SelectItem><SelectItem value="bold">Bold</SelectItem></SelectContent></Select></label></>}
     {listed && <DataItemsEditor items={data.items || []} devices={devices} latestByDevice={latestByDevice} catalogs={catalogs} alarms={selected.type === "alarms"} onChange={(items) => update({ items })} />}
@@ -1251,7 +1254,7 @@ function BindingEditor({ binding, devices, latestByDevice, catalogs, onChange }:
   return <div className="binding-editor">
     <label>Device<Select value={current.deviceId} onValueChange={changeDevice}><SelectTrigger aria-label="Device"><SelectValue /></SelectTrigger><SelectContent>{devices.map((device) => <SelectItem key={device.id} value={device.id}>{device.name}</SelectItem>)}</SelectContent></Select></label>
     <label>Parameter<Select value={current.pointKey} onValueChange={changePoint}>
-      <SelectTrigger aria-label="Parameter"><SelectValue placeholder={options.length === 0 ? "ยังไม่มีข้อมูล" : "-- เลือก parameter --"} /></SelectTrigger>
+      <SelectTrigger aria-label="Parameter"><SelectValue placeholder={options.length === 0 ? t("ยังไม่มีข้อมูล") : t("-- เลือก parameter --")} /></SelectTrigger>
       <SelectContent>{options.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}{option.tag ? ` · ${option.tag}` : ""}</SelectItem>)}</SelectContent>
     </Select></label>
     <div className="inspector-grid"><label>Unit<TextInput value={pointMeta(catalogs[current.deviceId] || {}, current.pointKey).unit || current.unit} readOnly /></label><label>Decimals<TextInput type="number" value={String(pointMeta(catalogs[current.deviceId] || {}, current.pointKey).decimals ?? current.decimals)} readOnly /></label></div>
@@ -1292,7 +1295,7 @@ function DataItemsEditor({ items, devices, latestByDevice, catalogs, alarms, onC
   const fallbackMeta = pointMeta(catalogs[fallbackDeviceId] || {}, fallbackPointKey);
   const fallback = { deviceId: fallbackDeviceId, pointKey: fallbackPointKey, unit: fallbackMeta.unit, decimals: fallbackMeta.decimals };
   const patch = (index: number, next: Partial<ScadaDataItem>) => onChange(items.map((item, itemIndex) => itemIndex === index ? { ...item, ...next } : item));
-  return <section className="scada-item-editor"><div className="item-editor-heading"><strong>{alarms ? "Alarm points" : "Table rows"}</strong><Button type="button" variant="icon" disabled={items.length >= 20 || devices.length === 0} onClick={() => onChange([...items, { label: `Point ${items.length + 1}`, binding: fallback }])} title="เพิ่ม point" aria-label="เพิ่ม point">+</Button></div>{items.map((item, index) => <div className="scada-item-row" key={`${index}-${item.binding.deviceId}`}><label>Label<TextInput value={item.label} maxLength={100} onChange={(event) => patch(index, { label: event.target.value })} /></label><BindingEditor binding={item.binding} devices={devices} latestByDevice={latestByDevice} catalogs={catalogs} onChange={(binding) => patch(index, { binding })} />{alarms && <div className="inspector-grid"><NumberField label="Low alarm" value={item.minAlarm} onChange={(minAlarm) => patch(index, { minAlarm })} /><NumberField label="High alarm" value={item.maxAlarm} onChange={(maxAlarm) => patch(index, { maxAlarm })} /></div>}<Button type="button" variant="text" danger disabled={items.length <= 1} onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))}>ลบแถว</Button></div>)}</section>;
+  return <section className="scada-item-editor"><div className="item-editor-heading"><strong>{alarms ? "Alarm points" : "Table rows"}</strong><Button type="button" variant="icon" disabled={items.length >= 20 || devices.length === 0} onClick={() => onChange([...items, { label: `Point ${items.length + 1}`, binding: fallback }])} title={t("เพิ่ม point")} aria-label={t("เพิ่ม point")}>+</Button></div>{items.map((item, index) => <div className="scada-item-row" key={`${index}-${item.binding.deviceId}`}><label>Label<TextInput value={item.label} maxLength={100} onChange={(event) => patch(index, { label: event.target.value })} /></label><BindingEditor binding={item.binding} devices={devices} latestByDevice={latestByDevice} catalogs={catalogs} onChange={(binding) => patch(index, { binding })} />{alarms && <div className="inspector-grid"><NumberField label="Low alarm" value={item.minAlarm} onChange={(minAlarm) => patch(index, { minAlarm })} /><NumberField label="High alarm" value={item.maxAlarm} onChange={(maxAlarm) => patch(index, { maxAlarm })} /></div>}<Button type="button" variant="text" danger disabled={items.length <= 1} onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))}>{t("ลบแถว")}</Button></div>)}</section>;
 }
 
 // "group" lets NodeHandles reveal its dots on hover via Tailwind group-hover, without any
@@ -1332,7 +1335,7 @@ function InlineTextEdit({ value, className, onCommit, onCancel }: { value: strin
   />;
 }
 
-const inlineEditClass = "w-full rounded-[var(--radius-sm)] border border-focus bg-surface px-1.5 py-1 text-sm font-bold text-ink outline-none";
+const inlineEditClass = "w-full rounded-[var(--radius-sm)] border border-focus bg-surface px-1.5 py-1 text-sm font-semibold text-ink outline-none";
 
 function EquipmentNode({ data, selected }: NodeProps<FlowNode>) {
   const icons = { "solar-panel": SunMedium, inverter: Zap, meter: CircleGauge, grid: Workflow };
@@ -1456,7 +1459,7 @@ function readBinding(data: RuntimeScadaNodeData, binding?: ScadaNodeData["bindin
   const missing = value == null || !Number.isFinite(value);
   const meta = binding ? pointMeta(data.catalogs?.[binding.deviceId] || {}, binding.pointKey) : undefined;
   const display = binding ? latest?.displayItemMap?.[binding.pointKey] : undefined;
-  return { value, missing, formatted: missing ? "—" : display || value.toLocaleString(undefined, { minimumFractionDigits: meta?.decimals ?? binding?.decimals ?? 1, maximumFractionDigits: meta?.decimals ?? binding?.decimals ?? 1 }), observedAt: latest?.observedAt };
+  return { value, missing, formatted: missing ? "—" : formatPoint(value, meta?.decimals ?? binding?.decimals ?? 1, display), observedAt: latest?.observedAt };
 }
 
 function Quality({ reading }: { reading: BindingReading }) {

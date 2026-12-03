@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portfolio Summary — layout options</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono&family=Noto+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+:root {
+  --ink:#0a0a0a; --muted:#6b6b6b; --line:#e8e8ec; --surface:#fff; --canvas:#fafafa;
+  --action:#e36414; --action-subtle:#fff1e7; --action-border:#fed7b9; --secondary:#20970b;
+  --success:#10b981; --warning:#f59e0b; --danger:#ef4444; --offline:#6b7280;
+  --success-ink:#047857; --warning-ink:#92400e; --danger-ink:#b91c1c; --offline-ink:#4b5563;
+  --success-tint:#ecfdf5; --warning-tint:#fffbeb; --danger-tint:#fef2f2; --neutral-tint:#f2f2f4;
+  --r-md:8px; --r-lg:12px;
+  --font-body:"DM Sans","Noto Sans Thai","Leelawadee UI","Segoe UI",sans-serif; --font-mono:"JetBrains Mono",Consolas,monospace;
+}
+*{box-sizing:border-box} body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.5 var(--font-body)}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.02em} h1{font-size:22px} h2{font-size:15px} h3{font-size:13px}
+.muted{color:var(--muted)} .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.switch{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;padding:12px 24px;background:#fffd;border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.switch button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer}
+.switch button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.switch .pick{margin-left:auto;background:var(--action);border-color:var(--action);color:#0a0a0a;font-weight:600}
+.page{max-width:1320px;margin:0 auto;padding:20px 24px 48px;display:grid;gap:16px}
+.head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.head .scope{margin-left:auto;display:flex;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--surface);font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;min-width:0}
+.card h2{margin-bottom:2px} .card .sub{font-size:12px;color:var(--muted);margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.kpi .label{font-size:12px;color:var(--muted)} .kpi .val{font-size:26px;font-weight:600;letter-spacing:-.02em;margin:2px 0}
+.kpi .val small{font-size:13px;color:var(--muted);font-weight:500;margin-left:3px}
+.delta{font-size:12px} .up{color:var(--success-ink)} .down{color:var(--danger-ink)}
+.g-2-1{display:grid;grid-template-columns:2fr 1fr;gap:16px} .g-1-1{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+svg{display:block;width:100%;height:auto} svg text{font:11px var(--font-body);fill:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px} th{font-weight:500;color:var(--muted);text-align:left;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line)} td.r,th.r{text-align:right} tr:last-child td{border-bottom:0}
+.bar{height:6px;border-radius:3px;background:var(--neutral-tint);position:relative;min-width:80px} .bar i{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.att{display:grid;gap:8px}
+.att-item{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;padding:10px 12px;border-radius:var(--r-md);border:1px solid}
+.att-item.danger{background:var(--danger-tint);border-color:#fecaca} .att-item.warning{background:var(--warning-tint);border-color:#fde68a} .att-item.info{background:var(--neutral-tint);border-color:var(--line)}
+.att-item b{display:block;font-weight:600} .att-item span{font-size:12px;color:var(--muted)} .att-item a{font-size:12px;color:var(--action);text-decoration:none;white-space:nowrap}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap} .legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.pcard{display:grid;gap:6px} .pcard .top{display:flex;justify-content:space-between;align-items:center}
+.pcard .big{font-size:20px;font-weight:600} .pcard.off{opacity:.65}
+.banner{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.variant{display:none} .variant.on{display:grid;gap:16px}
+.note{font-size:12px;color:var(--muted);border-left:3px solid var(--action);padding:2px 10px}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.g-2-1,.g-1-1{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="switch" style="height:56px;padding:0 24px">
+  <span class="muted">Monitoring</span><span class="muted">/</span><b>Portfolio Monitoring</b>
+  <span class="chip" style="margin-left:auto;color:var(--muted)">⌕ ค้นหา… <span class="mono">Ctrl K</span></span>
+  <span class="chip"><span class="dot" style="background:var(--success)"></span>Live</span>
+  <div style="position:relative">
+    <button id="bell" aria-label="ALARM" style="position:relative;border:1px solid var(--line);background:var(--surface);border-radius:999px;width:36px;height:36px;cursor:pointer;font-size:16px;padding:0">🔔<span style="position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;font-weight:600;line-height:18px;padding:0 4px">3</span></button>
+    <div id="bellPanel" class="card" style="position:absolute;right:0;top:44px;width:400px;box-shadow:0 10px 15px -3px rgb(0 0 0/10%),0 4px 6px -4px rgb(0 0 0/10%);z-index:10">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><h2>ALARM</h2><span class="muted" style="font-size:12px">3 active</span></div>
+      <div class="sub">เรียงตามความรุนแรง · ทุก plant ที่มีสิทธิ์</div>
+      <div class="att" id="attA"></div><div id="setupA"></div>
+      <a href="#" style="display:block;text-align:center;margin-top:10px;font-size:13px;color:var(--action);text-decoration:none">ดูทั้งหมดใน Alarms &amp; Event Logbook →</a>
+    </div>
+  </div>
+  <span class="chip">👤 Admin ▾</span>
+</div>
+
+<main class="page">
+  <div class="head">
+    <div><h1>ภาพรวม Portfolio</h1><div class="muted">30 พ.ย. 2026 · ข้อมูลล่าสุด 23:19 · ตัวเลขจริงจาก DB 192.168.1.172 (Huawei inverter)</div></div>
+    <div class="scope"><span class="chip">Organization: GetzEnergy ▾</span><span class="chip">All plants ▾</span><span class="chip">Today ▾</span></div>
+  </div>
+  <section class="kpis" id="kpis"></section>
+
+  <section class="g-2-1">
+    <div class="card"><h2>กำลังผลิตรวม (kW)</h2><div class="sub">วันนี้เทียบเมื่อวาน · ค่าเฉลี่ยรายชั่วโมง</div><div id="curveA"></div><div class="legend"><span><i style="background:var(--action)"></i>วันนี้</span><span><i style="background:var(--offline)"></i>เมื่อวาน</span></div></div>
+    <div class="card"><h2>พลังงานรายวัน (MWh)</h2><div class="sub">7 วันล่าสุด · แยก plant หลัก</div><div id="barsA"></div><div class="legend" id="barLegendA"></div></div>
+  </section>
+  <section style="display:grid;grid-template-columns:1fr 1.35fr;gap:16px">
+    <div class="card"><h2>แผนที่ Plant</h2><div class="sub">ขนาดวง = พลังงานวันนี้ · สี = สถานะ · คลิกวง → Site Dashboard</div><div id="mapC"></div><div class="legend"><span><i style="background:var(--success)"></i>ปกติ</span><span><i style="background:var(--warning)"></i>ต่ำกว่าเกณฑ์</span><span><i style="background:var(--danger)"></i>ผลิตต่ำมาก</span><span><i style="background:var(--offline)"></i>ไม่มีข้อมูล</span></div></div>
+    <div class="card"><h2>Plant ranking</h2><div class="sub">เรียงตาม Specific yield (kWh/kWp) · คลิกแถว → Site Dashboard</div><div id="tableA"></div></div>
+  </section>
+
+  <p class="note">KPI + กราฟ = ผลผลิต (ผู้บริหาร) · ALARM = กระดิ่งบน topbar (badge = จำนวน active, เห็นได้ทุกหน้า). คลิกแถว/การ์ด plant → Site Dashboard ของ plant นั้น (และตั้งเป็น scope ล่าสุด). ทุกตัวเลขมาจาก rollup ฝั่ง server — ไม่ต้องเลือก dropdown ก่อนเห็นข้อมูล</p>
+</main>
+
+<script>
+const days=["24","25","26","27","28","29","30"];
+const P=[ // name, devices, capKw(sum Pmax), daily kWh 24..30, peak kW today, lat, lng
+ ["SUT",31,4936,[26801,22723,26784,27410,21823,15147,18153],3236,14.882,102.018],
+ ["AICA",30,3300,[14440,15458,14775,15442,16416,9500,9037],1743,14.294,100.805],
+ ["SURETEX",17,2907,[9866,8136,9776,4833,7814,830,3979],726,9.073,99.264],
+ ["INI",14,1048,[5474,6014,5747,6084,5728,3266,3214],629,14.289,100.811],
+ ["Future-Flex",7,770,[2880,2359,2724,3292,3103,1622,2204],374,13.615,100.230],
+ ["Enter",9,495,[1760,1707,1664,1712,1280,1089,1227],192,13.895,100.586],
+ ["RASC",3,264,[784,628,730,734,557,328,532],88,12.704,101.161],
+ ["PTIC",2,220,[916,901,924,988,966,507,712],124,12.995,101.446],
+ ["Minburi",2,132,[499,511,507,496,492,394,285],46,13.820,100.734],
+ ["Talingchan",1,66,[140,134,132,138,143,123,129],19,13.774,100.408],
+].map(([name,devs,cap,d,peak,lat,lng])=>({name,devs,cap,d,peak,lat,lng,today:d[6],yest:d[5],sy:d[6]/cap,status:"ok"}));
+const OFF=[["VISTEC 2",11,13.002,101.444],["THAIOIL 1",7,13.120,100.910],["VISTEC 1",6,13.002,101.444],["Solar 1 (CHPP)",5,12.790,101.854],["KVIS 2",2,13.002,101.449],["KVIS 1",1,13.002,101.449]].map(([name,devs,lat,lng])=>({name,devs,lat,lng,status:"off"}));
+const today=[0,0,0,0,0,0,79,743,2337,5163,5642,5472,5870,4874,4057,3533,1407,181,0,0,0,0,0,0];
+const yest=[0,0,0,0,0,0,105,931,2331,3512,4092,4721,4835,4513,3758,2959,949,138,0,0,0,0,0,0];
+const sys=[...P].map(p=>p.sy).sort((a,b)=>a-b), median=(sys[4]+sys[5])/2;
+P.forEach(p=>{p.ratio=p.sy/median; if(p.ratio<.6)p.status="bad"; else if(p.ratio<.8)p.status="warn";});
+const totToday=P.reduce((s,p)=>s+p.today,0), totYest=P.reduce((s,p)=>s+p.yest,0), cap=P.reduce((s,p)=>s+p.cap,0);
+const tot7=P.reduce((s,p)=>s+p.d.reduce((a,b)=>a+b,0),0), devOn=P.reduce((s,p)=>s+p.devs,0), devOff=OFF.reduce((s,p)=>s+p.devs,0);
+const fmt=(n,d=0)=>n.toLocaleString("en-US",{maximumFractionDigits:d,minimumFractionDigits:d});
+const col={ok:"var(--success)",warn:"var(--warning)",bad:"var(--danger)",off:"var(--offline)"};
+const lbl={ok:"ปกติ",warn:"ต่ำกว่าเกณฑ์",bad:"ผลิตต่ำมาก",off:"ไม่มีข้อมูล"};
+
+document.getElementById("kpis").innerHTML=[
+ ["พลังงานวันนี้",fmt(totToday/1000,1),"MWh",`<span class="up">▲ ${fmt((totToday/totYest-1)*100)}%</span> vs เมื่อวาน ${fmt(totYest/1000,1)}`],
+ ["กำลังผลิตตอนนี้","0","kW",`กลางคืน · peak วันนี้ <b>${fmt(5.87,2)} MW</b> @12:00`],
+ ["Specific yield วันนี้",fmt(totToday/cap,2),"kWh/kWp",`ขนาดติดตั้งรวม ${fmt(cap/1000,1)} MW (จาก Pmax)`],
+ ["พลังงาน 7 วัน",fmt(tot7/1000,0),"MWh",`เฉลี่ย ${fmt(tot7/7000,1)} MWh/วัน`],
+ ["Plant ออนไลน์",`${P.length}<small>/ ${P.length+OFF.length}</small>`,"",`Device ${devOn}/${devOn+devOff} · <span class="down">${OFF.length} plant ไม่มีข้อมูล</span>`],
+].map(([l,v,u,s])=>`<div class="card kpi"><div class="label">${l}</div><div class="val mono">${v}<small>${u}</small></div><div class="delta muted">${s}</div></div>`).join("");
+
+function curve(el){const W=640,H=220,L=40,B=24,mx=6000,x=i=>L+i*(W-L-8)/23,y=v=>H-B-v/mx*(H-B-10);
+ const path=a=>a.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join("");
+ let g="";for(let v=0;v<=mx;v+=2000)g+=`<line x1="${L}" x2="${W-8}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v/1000}k</text>`;
+ for(let h=0;h<24;h+=3)g+=`<text x="${x(h)}" y="${H-6}" text-anchor="middle">${String(h).padStart(2,"0")}:00</text>`;
+ document.getElementById(el).innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}<path d="${path(today)} L${x(23)} ${y(0)} L${x(0)} ${y(0)}Z" fill="var(--action)" opacity=".08"/><path d="${path(yest)}" fill="none" stroke="var(--offline)" stroke-width="1.5" stroke-dasharray="4 3"/><path d="${path(today)}" fill="none" stroke="var(--action)" stroke-width="2.2"/><circle cx="${x(12)}" cy="${y(5870)}" r="4" fill="var(--action)"/><text x="${x(12)+8}" y="${y(5870)-6}" style="fill:var(--ink)">peak 5,870 kW</text></svg>`;}
+
+function bars(el,legEl){const W=360,H=220,L=30,B=24,mx=70,top=["SUT","AICA","SURETEX","INI"],cs=["var(--action)","#f4a261","#2a9d8f","#20970b","#c4c4cc"];
+ const bw=(W-L-8)/7*.62,x=i=>L+(i+.19)*(W-L-8)/7,y=v=>(H-B)-v/mx*(H-B-10);let g="";
+ for(let v=0;v<=mx;v+=20)g+=`<line x1="${L}" x2="${W-8}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-5}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ days.forEach((d,i)=>{let acc=0;const parts=top.map(n=>P.find(p=>p.name==n).d[i]/1000);parts.push(P.filter(p=>!top.includes(p.name)).reduce((s,p)=>s+p.d[i],0)/1000);
+  parts.forEach((v,k)=>{g+=`<rect x="${x(i)}" y="${y(acc+v)}" width="${bw}" height="${y(acc)-y(acc+v)}" fill="${cs[k]}"/>`;acc+=v;});
+  g+=`<text x="${x(i)+bw/2}" y="${H-6}" text-anchor="middle" style="${i==6?"fill:var(--ink);font-weight:600":""}">${d}</text>`;});
+ document.getElementById(el).innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+ document.getElementById(legEl).innerHTML=[...top,"อื่นๆ"].map((n,k)=>`<span><i style="background:${cs[k]}"></i>${n}</span>`).join("");}
+
+function spark(a,w=110,h=28,c="var(--action)"){const m=Math.max(...a)||1;return `<svg viewBox="0 0 ${w} ${h}" style="width:${w}px"><polyline fill="none" stroke="${c}" stroke-width="1.6" points="${a.map((v,i)=>`${i*w/(a.length-1)},${h-2-v/m*(h-4)}`).join(" ")}"/></svg>`;}
+
+function table(el,compact){const rows=[...P].sort((a,b)=>b.sy-a.sy);const mx=rows[0].sy;
+ document.getElementById(el).innerHTML=`<table><thead><tr><th>Plant</th>${compact?"":"<th class=r>Devices</th><th class=r>kWp</th>"}<th class=r>วันนี้ (MWh)</th><th>Specific yield</th>${compact?"":"<th>7 วัน</th>"}</tr></thead><tbody>${rows.map(p=>`<tr>
+ <td><span class="dot" style="background:${col[p.status]}"></span> <b>${p.name}</b></td>${compact?"":`<td class="r mono">${p.devs}</td><td class="r mono">${fmt(p.cap)}</td>`}
+ <td class="r mono">${fmt(p.today/1000,1)}</td>
+ <td><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><i style="width:${p.sy/mx*100}%;background:${col[p.status]}"></i></div><span class="mono">${fmt(p.sy,2)}</span></div></td>
+ ${compact?"":`<td>${spark(p.d,90,24,"var(--offline)")}</td>`}</tr>`).join("")}</tbody></table>`;}
+
+const ATT=[
+ ["danger","⛔",`Communication lost · ${OFF.length} plant`,`${OFF.map(p=>p.name).join(", ")} · ${devOff} devices ไม่ส่งข้อมูล > 24 ชม.`,"ดู Gateway"],
+ ["danger","▼","Low performance · SURETEX",`Specific yield 1.37 = 52% ของค่ากลาง ${fmt(median,2)} kWh/kWp · 3 วันติด`,"ดู Site"],
+ ["warning","▼","Low performance · Talingchan, RASC",`1.95 และ 2.02 kWh/kWp (< 80% ค่ากลาง)`,"ดู Analytics"],
+ ["ok","✓","Inverter fault code","0 inverter มี fault code ≠ 0 ตอนนี้",""],
+];
+function att(el){document.getElementById(el).innerHTML=ATT.map(([k,i,t,s,a])=>`<div class="att-item ${k=="ok"?"info":k}"><div>${i}</div><div><b>${t}</b><span>${s}</span></div>${a?`<a href="#">${a} →</a>`:"<span></span>"}</div>`).join("");
+ document.getElementById("setupA").innerHTML=`<div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:12px" class="muted">⚙ Setup ไม่ครบ 2 รายการ (ยังไม่มี Alarm rule · kWp ว่าง) — แสดงใน <a href="#" style="color:var(--action)">Assets &amp; Config</a> ไม่ใช่ ALARM</div>`;}
+function cards(){document.getElementById("bannerB").innerHTML=`<b>ต้องดู:</b>`+ATT.map(([k,i,t])=>`<span class="chip" style="border-color:${k=="danger"?"#fecaca":k=="warning"?"#fde68a":"var(--line)"};background:${k=="danger"?"var(--danger-tint)":k=="warning"?"var(--warning-tint)":"var(--surface)"}">${i} ${t}</span>`).join("");
+ const all=[...P.sort((a,b)=>({bad:0,warn:1,ok:2})[a.status]-({bad:0,warn:1,ok:2})[b.status]||b.today-a.today),...OFF];
+ document.getElementById("cardsB").innerHTML=all.map(p=>p.status=="off"?`<div class="card pcard off"><div class="top"><h2>${p.name}</h2><span class="chip"><span class="dot" style="background:var(--offline)"></span>ไม่มีข้อมูล</span></div><div class="muted">${p.devs} devices · ข้อมูลล่าสุด &gt; 24 ชม.</div></div>`:
+ `<div class="card pcard"><div class="top"><h2>${p.name}</h2><span class="chip"><span class="dot" style="background:${col[p.status]}"></span>${lbl[p.status]}</span></div>
+ <div style="display:flex;justify-content:space-between;align-items:end"><div><div class="big mono">${fmt(p.today/1000,1)} <small class="muted">MWh</small></div><div class="muted" style="font-size:12px">${fmt(p.sy,2)} kWh/kWp · peak ${fmt(p.peak)} kW</div></div>${spark(p.d)}</div>
+ <div class="bar"><i style="width:${Math.min(p.ratio,1.4)/1.4*100}%;background:${col[p.status]}"></i></div><div class="muted" style="font-size:12px">${p.devs} inverters · ${fmt(p.cap)} kWp</div></div>`).join("");}
+
+function map(){const W=520,H=360,x=g=>(g-98.8)/(102.4-98.8)*W,y=t=>(15.4-t)/(15.4-8.7)*H;let g=`<rect width="${W}" height="${H}" rx="10" fill="#eef2f5"/><text x="12" y="20">(placeholder — หน้าจริงใช้ Leaflet ของ GIS เดิม)</text>`;
+ OFF.forEach(p=>g+=`<circle cx="${x(p.lng)+Math.random()*8}" cy="${y(p.lat)+Math.random()*8}" r="6" fill="var(--offline)" opacity=".7"/>`);
+ P.forEach(p=>{const r=5+Math.sqrt(p.today)/7;g+=`<circle cx="${x(p.lng)}" cy="${y(p.lat)}" r="${r}" fill="${col[p.status]}" opacity=".55" stroke="${col[p.status]}"/><text x="${x(p.lng)+r+3}" y="${y(p.lat)+4}" style="fill:var(--ink)">${p.name}</text>`;});
+ document.getElementById("mapC").innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;}
+
+curve("curveA");bars("barsA","barLegendA");table("tableA");att("attA");map();document.getElementById("bell").onclick=()=>{const p=document.getElementById("bellPanel");p.hidden=!p.hidden;};
+</script>
+</body>
+</html>

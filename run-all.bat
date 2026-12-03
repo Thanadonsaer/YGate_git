@@ -13,6 +13,7 @@ timeout /t 8 /nobreak >nul
 start "platform-api"          cmd /k "cd services\platform-api && go run ./cmd/platform-api"
 timeout /t 8 /nobreak >nul
 @REM start "modbus-api-middleware" cmd /k "cd modbus-api-middleware && go run ./cmd/middleware"
-start "web"                   cmd /k "cd apps\web && npm run dev"
+REM --webpack: Turbopack runs out of memory on this machine.
+start "web"                   cmd /k "cd apps\web && npm run dev -- --webpack"
 
 echo All services starting in separate windows.

@@ -1,8 +1,6 @@
 package httpapi
 
 import (
-	"errors"
-	"log"
 	"net/http"
 
 	"ygate/platform-api/internal/auth"
@@ -38,7 +36,7 @@ type updateMiddlewareRequest struct {
 func listMiddlewaresHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		gateways, err := service.Middlewares(r.Context(), principal)
-		if writeMiddlewareError(w, err) {
+		if writeCoreError(w, err, "middleware gateway") {
 			return
 		}
 		writeJSON(w, http.StatusOK, gateways)
@@ -57,7 +55,7 @@ func createMiddlewareHandler(service *core.Service) func(http.ResponseWriter, *h
 			CommandTimeoutSeconds: request.CommandTimeoutSeconds,
 			APIPollingEnabled:     request.APIPollingEnabled,
 		}, remoteIP(r.RemoteAddr))
-		if writeMiddlewareError(w, err) {
+		if writeCoreError(w, err, "middleware gateway") {
 			return
 		}
 		writeJSON(w, http.StatusCreated, gateway)
@@ -80,7 +78,7 @@ func updateMiddlewareHandler(service *core.Service) func(http.ResponseWriter, *h
 			CommandTimeoutSeconds: request.CommandTimeoutSeconds,
 			APIPollingEnabled:     request.APIPollingEnabled,
 		}, remoteIP(r.RemoteAddr))
-		if writeMiddlewareError(w, err) {
+		if writeCoreError(w, err, "middleware gateway") {
 			return
 		}
 		writeJSON(w, http.StatusOK, gateway)
@@ -90,7 +88,7 @@ func updateMiddlewareHandler(service *core.Service) func(http.ResponseWriter, *h
 func getMiddlewareConfigHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		snapshot, err := service.MiddlewareConfig(r.Context(), principal, r.PathValue("middlewareId"))
-		if writeMiddlewareError(w, err) {
+		if writeCoreError(w, err, "middleware gateway") {
 			return
 		}
 		writeJSON(w, http.StatusOK, snapshot)
@@ -100,7 +98,7 @@ func getMiddlewareConfigHandler(service *core.Service) func(http.ResponseWriter,
 func importMiddlewareConfigHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		result, err := service.ImportMiddlewareConfig(r.Context(), principal, r.PathValue("middlewareId"), remoteIP(r.RemoteAddr))
-		if writeMiddlewareError(w, err) {
+		if writeCoreError(w, err, "middleware gateway") {
 			return
 		}
 		writeJSON(w, http.StatusOK, result)
@@ -110,7 +108,7 @@ func importMiddlewareConfigHandler(service *core.Service) func(http.ResponseWrit
 func pushMiddlewareConfigHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		result, err := service.PushMiddlewareConfig(r.Context(), principal, r.PathValue("middlewareId"), remoteIP(r.RemoteAddr))
-		if writeMiddlewareError(w, err) {
+		if writeCoreError(w, err, "middleware gateway") {
 			return
 		}
 		writeJSON(w, http.StatusOK, result)
@@ -120,7 +118,7 @@ func pushMiddlewareConfigHandler(service *core.Service) func(http.ResponseWriter
 func listMiddlewarePlantsHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		plants, err := service.MiddlewarePlants(r.Context(), principal, r.PathValue("middlewareId"))
-		if writeMiddlewareError(w, err) {
+		if writeCoreError(w, err, "middleware gateway") {
 			return
 		}
 		writeJSON(w, http.StatusOK, plants)
@@ -134,7 +132,7 @@ func assignMiddlewarePlantHandler(service *core.Service) func(http.ResponseWrite
 			return
 		}
 		err := service.AssignMiddlewarePlant(r.Context(), principal, r.PathValue("middlewareId"), request.PlantID, remoteIP(r.RemoteAddr))
-		if writeMiddlewareError(w, err) {
+		if writeCoreError(w, err, "middleware gateway") {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -144,37 +142,9 @@ func assignMiddlewarePlantHandler(service *core.Service) func(http.ResponseWrite
 func unassignMiddlewarePlantHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		err := service.UnassignMiddlewarePlant(r.Context(), principal, r.PathValue("middlewareId"), r.PathValue("plantId"), remoteIP(r.RemoteAddr))
-		if writeMiddlewareError(w, err) {
+		if writeCoreError(w, err, "middleware gateway") {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}
-}
-
-func writeMiddlewareError(w http.ResponseWriter, err error) bool {
-	switch {
-	case err == nil:
-		return false
-	case errors.Is(err, core.ErrMiddlewareInvalid):
-		http.Error(w, err.Error(), http.StatusBadRequest)
-	case errors.Is(err, core.ErrInvalid):
-		http.Error(w, "invalid request data", http.StatusBadRequest)
-	case errors.Is(err, core.ErrForbidden):
-		http.Error(w, "permission denied", http.StatusForbidden)
-	case errors.Is(err, core.ErrMiddlewareNotFound), errors.Is(err, core.ErrNotFound), errors.Is(err, core.ErrMiddlewarePatchNotFound):
-		http.Error(w, "not found", http.StatusNotFound)
-	case errors.Is(err, core.ErrMiddlewareConflict):
-		http.Error(w, "middleware gateway already exists", http.StatusConflict)
-	case errors.Is(err, core.ErrMiddlewareOffline):
-		http.Error(w, "middleware gateway is offline", http.StatusServiceUnavailable)
-	case errors.Is(err, core.ErrMiddlewareCommandNAK):
-		writeJSON(w, http.StatusGatewayTimeout, map[string]any{
-			"code": "MIDDLEWARE_COMMAND_FAILED", "phase": "stage", "retryable": true,
-			"message": "Middleware ไม่สามารถทำคำสั่ง update ได้", "detail": err.Error(),
-		})
-	default:
-		log.Printf("middleware write failed: %v", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-	}
-	return true
 }

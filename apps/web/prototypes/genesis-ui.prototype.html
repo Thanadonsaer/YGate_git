@@ -1,0 +1,1123 @@
+<!doctype html>
+<!--
+  PROTOTYPE - throwaway. Standalone HTML/CSS/JS; double-click to open, no backend.
+  Light/Dark theme and TH/EN language toggles live in the top bar (saved per browser).
+  Question: what navigation layout and page-entry flow should YGATE use under
+  genesis-DESIGN.md? Three shell layouts (?variant=A|B|C, Alt+Left/Right or the
+  floating bar) over the same pages and mock data:
+    Portfolio -> site card -> Site Dashboard (Energy Flow + KPI) -> Devices / Alarms tabs
+    One page header pattern everywhere: overline + title left, actions right,
+    secondary first, the single primary action last; dialog footer Cancel | Save.
+-->
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YGATE Genesis Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=JetBrains+Mono&family=Noto+Sans+Thai:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=general-sans@500,600&display=swap">
+<style>
+:root {
+  --ink: #0a0a0a; --muted: #6b6b6b; --line: #e8e8ec; --surface: #ffffff; --canvas: #fafafa; --diagram: #f5f6f7;
+  --action: #e36414; --action-hover: #f4782a; --action-press: #ad4408; --action-subtle: #fff1e7; --on-action: #0a0a0a;
+  --neutral: #9c9c9c; --secondary: #20970b; --inactive-flow: #d9dde2; --offline: #6b7280;
+  --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
+  --success-ink: #047857; --warning-ink: #92400e; --danger-ink: #b91c1c; --offline-ink: #4b5563;
+  --success-tint: #ecfdf5; --warning-tint: #fffbeb; --danger-tint: #fef2f2; --neutral-tint: #f2f2f4;
+  --r-sm: 6px; --r-md: 8px; --r-lg: 12px;
+  --shadow-hover: 0 8px 30px rgb(0 0 0 / 8%); --shadow-glow: 0 4px 12px rgb(227 100 20 / 25%);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%);
+  --ring: 0 0 0 3px rgb(227 100 20 / 35%);
+  --font-display: "General Sans", "DM Sans", "Noto Sans Thai", "Leelawadee UI", "Segoe UI", sans-serif;
+  --font-body: "DM Sans", "Noto Sans Thai", "Leelawadee UI", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, monospace;
+  --topbar-bg: rgb(255 255 255 / 80%); --row-hover: #fcfcfd; --action-border: #fed7b9; --danger-border: #fecaca; --switch-off: #d4d4d8; --flow-dot: #ffffff;
+  color-scheme: light;
+}
+/* Dark palette: separately tuned so text/badges keep >= 4.5:1 on dark surfaces.
+   Orange fill keeps dark foreground; orange text uses a lighter tint. */
+:root[data-theme="dark"] {
+  --ink: #f4f4f5; --muted: #a1a1aa; --line: #2a2a31; --surface: #141417; --canvas: #0b0b0d; --diagram: #18181c;
+  --action: #e36414; --action-hover: #f4782a; --action-press: #fb923c; --action-subtle: #2e1a0d; --on-action: #0a0a0a;
+  --neutral: #71717a; --secondary: #4ade80; --inactive-flow: #3a3a43; --offline: #a1a1aa;
+  --success-ink: #34d399; --warning-ink: #fbbf24; --danger-ink: #f87171; --offline-ink: #a1a1aa;
+  --success-tint: #0d2a20; --warning-tint: #2a2110; --danger-tint: #2c1515; --neutral-tint: #1f1f24;
+  --shadow-hover: 0 8px 30px rgb(0 0 0 / 45%); --shadow-lg: 0 10px 24px rgb(0 0 0 / 50%);
+  --topbar-bg: rgb(20 20 23 / 80%); --row-hover: #18181c; --action-border: #7c3a12; --danger-border: #5b1d1d; --switch-off: #3f3f46; --flow-dot: #fff7ed;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--canvas); color: var(--ink); font: 400 15px/1.5 var(--font-body); font-variant-numeric: tabular-nums; }
+h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: 600; letter-spacing: -0.03em; line-height: 1.2; }
+a { color: var(--action-press); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 1px solid var(--action-press); outline-offset: 0; box-shadow: var(--ring); }
+.i { flex: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Shell ---------- */
+.app-shell { min-height: 100vh; display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.sidebar { position: sticky; top: 0; height: 100vh; width: 248px; padding: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 20; background: var(--surface); border-right: 1px solid var(--line); transition: width .2s ease; }
+.brand { height: 40px; padding: 0 6px; display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.brand-mark { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: var(--r-md); background: var(--action); color: var(--on-action); }
+.brand div { min-width: 0; display: grid; }
+.brand strong { font: 600 15px/1.2 var(--font-display); letter-spacing: -0.03em; white-space: nowrap; }
+.brand small { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.sidebar nav { min-height: 0; display: grid; align-content: start; gap: 16px; margin-top: 8px; overflow-y: auto; scrollbar-width: thin; }
+.nav-group { display: grid; gap: 2px; }
+.nav-group-label { margin: 0 0 4px; padding: 0 10px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.nav-item { position: relative; width: 100%; min-height: 38px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; text-align: left; transition: background .15s, color .15s; }
+.nav-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-item:hover { color: var(--ink); background: var(--neutral-tint); }
+.nav-item.active { color: var(--action-press); background: var(--action-subtle); }
+.sidebar .nav-item.active::before, .rail-panel .nav-item.active::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--action); }
+.sidebar-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
+.ghost-square { width: 38px; height: 38px; display: grid; place-items: center; flex: none; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); }
+.ghost-square:hover { color: var(--ink); background: var(--neutral-tint); }
+.mobile-close { display: none; position: absolute; right: 10px; top: 12px; }
+.nav-scrim { display: none; }
+.shell-collapsed .sidebar { width: 64px; }
+.shell-collapsed .sidebar .brand div, .shell-collapsed .sidebar .nav-item span, .shell-collapsed .sidebar .nav-group-label { display: none; }
+.shell-collapsed .sidebar .nav-item { justify-content: center; padding: 0; }
+.shell-collapsed .sidebar-foot { justify-content: center; }
+
+.rail { position: sticky; top: 0; height: 100vh; display: none; z-index: 20; }
+.rail-bar { width: 64px; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--surface); border-right: 1px solid var(--line); }
+.rail-bar .brand { padding: 0; margin-bottom: 10px; }
+.rail-group { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--r-md); background: transparent; color: var(--muted); }
+.rail-group:hover { color: var(--ink); background: var(--neutral-tint); }
+.rail-group[aria-pressed="true"] { color: var(--action-press); background: var(--action-subtle); }
+.rail-panel { width: 232px; padding: 16px 12px; display: grid; align-content: start; gap: 2px; background: var(--canvas); border-right: 1px solid var(--line); }
+.rail-panel h2 { margin: 4px 10px 12px; font-size: 18px; }
+
+.topnav { display: none; align-items: center; gap: 4px; margin-left: 12px; }
+.topnav details, .user-menu { position: relative; }
+.topnav summary, .user-menu summary { list-style: none; cursor: pointer; }
+.topnav summary::-webkit-details-marker, .user-menu summary::-webkit-details-marker { display: none; }
+.topnav summary { height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border-radius: var(--r-sm); color: var(--muted); font-size: 14px; font-weight: 500; }
+.topnav summary:hover, .topnav details[open] summary { color: var(--ink); background: var(--neutral-tint); }
+.topnav summary.active { color: var(--action-press); background: var(--action-subtle); }
+.menu-panel { position: absolute; top: calc(100% + 6px); left: 0; min-width: 240px; padding: 6px; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-lg); z-index: 30; }
+
+.workspace { min-width: 0; }
+.topbar { position: sticky; top: 0; z-index: 15; height: 56px; padding: 0 24px; display: flex; align-items: center; gap: 12px; background: var(--topbar-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.topbar-brand { display: none; }
+.menu-button { display: none; width: 38px; height: 38px; place-items: center; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.breadcrumb { min-width: 0; display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.breadcrumb li { min-width: 0; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.breadcrumb li + li::before { content: "/"; color: var(--neutral); }
+.breadcrumb a { color: var(--muted); text-decoration: none; }
+.breadcrumb a:hover { color: var(--ink); text-decoration: underline; }
+.breadcrumb [aria-current="page"] { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.search-trigger { height: 36px; min-width: 240px; padding: 0 8px 0 12px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--muted); font-size: 13px; }
+.search-trigger:hover { border-color: var(--neutral); }
+kbd { padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; font: 11px var(--font-mono); color: var(--muted); }
+.search-trigger kbd { margin-left: auto; }
+.pref { height: 36px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); overflow: hidden; }
+.pref button { height: 100%; min-width: 36px; padding: 0 8px; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; display: grid; place-items: center; }
+.pref button:hover { color: var(--ink); background: var(--neutral-tint); }
+.pref button[aria-pressed="true"] { color: var(--action-press); background: var(--action-subtle); }
+.pref button + button { border-left: 1px solid var(--line); }
+.live-chip { height: 30px; padding: 0 10px; display: flex; align-items: center; gap: 6px; border-radius: 9999px; font-size: 12px; font-weight: 600; color: var(--success-ink); background: var(--success-tint); }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 0 rgb(16 185 129 / 50%); animation: pulse 2s infinite; }
+@keyframes pulse { 70% { box-shadow: 0 0 0 6px rgb(16 185 129 / 0%); } 100% { box-shadow: 0 0 0 0 rgb(16 185 129 / 0%); } }
+.user-menu summary { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9999px; background: var(--neutral-tint); }
+.user-menu .menu-panel { left: auto; right: 0; }
+.menu-head { padding: 8px 10px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line); display: grid; }
+.menu-head strong { font-size: 14px; font-weight: 600; }
+.menu-head small { color: var(--muted); font-size: 12px; }
+.nav-item.danger { color: var(--danger-ink); }
+
+.content { width: 100%; padding: 32px 24px 96px; }
+.content:focus { outline: none; }
+.content.wide { max-width: 1600px; }
+
+/* Layout variants */
+.app-shell[data-layout="topnav"] { grid-template-columns: minmax(0, 1fr); }
+.app-shell[data-layout="topnav"] .sidebar { display: none; }
+.app-shell[data-layout="topnav"] .topbar-brand { display: flex; }
+.app-shell[data-layout="topnav"] .topbar-brand .brand { padding: 0; }
+.app-shell[data-layout="topnav"] .topnav { display: flex; }
+.app-shell[data-layout="topnav"] .breadcrumb-bar { display: flex; }
+.app-shell[data-layout="topnav"] .topbar .breadcrumb { display: none; }
+.app-shell[data-layout="topnav"] .content { max-width: 1280px; margin: 0 auto; }
+.app-shell[data-layout="topnav"] .content.wide { max-width: 1600px; }
+.app-shell[data-layout="rail"] .sidebar { display: none; }
+.app-shell[data-layout="rail"] .rail { display: flex; }
+.breadcrumb-bar { display: none; max-width: 1280px; margin: 0 auto; padding: 16px 24px 0; }
+
+/* ---------- Components ---------- */
+.btn { height: 38px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; border: 1px solid transparent; border-radius: var(--r-sm); font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none; transition: background .2s, border-color .2s, box-shadow .2s, color .2s; }
+.btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }
+.btn-lg { height: 44px; padding: 0 24px; font-size: 15px; }
+.btn-primary { background: var(--action); color: var(--on-action); }
+.btn-primary:hover { background: var(--action-hover); box-shadow: var(--shadow-glow); }
+.btn-primary:active { background: var(--action-press); color: #fff; }
+.btn-secondary { background: var(--surface); border-color: var(--line); color: var(--ink); }
+.btn-secondary:hover { border-color: var(--neutral); background: var(--canvas); }
+.btn-secondary:active { border-color: var(--action-press); color: var(--action-press); }
+.btn-ghost { background: transparent; color: var(--muted); }
+.btn-ghost:hover { background: var(--neutral-tint); color: var(--ink); }
+.btn-danger { background: var(--surface); border-color: var(--danger-border); color: var(--danger-ink); }
+.btn-danger:hover { background: var(--danger-tint); }
+.btn-danger-solid { background: var(--danger-ink); color: #fff; }
+.btn-danger-solid:hover { background: #991b1b; }
+.btn-icon { width: 38px; padding: 0; }
+.btn-sm.btn-icon { width: 32px; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* One header pattern on every page. Primary always last (far right),
+   destructive page-level actions far left of the action group. */
+.page-header { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 24px; }
+.page-header > div:first-child { min-width: 0; }
+.overline { margin: 0 0 4px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.page-header h1 { font-size: 28px; }
+.actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.actions > .btn-primary { order: 99; }
+.actions > .btn-danger { order: -1; }
+.header-meta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+
+.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.search-field { height: 38px; flex: 1 1 260px; max-width: 360px; padding: 0 12px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--muted); }
+.search-field:focus-within { border-color: var(--action-press); box-shadow: var(--ring); }
+.search-field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; color: var(--ink); font-size: 14px; box-shadow: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { height: 30px; padding: 4px 12px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 9999px; background: var(--neutral-tint); color: var(--muted); font-size: 12px; font-weight: 500; }
+.chip:hover { color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--action-subtle); color: var(--action-press); border-color: var(--action-border); }
+.chip b { font-weight: 600; }
+.toolbar .spacer { margin-left: auto; }
+
+.badge { width: fit-content; height: 24px; padding: 0 10px 0 8px; display: inline-flex; align-items: center; gap: 4px; border-radius: 9999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.badge-success { color: var(--success-ink); background: var(--success-tint); }
+.badge-warning { color: var(--warning-ink); background: var(--warning-tint); }
+.badge-danger { color: var(--danger-ink); background: var(--danger-tint); }
+.badge-offline, .badge-neutral { color: var(--offline-ink); background: var(--neutral-tint); }
+.badge-brand { color: var(--action-press); background: var(--action-subtle); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.card-head { min-height: 56px; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
+.card-head h2 { font-size: 16px; letter-spacing: -0.02em; }
+.card-body { padding: 20px; }
+
+.metric-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin-bottom: 32px; }
+.metric { padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); display: grid; gap: 4px; }
+.metric-label { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.metric-value { display: flex; align-items: baseline; gap: 6px; }
+.metric-value b { font: 600 32px/1.1 var(--font-display); letter-spacing: -0.03em; }
+.metric-value span { color: var(--muted); font-size: 14px; font-weight: 500; }
+.metric small { color: var(--muted); font-size: 12px; }
+
+.site-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+.site-card { padding: 20px; display: grid; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); color: inherit; text-decoration: none; transition: transform .2s, box-shadow .2s, border-color .2s; }
+.site-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+.sc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sc-head div { min-width: 0; display: grid; }
+.sc-head strong { font: 600 17px/1.3 var(--font-display); letter-spacing: -0.02em; }
+.sc-head small { color: var(--muted); font-size: 12px; }
+.sc-power { display: grid; gap: 2px; }
+.sc-power span:first-child { color: var(--muted); font-size: 12px; }
+.sc-kpis { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sc-kpis dt { color: var(--muted); font-size: 12px; }
+.sc-kpis dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
+.sc-foot { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.sc-foot span:last-child { margin-left: auto; color: var(--action-press); font-weight: 500; }
+.stale { color: var(--warning-ink); }
+
+/* position: relative keeps .sr-only cells inside the scroll box on mobile. */
+.table-wrap { position: relative; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { height: 44px; padding: 0 16px; color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; background: var(--canvas); border-bottom: 1px solid var(--line); }
+td { padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--row-hover); }
+tbody tr[data-href] { cursor: pointer; }
+.num { text-align: right; white-space: nowrap; }
+td .sub { display: block; color: var(--muted); font-size: 12px; }
+td a { color: var(--ink); font-weight: 600; text-decoration: none; }
+td a:hover { color: var(--action-press); text-decoration: underline; }
+.row-actions { display: flex; justify-content: flex-end; gap: 4px; }
+.empty { padding: 48px 24px; display: grid; place-items: center; gap: 8px; text-align: center; color: var(--muted); }
+.empty .i { color: var(--neutral); }
+.empty strong { color: var(--ink); font-size: 16px; font-weight: 600; }
+
+/* Site dashboard */
+.site-header-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.select { height: 38px; padding: 0 36px 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236b6b6b' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center; appearance: none; font-size: 14px; }
+.tabs { display: flex; gap: 4px; margin: -8px 0 24px; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tabs a { height: 42px; padding: 0 14px; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--action-press); box-shadow: inset 0 -2px 0 var(--action); }
+.status-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 32px; padding: 14px 20px; margin-bottom: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); font-size: 13px; }
+.status-strip > div { display: flex; align-items: center; gap: 8px; }
+.status-strip .label { color: var(--muted); }
+.status-strip .right { margin-left: auto; }
+.status-strip .days b { font: 600 20px var(--font-display); }
+.hero > *, .secondary-panels > * { min-width: 0; }
+.hero { display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); gap: 20px; margin-bottom: 20px; }
+.flow-card { background: var(--diagram); }
+.flow-card .card-head { background: var(--surface); }
+.flow-svg { display: block; width: 100%; height: auto; }
+.flow-svg text { font-family: var(--font-body); }
+.flow-dash { animation: flow 1.2s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -32; } }
+.flow-list { display: none; margin: 0; padding: 12px; list-style: none; gap: 8px; }
+.flow-list li { padding: 12px; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.flow-list .fl-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--neutral-tint); color: var(--muted); }
+.flow-list li.active .fl-icon { background: var(--action-subtle); color: var(--action-press); }
+.flow-list strong { display: block; font-size: 14px; font-weight: 600; }
+.flow-list small { color: var(--muted); font-size: 12px; }
+.flow-list b { font: 600 18px var(--font-display); text-align: right; }
+.flow-list b span { color: var(--muted); font: 500 12px var(--font-body); }
+.flow-legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 10px 20px 14px; color: var(--muted); font-size: 12px; }
+.flow-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.flow-legend i { width: 22px; height: 0; border-top: 3px solid; display: inline-block; }
+.kpi-card .card-body { display: grid; gap: 24px; }
+.kpi-group h3 { margin-bottom: 12px; color: var(--muted); font: 600 11px var(--font-body); letter-spacing: .06em; text-transform: uppercase; }
+.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; }
+.kpi { display: grid; gap: 2px; }
+.kpi .metric-label { font-size: 12px; }
+.kpi .metric-value b { font-size: 24px; }
+.kpi .metric-value span { font-size: 13px; }
+.kpi small { color: var(--muted); font-size: 11px; }
+.tip { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--neutral); }
+.tip:hover, .tip:focus-visible { color: var(--ink); }
+.tip [role="tooltip"] { position: absolute; left: 50%; bottom: calc(100% + 8px); width: 240px; padding: 8px 10px; transform: translateX(-50%); border-radius: var(--r-md); background: #1f1f1f; color: #fafafa; font-size: 12px; font-weight: 400; line-height: 1.45; text-align: left; display: none; z-index: 10; max-width: calc(100vw - 32px); }
+.tip:hover [role="tooltip"], .tip:focus-visible [role="tooltip"], .tip.open [role="tooltip"] { display: block; }
+.secondary-panels { display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); gap: 20px; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 12px 20px 0; color: var(--muted); font-size: 12px; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i { width: 18px; border-top: 2px solid; display: inline-block; }
+.chart { position: relative; padding: 8px 12px 12px; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart-tip { position: absolute; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-lg); font-size: 12px; pointer-events: none; display: none; white-space: nowrap; }
+.chart-tip b { display: block; margin-bottom: 2px; }
+
+/* Forms & dialogs */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 16px; }
+.form-grid .full { grid-column: 1 / -1; }
+.field { display: grid; gap: 6px; font-size: 13px; font-weight: 500; }
+.field input, .field select, .field textarea { width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-size: 14px; font-weight: 400; outline: none; }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--action-press); box-shadow: var(--ring); }
+.field [aria-invalid="true"] { border-color: var(--danger); }
+.field .error[hidden] { display: none; }
+.field .error { color: var(--danger-ink); font-size: 12px; font-weight: 400; display: flex; align-items: center; gap: 4px; }
+.field .hint { color: var(--muted); font-size: 12px; font-weight: 400; }
+.switch { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; cursor: pointer; }
+.switch input { appearance: none; width: 36px; height: 20px; margin: 0; border-radius: 9999px; background: var(--switch-off); position: relative; transition: background .2s; cursor: pointer; }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.switch input:checked { background: var(--action); }
+.switch input:checked::after { transform: translateX(16px); }
+.settings-section { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--line); }
+.settings-section h2 { font-size: 16px; }
+.settings-section p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.swatches { display: flex; gap: 8px; }
+.swatches label { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; border: 2px solid transparent; }
+.swatches input { position: absolute; opacity: 0; }
+.swatches input:checked + span { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.swatches input:focus-visible + span { box-shadow: var(--ring); }
+.swatches span { width: 28px; height: 28px; border-radius: 50%; }
+.sticky-actions { position: sticky; bottom: 0; margin: 24px -24px -96px; padding: 12px 24px; display: flex; justify-content: flex-end; gap: 8px; background: var(--topbar-bg); backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
+
+dialog { padding: 0; border: 0; background: transparent; color: var(--ink); }
+dialog::backdrop { background: rgb(10 10 10 / 40%); }
+.modal { width: min(560px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); }
+.modal-head { padding: 20px 24px 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
+.modal-head h2 { font-size: 20px; }
+.modal-body { padding: 20px 24px; }
+.modal-body p { margin: 0; color: var(--muted); }
+.modal-actions { padding: 16px 24px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line); }
+.modal-actions .btn-danger { margin-right: auto; }
+.command-dialog { width: min(580px, calc(100vw - 32px)); margin: 12vh auto auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); overflow: hidden; }
+.command-search { display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.command-search input { flex: 1; height: 54px; border: 0; outline: none; font-size: 15px; background: transparent; box-shadow: none !important; }
+.command-list { max-height: 380px; margin: 0; padding: 6px; overflow-y: auto; list-style: none; }
+.command-list .cmd-group { padding: 8px 10px 4px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.command-list .nav-item { cursor: pointer; }
+.command-list .nav-item[aria-selected="true"] { color: var(--action-press); background: var(--action-subtle); }
+.command-list small { margin-left: auto; color: var(--muted); font-size: 12px; }
+.command-foot { display: flex; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+
+.toasts { position: fixed; right: 16px; bottom: 76px; z-index: 90; display: grid; gap: 8px; }
+.toast { min-width: 260px; padding: 12px 14px; display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--success); border-radius: var(--r-md); box-shadow: var(--shadow-lg); font-size: 14px; animation: toast-in .2s ease-out; }
+.toast .i { color: var(--success); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+
+.prototype-switcher { position: fixed; left: 50%; bottom: 16px; z-index: 100; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 9999px; background: #1f1f1f; color: #fafafa; box-shadow: 0 8px 30px rgb(0 0 0 / 30%); font-size: 13px; }
+.prototype-switcher { padding: 4px 4px 4px 14px; }
+.prototype-switcher .sw-title { color: #a3a3a3; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin-right: 4px; }
+.prototype-switcher .sw-opt { height: 34px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 9999px; background: transparent; color: #d4d4d8; font-size: 13px; white-space: nowrap; }
+.prototype-switcher .sw-opt b { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: rgb(255 255 255 / 12%); font-size: 11px; }
+.prototype-switcher .sw-opt:hover { background: rgb(255 255 255 / 10%); color: #fff; }
+.prototype-switcher .sw-opt[aria-pressed="true"] { background: var(--action); color: #0a0a0a; font-weight: 600; }
+.prototype-switcher .sw-opt[aria-pressed="true"] b { background: rgb(0 0 0 / 15%); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1199px) {
+  .hero, .secondary-panels { grid-template-columns: 1fr; }
+  .metric-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1100px) {
+  .app-shell { display: block; }
+  .app-shell .sidebar { display: flex !important; position: fixed; left: 0; top: 0; width: 280px; transform: translateX(-105%); transition: transform .2s ease; z-index: 40; }
+  .app-shell.nav-open .sidebar { transform: translateX(0); }
+  .app-shell .rail, .app-shell .topnav, .collapse-button, .app-shell .topbar-brand { display: none !important; }
+  .shell-collapsed .sidebar .brand div { display: grid; }
+  .shell-collapsed .sidebar .nav-item span { display: inline; }
+  .shell-collapsed .sidebar .nav-group-label { display: block; }
+  .shell-collapsed .sidebar .nav-item { justify-content: flex-start; padding: 0 10px; }
+  .mobile-close { display: grid; }
+  .nav-open .nav-scrim { display: block; position: fixed; inset: 0; z-index: 35; border: 0; background: rgb(10 10 10 / 40%); }
+  .menu-button { display: grid; }
+  .topbar { padding: 0 16px; }
+  .app-shell[data-layout="topnav"] .topbar .breadcrumb { display: flex; }
+  .app-shell[data-layout="topnav"] .breadcrumb-bar { display: none; }
+  .search-trigger { min-width: 0; width: 38px; padding: 0; justify-content: center; }
+  .search-trigger .label, .search-trigger kbd { display: none; }
+  .content { padding: 24px 16px 96px; }
+  .sticky-actions { margin: 24px -16px -96px; padding: 12px 16px; }
+  .settings-section { grid-template-columns: 1fr; gap: 12px; }
+}
+@media (max-width: 767px) {
+  .flow-svg, .flow-legend { display: none; }
+  .flow-list { display: grid; }
+  .page-header h1 { font-size: 24px; }
+  .page-header .actions { width: 100%; }
+  .page-header .select { flex: 1; min-width: 0; }
+  .metric-value b { font-size: 26px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .status-strip .right { margin-left: 0; }
+}
+@media (max-width: 520px) {
+  .live-chip { display: none; }
+  .breadcrumb li:not(:last-child) { display: none; }
+  .breadcrumb li + li::before { content: none; }
+  .metric-row { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .metric { padding: 14px; }
+  .prototype-switcher span.name { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+<script>
+/* Set theme before first paint: saved choice, else the OS preference. */
+(function () { var t = null; try { t = localStorage.getItem("proto.theme"); } catch (e) {} if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; document.documentElement.dataset.theme = t; })();
+</script>
+</head>
+<body>
+<div class="app-shell" id="shell" data-layout="sidebar">
+  <aside class="sidebar" id="sidebar"></aside>
+  <aside class="rail" id="rail"></aside>
+  <button type="button" class="nav-scrim" data-action="nav-close" id="scrim"></button>
+  <section class="workspace">
+    <header class="topbar" id="topbar"></header>
+    <div class="breadcrumb-bar"><ol class="breadcrumb" id="crumbs-2"></ol></div>
+    <main id="view" class="content" tabindex="-1"></main>
+  </section>
+</div>
+<dialog id="palette" class="command-dialog"></dialog>
+<dialog id="modal"></dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="prototype-switcher" id="switcher" role="toolbar" aria-label="Prototype layout switcher"></div>
+
+<script>
+"use strict";
+/* ---------- Preferences: language + theme (persisted per browser) ---------- */
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+let lang = store.get("proto.lang") === "en" ? "en" : "th";
+const tx = (th, en) => (lang === "th" ? th : en);
+const L = (v) => (Array.isArray(v) ? tx(v[0], v[1]) : v);
+const locale = () => (lang === "th" ? "th-TH" : "en-GB");
+const theme = () => document.documentElement.dataset.theme;
+function setTheme(next) { document.documentElement.dataset.theme = next; store.set("proto.theme", next); }
+function setLang(next) { lang = next; store.set("proto.lang", next); document.documentElement.lang = next; buildChrome(); render(); }
+
+/* ---------- Icons (lucide-style strokes) ---------- */
+const ICONS = {
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  "chevron-down": '<path d="m6 9 6 6 6-6"/>', "chevron-left": '<path d="m15 18-6-6 6-6"/>', "chevron-right": '<path d="m9 18 6-6-6-6"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/>', upload: '<path d="M12 21V9m-5 5 5-5 5 5M5 3h14"/>',
+  pencil: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/>',
+  map: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  chart: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
+  radio: '<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+  server: '<rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  workflow: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/>',
+  landmark: '<path d="M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4Z"/>',
+  users: '<circle cx="9" cy="7" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 3.1a4 4 0 0 1 0 7.8M22 21a7 7 0 0 0-4-6.3"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1Z"/>',
+  key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+  palette: '<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c1 0 1.6-.8 1.6-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7H16a6 6 0 0 0 6-6c0-4.9-4.5-8.4-10-8.4"/>',
+  code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  panel: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
+  "check-circle": '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  "alert-triangle": '<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4M12 17h.01"/>',
+  "x-circle": '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+  "wifi-off": '<path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  battery: '<rect x="2" y="7" width="16" height="10" rx="2"/><path d="M22 11v2M6 11v2M10 11v2"/>',
+  zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9Z"/>',
+  "arrow-right": '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  cpu: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
+  grid: '<path d="M12 2 6 22M12 2l6 20M4 8h16M6 15h12"/>',
+};
+const ic = (name, size = 18) => `<svg class="i" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* ---------- Formatting ---------- */
+const fmt = (n, d = 1) => (n == null || Number.isNaN(n) ? "—" : Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const power = (kw) => (kw == null ? ["—", ""] : Math.abs(kw) >= 1000 ? [fmt(kw / 1000, 2), "MW"] : [fmt(kw, 1), "kW"]);
+const energy = (kwh) => (kwh == null ? ["—", ""] : kwh >= 1e6 ? [fmt(kwh / 1e6, 2), "GWh"] : kwh >= 1000 ? [fmt(kwh / 1000, 2), "MWh"] : [fmt(kwh, 0), "kWh"]);
+const money = (v) => (v == null ? ["—", ""] : [Math.round(v).toLocaleString("en-US"), "THB"]);
+const time = (d) => d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const dateTime = (d) => d.toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+function ago(d) { const m = Math.round((Date.now() - d) / 60000); return m < 1 ? tx("เมื่อสักครู่", "just now") : m < 60 ? tx(`${m} นาทีที่แล้ว`, `${m} min ago`) : tx(`${Math.round(m / 60)} ชม.ที่แล้ว`, `${Math.round(m / 60)} h ago`); }
+
+/* ---------- Mock data ---------- */
+const now = Date.now();
+const ago_ = (min) => new Date(now - min * 60000);
+const SITES = [
+  { id: "bkk-01", name: "Bangna Rooftop Solar", code: "BKK-01", province: "Bangkok", org: "Genesis Energy", capacity: 500, devices: 14, comm: "normal", updated: new Date(now), safeDays: 883, pv: 412.6, load: 538.2, grid: 125.6, ess: { soc: 82, power: 0, energyKWh: 1640 }, today: 2410,
+    kpi: { pf: 0.98, dailyCharge: 420, totalCharge: 312400, dailyDischarge: 388, totalDischarge: 298100, revY: 18420, revT: 9310, revM: 412880, revTotal: 6820400 } },
+  { id: "cnx-02", name: "Chiang Mai Solar Farm", code: "CNX-02", province: "Chiang Mai", org: "Genesis Energy", capacity: 2400, devices: 38, comm: "degraded", updated: ago_(7), safeDays: 412, pv: 1630.4, load: 910.0, grid: -880.2, ess: { soc: 64, power: 160.2, energyKWh: 2560 }, today: 9820,
+    kpi: { pf: 0.97, dailyCharge: 1210, totalCharge: 1820400, dailyDischarge: 1388, totalDischarge: 1702900, revY: 64200, revT: 30110, revM: 1488200, revTotal: 22410900 } },
+  { id: "ryg-03", name: "Rayong Industrial ESS", code: "RYG-03", province: "Rayong", org: "Solar North", capacity: 1200, devices: 22, comm: "normal", updated: new Date(now), safeDays: 1204, pv: 940.8, load: 620.5, grid: 0.2, ess: { soc: 47, power: -320.1, energyKWh: 1880 }, today: 5340,
+    kpi: { pf: 0.99, dailyCharge: 1620, totalCharge: 940300, dailyDischarge: 980, totalDischarge: 902100, revY: 32800, revT: 15200, revM: 702300, revTotal: 9921100 } },
+  { id: "kkn-04", name: "Khon Kaen Plant", code: "KKN-04", province: "Khon Kaen", org: "Solar North", capacity: 800, devices: 17, comm: "offline", updated: ago_(135), safeDays: null, pv: 512.0, load: 300.0, grid: -212.0, ess: null, today: 1120,
+    kpi: { pf: null, revY: 12100, revT: null, revM: 288400, revTotal: 3120700 } },
+  { id: "pkt-05", name: "Phuket Resort Microgrid", code: "PKT-05", province: "Phuket", org: "Genesis Energy", capacity: 350, devices: 9, comm: "normal", updated: new Date(now), safeDays: 266, pv: 0, load: 284.3, grid: 120.0, ess: { soc: 91, power: 164.3, energyKWh: 910 }, today: 860,
+    kpi: { pf: 0.96, dailyCharge: 210, totalCharge: 88400, dailyDischarge: 302, totalDischarge: 80100, revY: null, revT: null, revM: null, revTotal: null } },
+  { id: "nma-06", name: "Korat Factory Solar", code: "NMA-06", province: "Nakhon Ratchasima", org: "Solar North", capacity: 1000, devices: 20, comm: "normal", updated: new Date(now), safeDays: 731, pv: 802.3, load: 1120.7, grid: 318.4, ess: null, today: 4410,
+    kpi: { pf: 0.95, revY: 28800, revT: 13900, revM: 640100, revTotal: 8812600 } },
+];
+const site = (id) => SITES.find((s) => s.id === id);
+const ALARMS = [
+  { id: 1, t: ago_(4), site: "cnx-02", eq: "INV-07", sev: "critical", status: "active", msg: ["ฉนวน DC ของอินเวอร์เตอร์ผิดปกติ", "Inverter DC isolation fault"] },
+  { id: 2, t: ago_(18), site: "cnx-02", eq: "Meter M-01", sev: "warning", status: "active", msg: ["การสื่อสารไม่สมบูรณ์ (poll หาย 3 ครั้ง)", "Communication degraded (3 missed polls)"] },
+  { id: 3, t: ago_(135), site: "kkn-04", eq: "Gateway GW-04", sev: "critical", status: "active", msg: ["Gateway ออฟไลน์", "Gateway offline"] },
+  { id: 4, t: ago_(180), site: "bkk-01", eq: "PCS-01", sev: "warning", status: "acknowledged", msg: ["อุณหภูมิแบตเตอรี่สูง (41 °C)", "Battery temperature high (41 °C)"] },
+  { id: 5, t: ago_(360), site: "ryg-03", eq: "INV-03", sev: "info", status: "cleared", msg: ["ความถี่ระบบกลับสู่ปกติ", "Grid frequency excursion recovered"] },
+  { id: 6, t: ago_(540), site: "nma-06", eq: "INV-11", sev: "warning", status: "cleared", msg: ["กระแส string ไม่สมดุล", "String current imbalance"] },
+];
+const COMM = { normal: { label: ["ปกติ", "Normal"], icon: "check-circle", tone: "success" }, degraded: { label: ["ไม่สมบูรณ์", "Degraded"], icon: "alert-triangle", tone: "warning" }, offline: { label: ["ออฟไลน์", "Offline"], icon: "wifi-off", tone: "offline" } };
+const SEV = { critical: { label: ["ขัดข้อง", "Fault"], icon: "x-circle", tone: "danger" }, warning: { label: ["เตือน", "Warning"], icon: "alert-triangle", tone: "warning" }, info: { label: ["ข้อมูล", "Info"], icon: "info", tone: "neutral" } };
+const ALARM_STATUS = { active: { label: ["ยังเกิดอยู่", "Active"], icon: "bell", tone: "danger" }, acknowledged: { label: ["รับทราบแล้ว", "Acknowledged"], icon: "check", tone: "neutral" }, cleared: { label: ["หายแล้ว", "Cleared"], icon: "check-circle", tone: "success" } };
+const ROW_STATUS = { active: { label: ["ใช้งาน", "Active"], icon: "check-circle", tone: "success" }, inactive: { label: ["ปิดใช้งาน", "Inactive"], icon: "pause", tone: "neutral" }, online: { label: ["ออนไลน์", "Online"], icon: "check-circle", tone: "success" }, offline: { label: ["ออฟไลน์", "Offline"], icon: "wifi-off", tone: "offline" }, current: { label: ["เซสชันนี้", "This session"], icon: "check-circle", tone: "brand" } };
+const ESS_MODE = { Charging: { label: ["กำลังชาร์จ", "Charging"], icon: "battery", tone: "brand" }, Discharging: { label: ["กำลังจ่ายไฟ", "Discharging"], icon: "zap", tone: "brand" }, Standby: { label: ["สแตนด์บาย", "Standby"], icon: "pause", tone: "neutral" }, Offline: { label: ["ออฟไลน์", "Offline"], icon: "wifi-off", tone: "offline" } };
+const badge = (m) => `<span class="badge badge-${m.tone}">${ic(m.icon, 14)}${esc(L(m.label))}</span>`;
+const DEADBAND = 0.5;
+const essMode = (s) => (s.comm === "offline" ? "Offline" : s.ess.power > DEADBAND ? "Discharging" : s.ess.power < -DEADBAND ? "Charging" : "Standby");
+const sitePower = (s) => (s.comm === "offline" ? null : s.pv ?? s.load);
+
+// Generic admin lists. Cell values may be [th, en] pairs.
+const LISTS = {
+  "/organizations": { overline: ["จัดการ Tenant", "Tenant management"], primary: ["เพิ่ม Organization", "Add organization"], noun: ["Organization", "organization"],
+    cols: [{ k: "name", h: ["Organization", "Organization"], sub: "id" }, { k: "code", h: ["รหัส", "Code"] }, { k: "sites", h: ["ไซต์", "Sites"], num: true }, { k: "status", h: ["สถานะ", "Status"], badge: true }, { k: "updated", h: ["อัปเดตล่าสุด", "Last updated"], date: true }],
+    rows: [{ name: "Genesis Energy", id: "org-001", code: "GEN", sites: 3, status: "active", updated: ago_(60) }, { name: "Solar North", id: "org-002", code: "SOL", sites: 3, status: "active", updated: ago_(14400) }, { name: "Legacy Holdings", id: "org-003", code: "LEG", sites: 0, status: "inactive", updated: ago_(84000) }] },
+  "/users": { overline: ["การเข้าถึง", "Access control"], primary: ["เชิญผู้ใช้", "Invite user"], noun: ["ผู้ใช้", "user"],
+    cols: [{ k: "name", h: ["ผู้ใช้", "User"], sub: "email" }, { k: "org", h: ["Organization", "Organization"] }, { k: "role", h: ["Role", "Role"] }, { k: "status", h: ["สถานะ", "Status"], badge: true }, { k: "last", h: ["เข้าใช้ล่าสุด", "Last sign-in"], date: true }],
+    rows: [{ name: "Demo Operator", email: "operator@example.com", org: "Genesis Energy", role: "Operator", status: "active", last: ago_(20) }, { name: "Anan K.", email: "anan@example.com", org: "Solar North", role: "Plant Manager", status: "active", last: ago_(1300) }, { name: "Mali S.", email: "mali@example.com", org: "Genesis Energy", role: "Viewer", status: "inactive", last: ago_(80000) }] },
+  "/roles": { overline: ["การเข้าถึง", "Access control"], primary: ["สร้าง Role", "Create role"], noun: ["Role", "role"],
+    cols: [{ k: "name", h: ["Role", "Role"], sub: "desc" }, { k: "scope", h: ["ขอบเขต", "Scope"] }, { k: "users", h: ["ผู้ใช้", "Users"], num: true }, { k: "perms", h: ["สิทธิ์", "Permissions"], num: true }],
+    rows: [{ name: "System Admin", desc: ["จัดการทุกอย่างทุก Organization", "Full access across organizations"], scope: "Global", users: 2, perms: 64 }, { name: "Plant Manager", desc: ["จัดการไซต์และอุปกรณ์", "Manage sites and devices"], scope: "Organization", users: 5, perms: 28 }, { name: "Operator", desc: ["Monitor และ acknowledge alarm", "Monitor and acknowledge alarms"], scope: "Organization", users: 12, perms: 11 }, { name: "Viewer", desc: ["ดูข้อมูลอย่างเดียว", "Read-only"], scope: "Organization", users: 30, perms: 6 }] },
+  "/middlewares": { overline: ["อุปกรณ์และการตั้งค่า", "Assets & config"], primary: ["ลงทะเบียน Gateway", "Register gateway"], noun: ["Gateway", "gateway"],
+    cols: [{ k: "name", h: ["Gateway", "Gateway"], sub: "id" }, { k: "site", h: ["ไซต์", "Site"] }, { k: "version", h: ["เวอร์ชัน", "Version"] }, { k: "status", h: ["สถานะ", "Status"], badge: true }, { k: "seen", h: ["ติดต่อล่าสุด", "Last seen"], ago: true }],
+    rows: [{ name: "GW-01", id: "mw-7f2a", site: "Bangna Rooftop Solar", version: "v2.4.1", status: "online", seen: ago_(0) }, { name: "GW-02", id: "mw-91c0", site: "Chiang Mai Solar Farm", version: "v2.4.1", status: "online", seen: ago_(1) }, { name: "GW-04", id: "mw-0b3e", site: "Khon Kaen Plant", version: "v2.3.9", status: "offline", seen: ago_(135) }] },
+  "/device-models": { overline: ["อุปกรณ์และการตั้งค่า", "Assets & config"], primary: ["เพิ่ม Device Model", "Add device model"], noun: ["Device Model", "device model"],
+    cols: [{ k: "name", h: ["Model", "Model"], sub: "maker" }, { k: "type", h: ["ประเภท", "Type"] }, { k: "protocol", h: ["Protocol", "Protocol"] }, { k: "regs", h: ["Registers", "Registers"], num: true }],
+    rows: [{ name: "SUN2000-100KTL", maker: "Huawei", type: ["อินเวอร์เตอร์", "Inverter"], protocol: "Modbus TCP", regs: 186 }, { name: "PM5560", maker: "Schneider", type: ["มิเตอร์ไฟฟ้า", "Power meter"], protocol: "Modbus TCP", regs: 92 }, { name: "PCS-250", maker: "Sungrow", type: "BESS PCS", protocol: "Modbus RTU", regs: 140 }] },
+  "/audit": { overline: ["ระบบ", "System"], noun: ["รายการ", "event"], readonly: true,
+    cols: [{ k: "t", h: ["เวลา", "Time"], date: true }, { k: "actor", h: ["ผู้ใช้", "Actor"] }, { k: "action", h: ["Action", "Action"] }, { k: "res", h: ["Resource", "Resource"] }],
+    rows: [{ t: ago_(20), actor: "Demo Operator", action: "alarm.acknowledge", res: "Alarm #4" }, { t: ago_(200), actor: "Anan K.", action: "plant.update", res: "Chiang Mai Solar Farm" }, { t: ago_(1300), actor: "System Admin", action: "role.update", res: "Operator" }] },
+  "/sessions": { overline: ["บัญชีผู้ใช้", "Account"], noun: ["เซสชัน", "session"], readonly: true, danger: ["ออกจากระบบทุกอุปกรณ์", "Sign out everywhere"],
+    cols: [{ k: "name", h: ["อุปกรณ์", "Device"], sub: "ip" }, { k: "started", h: ["เริ่มเมื่อ", "Started"], date: true }, { k: "status", h: ["สถานะ", "Status"], badge: true }],
+    rows: [{ name: "Chrome · Windows", ip: "10.0.4.21", started: ago_(500), status: "current" }, { name: "Safari · iPhone", ip: "10.0.9.7", started: ago_(1240), status: "active" }] },
+};
+
+/* ---------- Navigation model ---------- */
+const NAV = [
+  { group: "monitoring", label: ["การติดตาม", "Monitoring"], icon: "activity", items: [
+    { href: "/", label: ["ภาพรวมพอร์ตโฟลิโอ", "Portfolio Monitoring"], icon: "activity" },
+    { href: "/plants", label: ["จัดการโรงไฟฟ้าและอุปกรณ์", "Plant & Asset Manager"], icon: "building" },
+    { href: "/site-map", label: ["แผนที่ GIS", "GIS Asset Map"], icon: "map" },
+    { href: "/analytics", label: ["วิเคราะห์ข้อมูล", "Analytics"], icon: "chart" },
+    { href: "/scada", label: ["SCADA", "SCADA"], icon: "radio" },
+    { href: "/alarms", label: ["Alarm และบันทึกเหตุการณ์", "Alarms & Event Logbook"], icon: "bell" },
+    { href: "/reports", label: ["รายงาน", "Reports"], icon: "file" } ] },
+  { group: "assets", label: ["อุปกรณ์และการตั้งค่า", "Assets & Config"], icon: "server", items: [
+    { href: "/middlewares", label: ["Middleware Gateway", "Middleware Gateways"], icon: "server" },
+    { href: "/device-models", label: ["รุ่นอุปกรณ์", "Device Models"], icon: "sliders" },
+    { href: "/scada-builder", label: ["สร้างหน้าจอ SCADA", "SCADA Builder"], icon: "workflow" } ] },
+  { group: "admin", label: ["ผู้ดูแลระบบ", "Administration"], icon: "users", items: [
+    { href: "/organizations", label: ["Organization", "Organizations"], icon: "landmark" },
+    { href: "/users", label: ["ผู้ใช้", "Users"], icon: "users" },
+    { href: "/roles", label: ["บทบาทและสิทธิ์", "Roles & Permissions"], icon: "key" } ] },
+  { group: "system", label: ["ระบบ", "System"], icon: "sliders", items: [
+    { href: "/openapi", label: ["OpenAPI", "OpenAPI"], icon: "code" },
+    { href: "/audit", label: ["บันทึกการใช้งาน", "Audit Log"], icon: "shield" },
+    { href: "/sessions", label: ["เซสชันของฉัน", "My Sessions"], icon: "shield" },
+    { href: "/settings", label: ["แบรนด์ของระบบ", "Site Branding"], icon: "palette" } ] },
+];
+const PAGES = NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.group, groupLabel: g.label })));
+const navLink = (item) => `<a class="nav-item" href="#${item.href}" data-route="${item.href}" title="${esc(L(item.label))}">${ic(item.icon)}<span>${esc(L(item.label))}</span></a>`;
+
+/* ---------- State ---------- */
+const state = { q: "", commFilter: "all", alarmFilter: "active", range: "today", railGroup: "monitoring", collapsed: store.get("proto.collapsed") === "1" };
+const shell = $("#shell");
+const view = $("#view");
+
+/* ---------- Chrome (re-rendered on language change) ---------- */
+const brand = (compact) => `<a class="brand" href="#/" ${compact ? 'aria-label="YGATE"' : ""}><span class="brand-mark">${ic("sun")}</span>${compact ? "" : `<div><strong>YGATE</strong><small>Solar SCADA · prototype</small></div>`}</a>`;
+function buildChrome() {
+  $("#sidebar").setAttribute("aria-label", tx("เมนูหลัก", "Main menu"));
+  $("#sidebar").innerHTML = `${brand()}
+    <button type="button" class="ghost-square mobile-close" data-action="nav-close" aria-label="${tx("ปิดเมนู", "Close menu")}">${ic("x")}</button>
+    <nav>${NAV.map((g) => `<div class="nav-group"><p class="nav-group-label">${esc(L(g.label))}</p>${g.items.map(navLink).join("")}</div>`).join("")}</nav>
+    <div class="sidebar-foot"><button type="button" class="ghost-square collapse-button" data-action="collapse" aria-label="${state.collapsed ? tx("ขยายเมนู", "Expand menu") : tx("ย่อเมนู", "Collapse menu")}" aria-expanded="${!state.collapsed}">${ic("panel")}</button></div>`;
+  $("#rail").setAttribute("aria-label", tx("เมนูหลัก", "Main menu"));
+  $("#rail").innerHTML = `<div class="rail-bar">${brand(true)}${NAV.map((g) => `<button type="button" class="rail-group" data-action="rail-group" data-group="${g.group}" aria-label="${esc(L(g.label))}" title="${esc(L(g.label))}">${ic(g.icon, 20)}</button>`).join("")}</div><nav class="rail-panel" id="rail-panel"></nav>`;
+  $("#scrim").setAttribute("aria-label", tx("ปิดเมนู", "Close menu"));
+  const dark = theme() === "dark";
+  $("#topbar").innerHTML = `
+    <button type="button" class="menu-button" data-action="nav-open" aria-label="${tx("เปิดเมนู", "Open menu")}">${ic("menu")}</button>
+    <div class="topbar-brand">${brand()}</div>
+    <ol class="breadcrumb" id="crumbs" aria-label="Breadcrumb"></ol>
+    <nav class="topnav" aria-label="${tx("เมนูหลัก", "Main menu")}">${NAV.map((g) => `<details data-group="${g.group}"><summary>${esc(L(g.label))}${ic("chevron-down", 14)}</summary><div class="menu-panel">${g.items.map(navLink).join("")}</div></details>`).join("")}</nav>
+    <div class="topbar-actions">
+      <button type="button" class="search-trigger" data-action="palette" aria-label="${tx("ค้นหาหน้าและไซต์ (Ctrl+K)", "Search pages and sites (Ctrl+K)")}">${ic("search", 16)}<span class="label">${tx("ค้นหาหน้า / ไซต์…", "Search pages / sites…")}</span><kbd>Ctrl K</kbd></button>
+      <div class="live-chip" role="status" aria-label="Realtime: ${tx("เชื่อมต่อแล้ว", "connected")}"><i class="live-dot"></i><span>Live</span></div>
+      <div class="pref" role="group" aria-label="${tx("ภาษา", "Language")}"><button type="button" data-action="lang" data-value="th" aria-pressed="${lang === "th"}" lang="th">TH</button><button type="button" data-action="lang" data-value="en" aria-pressed="${lang === "en"}" lang="en">EN</button></div>
+      <div class="pref"><button type="button" data-action="theme" aria-label="${dark ? tx("เปลี่ยนเป็นโหมดสว่าง", "Switch to light mode") : tx("เปลี่ยนเป็นโหมดมืด", "Switch to dark mode")}" title="${dark ? tx("โหมดสว่าง", "Light mode") : tx("โหมดมืด", "Dark mode")}">${ic(dark ? "sun" : "moon", 16)}</button></div>
+      <details class="user-menu">
+        <summary aria-label="${tx("เมนูบัญชีผู้ใช้", "Account menu")}">${ic("user")}</summary>
+        <div class="menu-panel">
+          <div class="menu-head"><strong>Demo Operator</strong><small>operator@example.com</small></div>
+          <a class="nav-item" href="#/profile">${ic("user")}<span>${tx("โปรไฟล์ของฉัน", "My Profile")}</span></a>
+          <a class="nav-item" href="#/sessions">${ic("shield")}<span>${tx("เซสชันของฉัน", "My Sessions")}</span></a>
+          <button type="button" class="nav-item danger" data-action="logout">${ic("logout")}<span>${tx("ออกจากระบบ", "Sign out")}</span></button>
+        </div>
+      </details>
+    </div>`;
+  $("#crumbs-2").setAttribute("aria-label", "Breadcrumb");
+  $("#palette").setAttribute("aria-label", tx("ค้นหาหน้าและไซต์", "Search pages and sites"));
+  $("#palette").innerHTML = `<div class="command-search">${ic("search")}<input id="palette-input" placeholder="${tx("พิมพ์ชื่อหน้า หรือชื่อไซต์…", "Type a page or site name…")}" aria-label="${tx("ค้นหา", "Search")}" aria-controls="palette-list" autocomplete="off"></div>
+    <ul id="palette-list" class="command-list" role="listbox"></ul>
+    <div class="command-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> ${tx("เลือก", "select")}</span><span><kbd>Enter</kbd> ${tx("เปิด", "open")}</span><span><kbd>Esc</kbd> ${tx("ปิด", "close")}</span></div>`;
+  bindPalette();
+  $("#switcher").innerHTML = `<span class="sw-title">Layout</span>${VARIANTS.map((v) => `<button type="button" class="sw-opt" data-action="variant" data-key="${v.key}" aria-pressed="false" title="${esc(L(v.name))} (Alt ←/→)"><b>${v.key}</b><span class="name">${esc(L(v.name))}</span></button>`).join("")}`;
+  shell.classList.toggle("shell-collapsed", state.collapsed);
+  updateVariantLabel();
+}
+function routeGroup(path) {
+  if (path.startsWith("/sites/")) return "monitoring";
+  return PAGES.find((p) => p.href === path)?.group ?? "account";
+}
+function syncShell(path, crumbs) {
+  const navPath = path.startsWith("/sites/") ? "/" : path;
+  $$("[data-route]").forEach((a) => { const on = a.dataset.route === navPath; a.classList.toggle("active", on); on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
+  const group = routeGroup(path);
+  $$(".topnav details").forEach((d) => { d.open = false; d.querySelector("summary").classList.toggle("active", d.dataset.group === group); });
+  $(".user-menu").open = false;
+  if (group !== "account") state.railGroup = group;
+  renderRailPanel(navPath);
+  const html = crumbs.map((c, i) => i === crumbs.length - 1 ? `<li aria-current="page">${esc(c.label)}</li>` : `<li>${c.href ? `<a href="#${c.href}">${esc(c.label)}</a>` : esc(c.label)}</li>`).join("");
+  $("#crumbs").innerHTML = html;
+  $("#crumbs-2").innerHTML = html;
+  shell.classList.remove("nav-open");
+}
+function renderRailPanel(navPath) {
+  const g = NAV.find((x) => x.group === state.railGroup) ?? NAV[0];
+  $("#rail-panel").innerHTML = `<h2>${esc(L(g.label))}</h2>${g.items.map(navLink).join("")}`;
+  $$("#rail-panel [data-route]").forEach((a) => a.classList.toggle("active", a.dataset.route === navPath));
+  $$(".rail-group").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.group === g.group)));
+}
+
+/* ---------- Shared page pieces ---------- */
+const btn = (label, { variant = "secondary", icon, size, action, attrs = "" } = {}) =>
+  `<button type="button" class="btn btn-${variant}${size ? " btn-" + size : ""}" ${action ? `data-action="${action}"` : ""} ${attrs}>${icon ? ic(icon, 16) : ""}${label ? `<span>${esc(label)}</span>` : ""}</button>`;
+const refreshBtn = () => `<button type="button" class="btn btn-secondary btn-icon" data-action="refresh" aria-label="${tx("รีเฟรช", "Refresh")}" title="${tx("รีเฟรช", "Refresh")}">${ic("refresh", 16)}</button>`;
+const iconBtn = (icon, label, action, attrs = "") => `<button type="button" class="btn btn-ghost btn-icon btn-sm" data-action="${action}" aria-label="${esc(label)}" title="${esc(label)}" ${attrs}>${ic(icon, 16)}</button>`;
+const pageHeader = ({ overline, title, actions = "", meta = "" }) =>
+  `<div class="page-header"><div><p class="overline">${esc(overline)}</p><h1>${esc(title)}</h1>${meta}</div><div class="actions">${actions}</div></div>`;
+const searchField = (placeholder) => `<label class="search-field">${ic("search", 16)}<span class="sr-only">${esc(placeholder)}</span><input type="search" data-input="q" value="${esc(state.q)}" placeholder="${esc(placeholder)}"></label>`;
+const metric = (label, [v, unit], sub = "", tipText = "") =>
+  `<div class="metric"><span class="metric-label">${esc(label)}${tipText ? tip(tipText) : ""}</span><span class="metric-value"><b>${v}</b><span>${unit}</span></span>${sub ? `<small>${sub}</small>` : ""}</div>`;
+const tip = (text) => `<button type="button" class="tip" aria-label="${tx("คำอธิบาย", "Definition")}">${ic("info", 14)}<span role="tooltip">${esc(text)}</span></button>`;
+const empty = (icon, title, text, action = "") => `<div class="empty">${ic(icon, 32)}<strong>${esc(title)}</strong><span>${esc(text)}</span>${action}</div>`;
+const backHome = () => `<a class="btn btn-secondary btn-sm" href="#/">${tx("กลับไปภาพรวม", "Back to portfolio")}</a>`;
+const commChips = (counts) => `<div class="chips" role="group" aria-label="${tx("กรองตามสถานะการสื่อสาร", "Filter by communication status")}">${["all", "normal", "degraded", "offline"].map((k) => `<button type="button" class="chip" data-action="comm-filter" data-value="${k}" aria-pressed="${state.commFilter === k}">${k === "all" ? tx("ทั้งหมด", "All") : esc(L(COMM[k].label))}${counts ? ` <b>${k === "all" ? SITES.length : SITES.filter((s) => s.comm === k).length}</b>` : ""}</button>`).join("")}</div>`;
+
+/* ---------- Pages ---------- */
+function renderOverview() {
+  const online = SITES.filter((s) => s.comm !== "offline");
+  const totalKw = online.reduce((a, s) => a + (s.pv ?? 0), 0);
+  const activeAlarms = ALARMS.filter((a) => a.status === "active").length;
+  return `${pageHeader({ overline: tx("ภาพรวมทุกไซต์", "Fleet overview"), title: tx("ภาพรวมพอร์ตโฟลิโอ", "Portfolio Monitoring"), actions: btn("Export", { icon: "download", action: "export" }) + refreshBtn() })}
+    <div class="metric-row">
+      ${metric(tx("ไซต์ที่สื่อสารได้", "Sites reporting"), [`${online.length}<span style="color:var(--muted);font-size:20px">/${SITES.length}</span>`, tx("ไซต์", "sites")])}
+      ${metric(tx("กำลังผลิต PV รวม", "Total PV output"), power(totalKw), tx("ไม่รวมไซต์ออฟไลน์", "Excludes offline sites"), tx("ผลรวมกำลังผลิต PV ปัจจุบันของไซต์ที่มีข้อมูลสดเท่านั้น ไซต์ที่ข้อมูลค้างไม่ถูกนับ", "Sum of current PV output from sites with live data only. Stale sites are excluded."))}
+      ${metric(tx("พลังงานวันนี้", "Energy today"), energy(SITES.reduce((a, s) => a + s.today, 0)), tx("ตั้งแต่ 00:00 เวลาไซต์", "Since 00:00 site time"))}
+      ${metric(tx("Alarm ที่ยังเกิดอยู่", "Active alarms"), [String(activeAlarms), "alarms"], `<a href="#/alarms">${tx("ดู Alarm →", "View alarms →")}</a>`)}
+    </div>
+    <div class="toolbar">${searchField(tx("ค้นหาไซต์ ชื่อ หรือรหัส", "Search sites by name or code"))}${commChips(true)}</div>
+    <div id="results">${overviewResults()}</div>`;
+}
+function filteredSites() {
+  const q = state.q.trim().toLowerCase();
+  return SITES.filter((s) => (state.commFilter === "all" || s.comm === state.commFilter) && (!q || `${s.name} ${s.code} ${s.province}`.toLowerCase().includes(q)));
+}
+const clearBtn = () => btn(tx("ล้างตัวกรอง", "Clear filters"), { action: "clear-filter", size: "sm" });
+function overviewResults() {
+  const list = filteredSites();
+  if (!list.length) return `<div class="card">${empty("search", tx("ไม่พบไซต์", "No sites found"), tx(`ไม่มีไซต์ที่ตรงกับ “${state.q}” และตัวกรองนี้`, `No site matches “${state.q}” with this filter`), clearBtn())}</div>`;
+  return `<div class="site-grid">${list.map((s) => {
+    const off = s.comm === "offline";
+    const [v, u] = power(sitePower(s));
+    return `<a class="site-card" href="#/sites/${s.id}">
+      <div class="sc-head"><div><strong>${esc(s.name)}</strong><small>${esc(s.code)} · ${esc(s.province)}</small></div>${badge(COMM[s.comm])}</div>
+      <div class="sc-power"><span>${s.pv != null ? tx("กำลังผลิต PV", "PV output") : tx("โหลด", "Load")}</span><span class="metric-value"><b>${v}</b><span>${u}</span></span></div>
+      <dl class="sc-kpis"><div><dt>${tx("พลังงานวันนี้", "Energy today")}</dt><dd>${energy(s.today).join(" ")}</dd></div><div><dt>Capacity</dt><dd>${fmt(s.capacity, 0)} kWp</dd></div><div><dt>Battery SOC</dt><dd>${s.ess ? (off ? "—" : s.ess.soc + "%") : tx("ไม่มี ESS", "No ESS")}</dd></div></dl>
+      <div class="sc-foot ${off ? "stale" : ""}">${ic(off ? "alert-triangle" : "clock", 14)}<span>${off ? tx(`ข้อมูลค้าง · ล่าสุด ${ago(s.updated)}`, `Stale · last ${ago(s.updated)}`) : tx(`อัปเดต ${time(s.updated)}`, `Updated ${time(s.updated)}`)}</span><span>${tx("ดู Dashboard →", "Open dashboard →")}</span></div>
+    </a>`; }).join("")}</div>`;
+}
+
+function renderSite(id, tab) {
+  const s = site(id);
+  if (!s) return pageHeader({ overline: tx("ไซต์", "Site"), title: tx("ไม่พบไซต์", "Site not found") }) + `<div class="card">${empty("search", tx("ไม่พบไซต์นี้", "This site doesn't exist"), tx("ลิงก์อาจไม่ถูกต้อง หรือคุณไม่มีสิทธิ์เข้าถึง", "The link may be wrong, or you don't have access."), backHome())}</div>`;
+  const tabs = [["", "Dashboard", "activity"], ["/devices", tx("อุปกรณ์", "Devices"), "cpu"], ["/alarms", "Alarms", "bell"]];
+  const head = pageHeader({ overline: `${tx("ไซต์", "Site")} · ${s.code}`, title: s.name,
+    meta: `<div class="header-meta" style="margin-top:6px">${ic("map", 14)} ${esc(s.province)} · ${esc(s.org)}</div>`,
+    actions: `<label class="sr-only" for="site-select">${tx("เปลี่ยนไซต์", "Switch site")}</label><select id="site-select" class="select" data-change="site">${SITES.map((x) => `<option value="${x.id}" ${x.id === s.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>${refreshBtn()}` });
+  const nav = `<nav class="tabs" aria-label="${tx("หน้าของไซต์", "Site sections")}">${tabs.map(([p, l, i]) => `<a href="#/sites/${s.id}${p}" ${p === (tab ? "/" + tab : "") ? 'aria-current="page"' : ""}>${ic(i, 16)}${l}</a>`).join("")}</nav>`;
+  if (tab === "devices") return head + nav + siteDevices(s);
+  if (tab === "alarms") return head + nav + alarmTable(ALARMS.filter((a) => a.site === s.id), false);
+  return `${head}${nav}
+    <div id="status-strip">${statusStrip(s)}</div>
+    <div class="hero">
+      <section class="card flow-card" aria-labelledby="flow-title"><div class="card-head"><h2 id="flow-title">${tx("Energy flow สด", "Live energy flow")}</h2><span class="header-meta" id="flow-time">${flowTime(s)}</span></div><div id="flow">${flowDiagram(s)}</div></section>
+      <section class="card kpi-card" aria-labelledby="kpi-title"><div class="card-head"><h2 id="kpi-title">${tx("ประสิทธิภาพไซต์", "Site performance")}</h2></div><div class="card-body">${kpiPanel(s)}</div></section>
+    </div>
+    <div class="secondary-panels">
+      <section class="card" aria-labelledby="trend-title"><div class="card-head"><h2 id="trend-title">${tx("แนวโน้มกำลังไฟฟ้า", "Power trend")}</h2><div class="chips" role="group" aria-label="${tx("ช่วงเวลา", "Time range")}">${[["today", tx("วันนี้", "Today")], ["7d", tx("7 วัน", "7 days")], ["30d", tx("30 วัน", "30 days")]].map(([k, l]) => `<button type="button" class="chip" data-action="range" data-value="${k}" aria-pressed="${state.range === k}">${l}</button>`).join("")}</div></div>${trendChart(s)}</section>
+      <section class="card" aria-labelledby="ra-title"><div class="card-head"><h2 id="ra-title">${tx("Alarm ล่าสุด", "Recent alarms")}</h2><a class="btn btn-ghost btn-sm" href="#/sites/${s.id}/alarms">${tx("ดูทั้งหมด", "View all")}</a></div>${recentAlarms(s)}</section>
+    </div>`;
+}
+const flowTime = (s) => (s.comm === "offline" ? `${ic("alert-triangle", 14)} ${tx("หยุดแสดง flow · ข้อมูลค้าง", "Flow paused · stale data")}` : `${ic("clock", 14)} ${time(s.updated)}`);
+function statusStrip(s) {
+  const off = s.comm === "offline";
+  const ess = s.ess ? `<div><span class="label">${tx("สถานะ ESS", "ESS status")}</span>${badge(ESS_MODE[essMode(s)])}</div>` : "";
+  return `<div class="status-strip" role="group" aria-label="${tx("สถานะไซต์", "Site status")}">
+    <div><span class="label">${tx("การสื่อสาร", "Communication")}</span>${badge(COMM[s.comm])}<span class="${off ? "stale" : "label"}">${off ? tx(`ข้อมูลล่าสุด ${dateTime(s.updated)} (${ago(s.updated)})`, `Last data ${dateTime(s.updated)} (${ago(s.updated)})`) : tx(`ข้อมูลล่าสุด ${time(s.updated)}`, `Last data ${time(s.updated)}`)}</span></div>
+    ${ess}
+    <div class="right days"><span class="label">${tx("ทำงานปลอดภัยต่อเนื่อง", "Safe operation")}</span><b>${s.safeDays == null ? "—" : s.safeDays.toLocaleString("en-US")}</b><span class="label">${s.safeDays == null ? tx("ไม่มีข้อมูล", "no record") : tx("วัน", "days")}</span></div>
+  </div>`;
+}
+
+/* Energy flow: nodes reflect the site's configured assets only. Colors use
+   CSS variables so the diagram follows light/dark theme. */
+const GEOM = {
+  load: { pts: [[320, 124], [320, 208]], cx: 320, cy: 84, tx: 368, ty: 66, anchor: "start" },
+  pv: { pts: [[110, 152], [110, 220], [240, 220]], cx: 110, cy: 112, tx: 158, ty: 94, anchor: "start" },
+  ess: { pts: [[110, 290], [110, 240], [240, 240]], cx: 110, cy: 330, tx: 158, ty: 312, anchor: "start" },
+  grid: { pts: [[530, 290], [530, 240], [400, 240]], cx: 530, cy: 330, tx: 482, ty: 312, anchor: "end" },
+};
+function flowNodes(s) {
+  const off = s.comm === "offline";
+  const st = (kw) => (off ? "offline" : kw <= DEADBAND ? "idle" : "active");
+  const nodes = [{ key: "load", name: tx("อาคาร / โหลด", "Facility / Load"), icon: "building", kw: s.load, toBus: false, label: tx("กำลังใช้ไฟ", "Consuming") }];
+  if (s.pv != null) nodes.push({ key: "pv", name: "Solar PV", icon: "sun", kw: s.pv, toBus: true, label: s.pv > DEADBAND ? tx("กำลังผลิต", "Generating") : tx("ไม่ผลิต", "Idle") });
+  if (s.ess) nodes.push({ key: "ess", name: tx("แบตเตอรี่ (ESS)", "Battery (ESS)"), icon: "battery", kw: Math.abs(s.ess.power), toBus: s.ess.power > 0, label: L(ESS_MODE[essMode(s)].label), soc: s.ess.soc, stored: s.ess.energyKWh });
+  nodes.push({ key: "grid", name: tx("การไฟฟ้า (Grid)", "Utility grid"), icon: "grid", kw: Math.abs(s.grid), toBus: s.grid > 0, label: s.grid > DEADBAND ? tx("ซื้อไฟ (Import)", "Import") : s.grid < -DEADBAND ? tx("ขายไฟ (Export)", "Export") : tx("ไม่มีการไหล", "Idle") });
+  return nodes.map((n) => ({ ...n, state: st(n.kw), label: off ? tx("ไม่มีข้อมูล", "No data") : n.label, kw: off ? null : n.kw }));
+}
+function nodeArt(n) {
+  const stroke = n.state === "active" ? "var(--action-press)" : "var(--muted)";
+  const art = {
+    load: `<rect x="-18" y="-20" width="36" height="40" rx="3" fill="var(--surface)" stroke="${stroke}" stroke-width="2"/><path d="M-10 -10h6M4 -10h6M-10 0h6M4 0h6M-4 20v-8h8v8" stroke="${stroke}" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+    pv: `<path d="M-24 12 -14 -14H24L14 12Z" fill="var(--surface)" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/><path d="M-19 -1H19M-5 -14-10 12M9 -14 4 12M0 12v10M-8 22H8" stroke="${stroke}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+    ess: `<rect x="-13" y="-20" width="26" height="40" rx="4" fill="var(--surface)" stroke="${stroke}" stroke-width="2"/><rect x="-5" y="-25" width="10" height="5" rx="1.5" fill="${stroke}"/>${n.soc != null && n.kw != null ? `<rect x="-9" y="${16 - (32 * n.soc) / 100}" width="18" height="${(32 * n.soc) / 100}" rx="2" fill="var(--success)" opacity=".85"/>` : ""}`,
+    grid: `<path d="M0 -24-14 24M0 -24 14 24M-18 -12H18M-12 4H12M-7 -12 7 4M7 -12-7 4" stroke="${stroke}" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  }[n.key];
+  return `<circle r="38" fill="var(--surface)" stroke="${n.state === "active" ? "var(--action-border)" : "var(--line)"}" stroke-width="2"/>${art}`;
+}
+function flowDiagram(s) {
+  const nodes = flowNodes(s);
+  const paths = nodes.map((n) => {
+    const g = GEOM[n.key];
+    const pts = n.toBus ? g.pts : [...g.pts].reverse();
+    const d = "M" + pts.map((p) => p.join(" ")).join(" L");
+    if (n.state === "offline") return `<path d="${d}" fill="none" stroke="var(--neutral)" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (n.state === "idle") return `<path d="${d}" fill="none" stroke="var(--inactive-flow)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return `<path d="${d}" fill="none" stroke="var(--action)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/><path class="flow-dash" d="${d}" fill="none" stroke="var(--flow-dot)" stroke-opacity=".95" stroke-width="2.5" stroke-dasharray="0.1 31.9" stroke-linecap="round"/>`;
+  }).join("");
+  const labels = nodes.map((n) => {
+    const g = GEOM[n.key];
+    const [v, u] = power(n.kw);
+    const extra = n.key === "ess" ? `<text x="${g.tx}" y="${g.ty + 62}" text-anchor="${g.anchor}" font-size="12" fill="var(--muted)">SOC ${n.kw == null ? "—" : n.soc + "%"} · ${n.kw == null ? "—" : energy(n.stored).join(" ")} ${tx("ที่เก็บอยู่", "stored")}</text>` : "";
+    return `<g transform="translate(${g.cx} ${g.cy})">${nodeArt(n)}</g>
+      <text x="${g.tx}" y="${g.ty}" text-anchor="${g.anchor}" font-size="13" font-weight="500" fill="var(--muted)">${esc(n.name)}</text>
+      <text x="${g.tx}" y="${g.ty + 26}" text-anchor="${g.anchor}" fill="var(--ink)"><tspan font-size="22" font-weight="600">${v}</tspan><tspan font-size="13" fill="var(--muted)" dx="4">${u}</tspan></text>
+      <text x="${g.tx}" y="${g.ty + 44}" text-anchor="${g.anchor}" font-size="12" font-weight="500" fill="${n.state === "active" ? "var(--action-press)" : "var(--muted)"}">${esc(n.label)}</text>${extra}`;
+  }).join("");
+  const svg = `<svg class="flow-svg" viewBox="0 0 640 400" role="img" aria-label="${esc(nodes.map((n) => `${n.name}: ${n.kw == null ? tx("ไม่มีข้อมูล", "no data") : power(n.kw).join(" ") + " " + n.label}`).join("; "))}">
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--action)"/></marker></defs>
+    ${paths}
+    <rect x="240" y="208" width="160" height="44" rx="22" fill="var(--surface)" stroke="var(--line)" stroke-width="2"/>
+    <text x="320" y="235" text-anchor="middle" font-size="12" font-weight="500" fill="var(--muted)">${tx("ตู้จ่ายไฟ AC", "AC distribution")}</text>
+    ${labels}</svg>`;
+  const list = `<ul class="flow-list">${nodes.map((n) => { const [v, u] = power(n.kw); return `<li class="${n.state}"><span class="fl-icon">${ic(n.icon, 18)}</span><div><strong>${esc(n.name)}</strong><small>${esc(n.label)}${n.state === "active" ? ` · ${n.toBus ? tx("จ่ายเข้า bus →", "into bus →") : tx("← รับจาก bus", "← from bus")}` : ""}${n.key === "ess" && n.kw != null ? ` · SOC ${n.soc}%` : ""}</small></div><b>${v} <span>${u}</span></b></li>`; }).join("")}</ul>`;
+  const legend = `<div class="flow-legend"><span><i style="border-color:var(--action)"></i>${tx("Flow ที่ active (ทิศตามค่าที่วัดได้)", "Active flow (measured direction)")}</span><span><i style="border-color:var(--inactive-flow)"></i>Idle</span><span><i style="border-color:var(--neutral);border-top-style:dashed"></i>${tx("ออฟไลน์ / ไม่มีข้อมูล", "Offline / no data")}</span></div>`;
+  return svg + list + legend;
+}
+function kpiPanel(s) {
+  const k = s.kpi;
+  const kpi = (label, [v, u], note = "", t = "") => `<div class="kpi"><span class="metric-label">${esc(label)}${t}</span><span class="metric-value"><b>${v}</b><span>${u}</span></span>${note ? `<small>${note}</small>` : ""}</div>`;
+  const pf = kpi(tx("Power factor เฉลี่ยเดือนนี้", "Monthly average power factor"), [k.pf == null ? "—" : fmt(k.pf, 2), ""], k.pf == null ? tx("ไม่มีข้อมูลเดือนนี้", "No data this month") : "", tip(tx("ค่าเฉลี่ย power factor ของเดือนปัจจุบัน (ตามเวลาไซต์) คำนวณจาก backend ไม่มีหน่วย", "Average power factor for the current month (site time), aggregated by the backend. Dimensionless.")));
+  const ess = s.ess ? `<div class="kpi-group"><h3>${tx("ระบบกักเก็บพลังงาน (ESS)", "Energy storage (ESS)")}</h3><div class="kpi-grid">${kpi(tx("ชาร์จวันนี้", "Daily charge"), energy(k.dailyCharge))}${kpi(tx("ชาร์จสะสม", "Total charge"), energy(k.totalCharge))}${kpi(tx("จ่ายไฟวันนี้", "Daily discharge"), energy(k.dailyDischarge))}${kpi(tx("จ่ายไฟสะสม", "Total discharge"), energy(k.totalDischarge))}</div></div>` : "";
+  const noTariff = k.revY == null && k.revM == null;
+  const rev = `<div class="kpi-group"><h3>${tx("รายได้", "Revenue")}</h3>${noTariff ? `<p style="margin:0;color:var(--muted);font-size:13px">— ${tx("ยังไม่ได้ตั้งค่า tariff / settlement ของไซต์นี้ จึงไม่แสดงรายได้", "No tariff / settlement configured for this site, so revenue isn't shown.")}</p>` : `<div class="kpi-grid">${kpi(tx("เมื่อวาน", "Yesterday"), money(k.revY))}${kpi(tx("วันนี้", "Today"), money(k.revT), k.revT == null ? tx("ยังไม่มีข้อมูลวันนี้", "No data yet today") : "")}${kpi(tx("เดือนนี้", "This month"), money(k.revM))}${kpi(tx("สะสมทั้งหมด", "Total"), money(k.revTotal))}</div>`}</div>`;
+  return `<div class="kpi-group"><h3>${tx("คุณภาพไฟฟ้า", "Power quality")}</h3><div class="kpi-grid">${pf}</div></div>${ess}${rev}`;
+}
+function seriesFor(s) {
+  const n = state.range === "today" ? 24 : state.range === "7d" ? 28 : 30;
+  const pv = [], load = [], grid = [];
+  for (let i = 0; i < n; i++) {
+    const h = state.range === "today" ? i : (i * 6) % 24;
+    const sun = s.pv == null ? 0 : Math.max(0, Math.sin((Math.PI * (h - 6)) / 12)) * s.capacity * 0.82 * (0.9 + 0.1 * Math.sin(i * 1.7));
+    const l = s.load * (0.75 + 0.25 * Math.sin((Math.PI * (h - 3)) / 12)) * (0.95 + 0.05 * Math.cos(i));
+    pv.push(sun); load.push(l); grid.push(l - sun);
+  }
+  const days = state.range === "7d" ? 7 : 30;
+  return { n, pv, load, grid, labels: state.range === "today" ? (i) => `${String(i).padStart(2, "0")}:00` : (i) => tx(`วันที่ ${Math.floor(i / (n / days)) + 1}`, `Day ${Math.floor(i / (n / days)) + 1}`) };
+}
+function trendChart(s) {
+  const d = seriesFor(s); const W = 720, H = 240, Lp = 48, R = 12, T = 12, B = 28;
+  const all = [...d.pv, ...d.load, ...d.grid]; const max = Math.max(...all) * 1.1, min = Math.min(0, ...d.grid) * 1.1;
+  const x = (i) => Lp + (i * (W - Lp - R)) / (d.n - 1); const y = (v) => T + (H - T - B) * (1 - (v - min) / (max - min));
+  const line = (arr) => arr.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => min + f * (max - min));
+  const gridLines = ticks.map((v) => `<line x1="${Lp}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${Lp - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${Math.round(v)}</text>`).join("");
+  const xt = [0, Math.floor(d.n / 4), Math.floor(d.n / 2), Math.floor((3 * d.n) / 4), d.n - 1].map((i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--muted)">${d.labels(i)}</text>`).join("");
+  window.__chart = { d, x, L: Lp, R, W };
+  return `<div class="chart-legend"><span><i style="border-color:var(--action)"></i>${tx("โหลด", "Load")} (kW)</span>${s.pv != null ? `<span><i style="border-color:var(--secondary)"></i>Solar PV (kW)</span>` : ""}<span><i style="border-color:var(--offline);border-top-style:dashed"></i>Grid ${tx("ซื้อ(+)/ขาย(−)", "import(+)/export(−)")} (kW)</span></div>
+  <div class="chart" data-chart><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${tx("กราฟกำลังไฟฟ้า", "Power chart")} ${state.range}">${gridLines}<line x1="${Lp}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--neutral)"/>${xt}
+    ${s.pv != null ? `<path d="${line(d.pv)}" fill="none" stroke="var(--secondary)" stroke-width="2"/>` : ""}<path d="${line(d.grid)}" fill="none" stroke="var(--offline)" stroke-width="2" stroke-dasharray="5 4"/><path d="${line(d.load)}" fill="none" stroke="var(--action)" stroke-width="2.5"/>
+    <line class="cursor" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-opacity=".25" visibility="hidden"/></svg><div class="chart-tip"></div></div>`;
+}
+function recentAlarms(s) {
+  const list = ALARMS.filter((a) => a.site === s.id).slice(0, 4);
+  if (!list.length) return empty("check-circle", tx("ไม่มี Alarm", "No alarms"), tx("ไซต์นี้ไม่มี alarm ในช่วง 24 ชม.", "No alarms in the last 24 hours."));
+  return `<div class="table-wrap"><table><thead><tr><th>${tx("เวลา", "Time")}</th><th>${tx("อุปกรณ์", "Equipment")}</th><th>Severity</th></tr></thead><tbody>${list.map((a) => `<tr><td>${time(a.t)}</td><td>${esc(a.eq)}<span class="sub">${esc(L(a.msg))} · ${esc(L(ALARM_STATUS[a.status].label))}</span></td><td>${badge(SEV[a.sev])}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function siteDevices(s) {
+  const types = [[["อินเวอร์เตอร์", "Inverter"], "SUN2000-100KTL", "INV"], [["มิเตอร์ไฟฟ้า", "Power meter"], "PM5560", "M"]].concat(s.ess ? [["BESS PCS", "PCS-250", "PCS"]] : []);
+  const rows = Array.from({ length: Math.min(s.devices, 8) }, (_, i) => { const [type, model, pre] = types[i % types.length]; const bad = s.comm === "offline" || (s.comm === "degraded" && i === 1); return { name: `${pre}-${String(i + 1).padStart(2, "0")}`, type: L(type), model, status: bad ? "offline" : "online", value: bad ? "—" : `${fmt(20 + ((i * 37) % 60), 1)} kW` }; });
+  const noun = tx("อุปกรณ์", "device");
+  return `<div class="toolbar">${searchField(tx("ค้นหาอุปกรณ์", "Search devices"))}<div class="actions">${btn("Export", { icon: "download", action: "export" })}${btn(tx("เพิ่มอุปกรณ์", "Add device"), { variant: "primary", icon: "plus", action: "add", attrs: `data-noun="${noun}"` })}</div></div>
+  <div class="card"><div class="table-wrap"><table><thead><tr><th>${tx("อุปกรณ์", "Device")}</th><th>${tx("ประเภท", "Type")}</th><th>Model</th><th>${tx("สถานะ", "Status")}</th><th class="num">${tx("ค่าล่าสุด", "Last value")}</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows.map((r) => `<tr><td><strong>${r.name}</strong></td><td>${esc(r.type)}</td><td>${r.model}</td><td>${badge(ROW_STATUS[r.status])}</td><td class="num">${r.value}</td><td><div class="row-actions">${iconBtn("chart", tx("ดูกราฟ", "View chart"), "toast", `data-msg="${tx("Prototype: เปิดกราฟอุปกรณ์", "Prototype: open device chart")}"`)}${iconBtn("pencil", tx("แก้ไข ", "Edit ") + r.name, "edit", `data-noun="${noun}" data-name="${r.name}"`)}</div></td></tr>`).join("")}</tbody></table></div></div>`;
+}
+
+function renderPlants() {
+  return `${pageHeader({ overline: tx("อุปกรณ์และสินทรัพย์", "Assets"), title: tx("จัดการโรงไฟฟ้าและอุปกรณ์", "Plant & Asset Manager"), actions: btn("Import CSV", { icon: "upload", action: "toast", attrs: `data-msg="${tx("Prototype: เปิดตัว import CSV", "Prototype: open CSV import")}"` }) + btn(tx("เพิ่มโรงไฟฟ้า", "Add plant"), { variant: "primary", icon: "plus", action: "add", attrs: `data-noun="${tx("โรงไฟฟ้า", "plant")}"` }) })}
+    <div class="toolbar">${searchField(tx("ค้นหาโรงไฟฟ้า ชื่อ หรือรหัส", "Search plants by name or code"))}${commChips(false)}</div>
+    <div class="card" id="results">${plantsTable()}</div>`;
+}
+function plantsTable() {
+  const list = filteredSites();
+  if (!list.length) return empty("search", tx("ไม่พบโรงไฟฟ้า", "No plants found"), tx("ลองเปลี่ยนคำค้นหรือตัวกรอง", "Try a different search or filter"), clearBtn());
+  return `<div class="table-wrap"><table><thead><tr><th>${tx("โรงไฟฟ้า", "Plant")}</th><th>Organization</th><th class="num">Capacity</th><th class="num">${tx("อุปกรณ์", "Devices")}</th><th>${tx("การสื่อสาร", "Communication")}</th><th>${tx("อัปเดตล่าสุด", "Last update")}</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${list.map((s) => `<tr data-href="#/sites/${s.id}"><td><a href="#/sites/${s.id}">${esc(s.name)}</a><span class="sub">${esc(s.code)} · ${esc(s.province)}</span></td><td>${esc(s.org)}</td><td class="num">${fmt(s.capacity, 0)} kWp</td><td class="num">${s.devices}</td><td>${badge(COMM[s.comm])}</td><td class="${s.comm === "offline" ? "stale" : ""}">${s.comm === "offline" ? ago(s.updated) : time(s.updated)}</td><td><div class="row-actions">${iconBtn("pencil", tx("แก้ไข ", "Edit ") + s.name, "edit", `data-noun="${tx("โรงไฟฟ้า", "plant")}" data-name="${esc(s.name)}"`)}${iconBtn("arrow-right", tx("เปิด Dashboard", "Open dashboard"), "go", `data-href="#/sites/${s.id}"`)}</div></td></tr>`).join("")}</tbody></table></div>`;
+}
+
+function renderAlarms() {
+  const counts = (k) => (k === "all" ? ALARMS.length : ALARMS.filter((a) => a.status === k).length);
+  return `${pageHeader({ overline: tx("การติดตาม", "Monitoring"), title: tx("Alarm และบันทึกเหตุการณ์", "Alarms & Event Logbook"), actions: btn("Export", { icon: "download", action: "export" }) + btn(tx("บันทึกเหตุการณ์", "Log event"), { variant: "primary", icon: "plus", action: "add", attrs: `data-noun="${tx("เหตุการณ์", "event")}"` }) })}
+    <div class="toolbar">${searchField(tx("ค้นหาอุปกรณ์ ข้อความ หรือไซต์", "Search equipment, message or site"))}<div class="chips" role="group" aria-label="${tx("กรองตามสถานะ alarm", "Filter by alarm status")}">${["active", "acknowledged", "cleared", "all"].map((k) => `<button type="button" class="chip" data-action="alarm-filter" data-value="${k}" aria-pressed="${state.alarmFilter === k}">${k === "all" ? tx("ทั้งหมด", "All") : esc(L(ALARM_STATUS[k].label))} <b>${counts(k)}</b></button>`).join("")}</div></div>
+    <div id="results">${alarmResults()}</div>`;
+}
+function alarmResults() {
+  const q = state.q.trim().toLowerCase();
+  const list = ALARMS.filter((a) => (state.alarmFilter === "all" || a.status === state.alarmFilter) && (!q || `${a.eq} ${a.msg.join(" ")} ${site(a.site).name}`.toLowerCase().includes(q)));
+  return alarmTable(list, true);
+}
+function alarmTable(list, showSite) {
+  if (!list.length) return `<div class="card">${empty("check-circle", tx("ไม่มี Alarm", "No alarms"), tx("ไม่มีรายการที่ตรงกับตัวกรองนี้", "Nothing matches this filter."))}</div>`;
+  return `<div class="card"><div class="table-wrap"><table><thead><tr><th>${tx("เวลา", "Time")}</th>${showSite ? `<th>${tx("ไซต์", "Site")}</th>` : ""}<th>${tx("อุปกรณ์ / ข้อความ", "Equipment / message")}</th><th>Severity</th><th>${tx("สถานะ", "Status")}</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${list.map((a) => `<tr><td>${dateTime(a.t)}</td>${showSite ? `<td><a href="#/sites/${a.site}">${esc(site(a.site).name)}</a></td>` : ""}<td><strong>${esc(a.eq)}</strong><span class="sub">${esc(L(a.msg))}</span></td><td>${badge(SEV[a.sev])}</td><td>${badge(ALARM_STATUS[a.status])}</td><td><div class="row-actions">${a.status === "active" ? btn(tx("รับทราบ", "Acknowledge"), { size: "sm", action: "ack", attrs: `data-id="${a.id}"` }) : ""}</div></td></tr>`).join("")}</tbody></table></div></div>`;
+}
+
+function renderList(path) {
+  const c = LISTS[path];
+  const page = PAGES.find((p) => p.href === path);
+  const actions = (c.danger ? btn(L(c.danger), { variant: "danger", icon: "logout", action: "confirm-danger", attrs: `data-msg="${esc(L(c.danger))}"` }) : "") + btn("Export", { icon: "download", action: "export" }) + (c.primary ? btn(L(c.primary), { variant: "primary", icon: "plus", action: "add", attrs: `data-noun="${esc(L(c.noun))}"` }) : "");
+  return `${pageHeader({ overline: L(c.overline), title: L(page.label), actions })}<div class="toolbar">${searchField(tx("ค้นหาใน ", "Search ") + L(page.label))}</div><div class="card" id="results">${listTable(path)}</div>`;
+}
+function cell(r, col) {
+  const v = r[col.k];
+  if (col.badge) return badge(ROW_STATUS[v]);
+  if (col.date) return esc(dateTime(v));
+  if (col.ago) return esc(ago(v));
+  if (col.sub) return `<strong>${esc(L(v))}</strong><span class="sub">${esc(L(r[col.sub]))}</span>`;
+  return esc(L(v));
+}
+function listTable(path) {
+  const c = LISTS[path]; const q = state.q.trim().toLowerCase();
+  const rows = c.rows.filter((r) => !q || Object.values(r).map((v) => (v instanceof Date ? "" : Array.isArray(v) ? v.join(" ") : v)).join(" ").toLowerCase().includes(q));
+  if (!rows.length) return empty("search", tx("ไม่พบรายการ", "Nothing found"), tx(`ไม่มี${L(c.noun)}ที่ตรงกับ “${state.q}”`, `No ${L(c.noun)} matches “${state.q}”`), btn(tx("ล้างคำค้น", "Clear search"), { action: "clear-filter", size: "sm" }));
+  return `<div class="table-wrap"><table><thead><tr>${c.cols.map((col) => `<th class="${col.num ? "num" : ""}">${esc(L(col.h))}</th>`).join("")}<th><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows.map((r) => `<tr>${c.cols.map((col) => `<td class="${col.num ? "num" : ""}">${cell(r, col)}</td>`).join("")}<td><div class="row-actions">${c.readonly ? (r.status === "active" && path === "/sessions" ? iconBtn("logout", tx("ออกจากระบบอุปกรณ์นี้", "Sign out this device"), "confirm-danger", `data-msg="${tx("ออกจากระบบ ", "Sign out ")}${esc(r.name)}"`) : "") : iconBtn("pencil", tx("แก้ไข ", "Edit ") + L(r[c.cols[0].k]), "edit", `data-noun="${esc(L(c.noun))}" data-name="${esc(L(r[c.cols[0].k]))}"`)}</div></td></tr>`).join("")}</tbody></table></div>`;
+}
+
+function renderSettings() {
+  return `${pageHeader({ overline: tx("ระบบ", "System"), title: tx("แบรนด์ของระบบ", "Site Branding") })}
+  <form id="settings-form" novalidate>
+    <div class="settings-section"><div><h2>${tx("ชื่อและโลโก้", "Name and logo")}</h2><p>${tx("แสดงบนแถบเมนูและหน้า login", "Shown in the navigation and on the sign-in page")}</p></div><div class="form-grid">
+      <label class="field">${tx("ชื่อระบบ", "System name")}<input name="siteName" value="YGATE" required maxlength="40"><span class="hint">${tx("สูงสุด 40 ตัวอักษร", "Up to 40 characters")}</span></label>
+      <label class="field">${tx("โลโก้", "Logo")}<input type="file" accept="image/png,image/svg+xml"><span class="hint">${tx("PNG หรือ SVG ขนาดไม่เกิน 512 KB", "PNG or SVG, max 512 KB")}</span></label></div></div>
+    <div class="settings-section"><div><h2>${tx("สีหลัก", "Accent color")}</h2><p>${tx("ใช้กับปุ่มหลัก เมนูที่เลือก และ flow ที่ active", "Used for primary buttons, selected navigation and active flow")}</p></div><div class="swatches" role="radiogroup" aria-label="${tx("สีหลัก", "Accent color")}">
+      ${[["#e36414", "Genesis Orange"], ["#3730a3", "Indigo"], ["#0d6b4f", "Emerald"], ["#9f2b56", "Rose"]].map(([c, l], i) => `<label title="${l}"><input type="radio" name="accent" value="${c}" ${i === 0 ? "checked" : ""} aria-label="${l}"><span style="background:${c}"></span></label>`).join("")}</div></div>
+    <div class="settings-section"><div><h2>${tx("ค่าเริ่มต้นการแสดงผล", "Display defaults")}</h2><p>${tx("ผู้ใช้แต่ละคนเปลี่ยนเองได้จากแถบด้านบน", "Each user can override these from the top bar")}</p></div><div class="form-grid">
+      <label class="field">${tx("ภาษาเริ่มต้น", "Default language")}<select><option ${lang === "th" ? "selected" : ""}>ไทย</option><option ${lang === "en" ? "selected" : ""}>English</option></select></label>
+      <label class="field">${tx("ธีมเริ่มต้น", "Default theme")}<select><option>${tx("ตามระบบปฏิบัติการ", "Follow system")}</option><option>${tx("สว่าง", "Light")}</option><option>${tx("มืด", "Dark")}</option></select></label></div></div>
+    <div class="settings-section"><div><h2>${tx("การแจ้งเตือน", "Notifications")}</h2><p>${tx("เปิด/ปิดช่องทางแจ้งเตือน alarm", "Turn alarm notification channels on or off")}</p></div><div style="display:grid;gap:14px">
+      <label class="switch"><input type="checkbox" checked> ${tx("แจ้งเตือนทางอีเมลเมื่อมี Fault", "Email me when a fault occurs")}</label>
+      <label class="switch"><input type="checkbox"> ${tx("สรุปรายวัน 08:00", "Daily summary at 08:00")}</label></div></div>
+    <div class="sticky-actions">${btn(tx("ยกเลิก", "Cancel"), { action: "reset-settings" })}<button type="submit" class="btn btn-primary">${ic("check", 16)}<span>${tx("บันทึกการเปลี่ยนแปลง", "Save changes")}</span></button></div>
+  </form>`;
+}
+function renderProfile() {
+  return `${pageHeader({ overline: tx("บัญชีผู้ใช้", "Account"), title: tx("โปรไฟล์ของฉัน", "My Profile") })}
+  <form id="profile-form" class="card" novalidate><div class="card-body form-grid">
+    <label class="field">${tx("ชื่อที่แสดง", "Display name")}<input name="displayName" value="Demo Operator" required></label>
+    <label class="field">${tx("อีเมล", "Email")}<input type="email" value="operator@example.com" disabled><span class="hint">${tx("ติดต่อผู้ดูแลระบบเพื่อเปลี่ยนอีเมล", "Contact an administrator to change your email")}</span></label>
+    <label class="field full">${tx("รหัสผ่านใหม่", "New password")}<input type="password" name="password" autocomplete="new-password" minlength="8"><span class="hint">${tx("อย่างน้อย 8 ตัวอักษร เว้นว่างถ้าไม่ต้องการเปลี่ยน", "At least 8 characters. Leave blank to keep the current one.")}</span></label>
+  </div><div class="modal-actions">${btn(tx("ยกเลิก", "Cancel"), { action: "go", attrs: 'data-href="#/"' })}<button type="submit" class="btn btn-primary">${tx("บันทึก", "Save")}</button></div></form>`;
+}
+function renderPlaceholder(path) {
+  const p = PAGES.find((x) => x.href === path);
+  const actions = { "/reports": btn(tx("สร้างรายงาน", "New report"), { variant: "primary", icon: "plus", action: "add", attrs: `data-noun="${tx("รายงาน", "report")}"` }), "/scada-builder": btn(tx("สร้างหน้าจอใหม่", "New screen"), { variant: "primary", icon: "plus", action: "add", attrs: `data-noun="${tx("หน้าจอ SCADA", "SCADA screen")}"` }), "/analytics": btn("Export", { icon: "download", action: "export" }), "/openapi": btn("Download YAML", { icon: "download", action: "export" }) }[path] ?? "";
+  return pageHeader({ overline: L(p.groupLabel), title: L(p.label), actions }) + `<div class="card">${empty(p.icon, tx("โครงหน้าเท่านั้น", "Page shell only"), tx("Prototype นี้ตัดสินแค่ layout, header และตำแหน่งปุ่ม เนื้อหาจริงของหน้านี้ไม่ได้จำลอง", "This prototype only decides layout, header and button placement. Page content isn't mocked."), backHome())}</div>`;
+}
+
+/* ---------- Router ---------- */
+let currentPath = "/";
+function render() {
+  const path = (location.hash.slice(1) || "/").split("?")[0];
+  if (path !== currentPath) state.q = "";
+  currentPath = path;
+  let html, crumbs, wide = false;
+  const home = { label: tx("ภาพรวมพอร์ตโฟลิโอ", "Portfolio Monitoring"), href: "/" };
+  const m = path.match(/^\/sites\/([^/]+)(?:\/(devices|alarms))?$/);
+  if (m) {
+    const s = site(m[1]); wide = true;
+    html = renderSite(m[1], m[2]);
+    crumbs = [{ label: tx("การติดตาม", "Monitoring") }, home].concat(s ? (m[2] ? [{ label: s.name, href: `/sites/${s.id}` }, { label: m[2] === "devices" ? tx("อุปกรณ์", "Devices") : "Alarms" }] : [{ label: s.name }]) : [{ label: tx("ไม่พบไซต์", "Site not found") }]);
+  } else {
+    const p = PAGES.find((x) => x.href === path);
+    crumbs = [{ label: p ? L(p.groupLabel) : tx("บัญชีผู้ใช้", "Account") }, { label: p ? L(p.label) : path === "/profile" ? tx("โปรไฟล์ของฉัน", "My Profile") : tx("ไม่พบหน้า", "Not found") }];
+    html = path === "/" ? renderOverview() : path === "/plants" ? renderPlants() : path === "/alarms" ? renderAlarms() : path === "/settings" ? renderSettings() : path === "/profile" ? renderProfile() : LISTS[path] ? renderList(path) : p ? renderPlaceholder(path) : pageHeader({ overline: "404", title: tx("ไม่พบหน้านี้", "Page not found") }) + `<div class="card">${empty("help", tx("ไม่พบหน้า", "Not found"), tx("ลิงก์อาจไม่ถูกต้อง", "The link may be wrong."), backHome())}</div>`;
+  }
+  view.classList.toggle("wide", wide);
+  view.innerHTML = html;
+  document.title = `${crumbs[crumbs.length - 1].label} · YGATE Prototype`;
+  syncShell(path, crumbs);
+}
+function rerenderResults() {
+  const el = $("#results"); if (!el) return;
+  el.innerHTML = currentPath === "/" ? overviewResults() : currentPath === "/plants" ? plantsTable() : currentPath === "/alarms" ? alarmResults() : LISTS[currentPath] ? listTable(currentPath) : el.innerHTML;
+}
+window.addEventListener("hashchange", () => { render(); view.focus({ preventScroll: true }); window.scrollTo(0, 0); });
+
+/* ---------- Dialogs & toasts ---------- */
+const modal = $("#modal");
+function openModal({ overline, title, body, actions }) {
+  modal.innerHTML = `<form class="modal" method="dialog" novalidate><div class="modal-head"><div><p class="overline">${esc(overline)}</p><h2>${esc(title)}</h2></div>${iconBtn("x", tx("ปิด", "Close"), "modal-close")}</div><div class="modal-body">${body}</div><div class="modal-actions">${actions}</div></form>`;
+  modal.showModal();
+  $("input:not([disabled])", modal)?.focus();
+}
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.innerHTML = `${ic("check-circle", 18)}<span>${esc(msg)}</span>`;
+  $("#toasts").append(t); setTimeout(() => t.remove(), 3200);
+}
+function editorDialog(noun, name) {
+  openModal({ overline: name ? tx("แก้ไข", "Edit") : tx("สร้างใหม่", "Create"), title: name ? tx(`แก้ไข ${name}`, `Edit ${name}`) : tx(`เพิ่ม${noun}`, `Add ${noun}`),
+    body: `<div class="form-grid"><label class="field">${tx("ชื่อ", "Name")}<input name="name" value="${esc(name ?? "")}" required maxlength="80" aria-describedby="name-err"><span class="error" id="name-err" hidden>${ic("alert-triangle", 12)} ${tx("กรุณากรอกชื่อ", "Name is required")}</span></label>
+      <label class="field">${tx("รหัส", "Code")}<input name="code" placeholder="${tx("เช่น BKK-07", "e.g. BKK-07")}"></label>
+      <label class="field full">Organization<select name="org"><option>Genesis Energy</option><option>Solar North</option></select></label>
+      ${name ? `<label class="switch full"><input type="checkbox" checked> ${tx("เปิดใช้งาน", "Enabled")}</label>` : ""}</div>`,
+    actions: (name ? btn(tx(`ลบ${noun}`, `Delete ${noun}`), { variant: "danger", icon: "trash", action: "confirm-delete", attrs: `data-name="${esc(name)}"` }) : "") + btn(tx("ยกเลิก", "Cancel"), { action: "modal-close" }) + `<button type="button" class="btn btn-primary" data-action="modal-save" data-noun="${esc(noun)}">${name ? tx("บันทึก", "Save") : tx("เพิ่ม", "Add")}</button>` });
+}
+function confirmDialog(title, text, confirmLabel, onConfirm) {
+  openModal({ overline: tx("ยืนยัน", "Confirm"), title, body: `<p>${esc(text)}</p>`, actions: btn(tx("ยกเลิก", "Cancel"), { action: "modal-close" }) + `<button type="button" class="btn btn-danger-solid" data-action="modal-confirm">${esc(confirmLabel)}</button>` });
+  modal._onConfirm = onConfirm;
+}
+
+/* ---------- Command palette (Ctrl/Cmd+K) ---------- */
+const palette = $("#palette");
+let pIndex = 0, pItems = [];
+function paletteItems(q) {
+  const pages = PAGES.map((p) => ({ href: "#" + p.href, label: L(p.label), icon: p.icon, hint: L(p.groupLabel), kind: tx("หน้า", "Pages"), alt: p.label.join(" ") }));
+  const sites = SITES.map((s) => ({ href: `#/sites/${s.id}`, label: s.name, icon: "building", hint: `${s.code} · ${L(COMM[s.comm].label)}`, kind: tx("ไซต์", "Sites"), alt: s.province }));
+  return [...pages, ...sites].filter((i) => !q || `${i.label} ${i.hint} ${i.alt}`.toLowerCase().includes(q));
+}
+function renderPalette() {
+  const input = $("#palette-input"), list = $("#palette-list");
+  pItems = paletteItems(input.value.trim().toLowerCase()); pIndex = Math.min(pIndex, Math.max(pItems.length - 1, 0));
+  if (!pItems.length) { list.innerHTML = `<li class="empty" style="padding:24px">${tx("ไม่พบ", "No match for")} “${esc(input.value)}”</li>`; input.removeAttribute("aria-activedescendant"); return; }
+  let last = "";
+  list.innerHTML = pItems.map((it, i) => { const head = it.kind !== last ? `<li class="cmd-group" role="presentation">${it.kind}</li>` : ""; last = it.kind; return `${head}<li id="cmd-${i}" role="option" class="nav-item" aria-selected="${i === pIndex}" data-index="${i}">${ic(it.icon)}<span>${esc(it.label)}</span><small>${esc(it.hint)}</small></li>`; }).join("");
+  input.setAttribute("aria-activedescendant", `cmd-${pIndex}`);
+  $(`#cmd-${pIndex}`)?.scrollIntoView({ block: "nearest" });
+}
+function openPalette() { $("#palette-input").value = ""; pIndex = 0; renderPalette(); palette.showModal(); $("#palette-input").focus(); }
+function choose(i) { const it = pItems[i]; if (!it) return; palette.close(); location.hash = it.href; }
+function bindPalette() {
+  const input = $("#palette-input");
+  input.addEventListener("input", () => { pIndex = 0; renderPalette(); });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); pIndex = (pIndex + 1) % Math.max(pItems.length, 1); renderPalette(); }
+    if (e.key === "ArrowUp") { e.preventDefault(); pIndex = (pIndex - 1 + pItems.length) % Math.max(pItems.length, 1); renderPalette(); }
+    if (e.key === "Enter") { e.preventDefault(); choose(pIndex); }
+  });
+  $("#palette-list").addEventListener("click", (e) => { const li = e.target.closest("[data-index]"); if (li) choose(Number(li.dataset.index)); });
+}
+palette.addEventListener("click", (e) => { if (e.target === palette) palette.close(); });
+
+/* ---------- Layout prototype switcher ---------- */
+const VARIANTS = [{ key: "A", layout: "sidebar", name: ["Sidebar + topbar", "Sidebar + topbar"] }, { key: "B", layout: "topnav", name: ["เมนูด้านบน", "Top navigation"] }, { key: "C", layout: "rail", name: ["Icon rail + แผงหน้า", "Icon rail + page panel"] }];
+function updateVariantLabel() { $$(".sw-opt").forEach((b) => b.setAttribute("aria-pressed", String(VARIANTS.find((v) => v.key === b.dataset.key).layout === shell.dataset.layout))); }
+function setVariant(v) {
+  shell.dataset.layout = v.layout;
+  updateVariantLabel();
+  const u = new URL(location.href); u.searchParams.set("variant", v.key);
+  try { history.replaceState(null, "", u); } catch {}
+}
+const currentVariant = () => VARIANTS.findIndex((v) => v.layout === shell.dataset.layout);
+const stepVariant = (d) => setVariant(VARIANTS[(currentVariant() + d + VARIANTS.length) % VARIANTS.length]);
+
+/* ---------- Events ---------- */
+const ACTIONS = {
+  "nav-open": () => shell.classList.add("nav-open"),
+  "nav-close": () => shell.classList.remove("nav-open"),
+  collapse: (el) => { state.collapsed = !state.collapsed; shell.classList.toggle("shell-collapsed", state.collapsed); el.setAttribute("aria-label", state.collapsed ? tx("ขยายเมนู", "Expand menu") : tx("ย่อเมนู", "Collapse menu")); el.setAttribute("aria-expanded", String(!state.collapsed)); store.set("proto.collapsed", state.collapsed ? "1" : "0"); },
+  palette: openPalette,
+  lang: (el) => { if (el.dataset.value !== lang) setLang(el.dataset.value); },
+  theme: () => { setTheme(theme() === "dark" ? "light" : "dark"); const scroll = window.scrollY; buildChrome(); render(); window.scrollTo(0, scroll); $('[data-action="theme"]')?.focus(); },
+  "rail-group": (el) => { state.railGroup = el.dataset.group; renderRailPanel(currentPath.startsWith("/sites/") ? "/" : currentPath); },
+  variant: (el) => setVariant(VARIANTS.find((v) => v.key === el.dataset.key)),
+  refresh: () => { SITES.forEach((s) => { if (s.comm !== "offline") s.updated = new Date(); }); render(); toast(tx("รีเฟรชข้อมูลแล้ว", "Data refreshed")); },
+  export: () => toast(tx("Prototype: ดาวน์โหลด CSV แล้ว", "Prototype: CSV downloaded")),
+  toast: (el) => toast(el.dataset.msg),
+  go: (el) => { location.hash = el.dataset.href; },
+  logout: () => toast(tx("Prototype: ออกจากระบบ (ไม่มีหน้า login ในไฟล์นี้)", "Prototype: signed out (no sign-in page in this file)")),
+  "comm-filter": (el) => { state.commFilter = el.dataset.value; $$('[data-action="comm-filter"]').forEach((c) => c.setAttribute("aria-pressed", String(c === el))); rerenderResults(); },
+  "alarm-filter": (el) => { state.alarmFilter = el.dataset.value; $$('[data-action="alarm-filter"]').forEach((c) => c.setAttribute("aria-pressed", String(c === el))); rerenderResults(); },
+  "clear-filter": () => { state.q = ""; state.commFilter = "all"; render(); },
+  range: (el) => { state.range = el.dataset.value; render(); },
+  ack: (el) => { const a = ALARMS.find((x) => x.id === Number(el.dataset.id)); a.status = "acknowledged"; render(); toast(tx(`รับทราบ ${a.eq} แล้ว`, `${a.eq} acknowledged`)); },
+  add: (el) => editorDialog(el.dataset.noun),
+  edit: (el) => editorDialog(el.dataset.noun, el.dataset.name),
+  "modal-close": () => modal.close(),
+  "modal-save": (el) => {
+    const input = $('input[name="name"]', modal);
+    const bad = !input.value.trim();
+    input.setAttribute("aria-invalid", String(bad)); $("#name-err", modal).hidden = !bad;
+    if (bad) { input.focus(); return; }
+    modal.close(); toast(tx(`บันทึก “${input.value.trim()}” แล้ว`, `Saved “${input.value.trim()}”`));
+  },
+  "confirm-delete": (el) => confirmDialog(tx(`ลบ ${el.dataset.name}?`, `Delete ${el.dataset.name}?`), tx("การลบไม่สามารถย้อนกลับได้ ข้อมูล telemetry ที่เกี่ยวข้องจะถูกเก็บไว้ตาม retention policy", "This can't be undone. Related telemetry is kept according to the retention policy."), tx("ลบถาวร", "Delete permanently"), () => toast(tx(`ลบ ${el.dataset.name} แล้ว`, `${el.dataset.name} deleted`))),
+  "confirm-danger": (el) => confirmDialog(el.dataset.msg + "?", tx("คุณจะต้องเข้าสู่ระบบใหม่บนอุปกรณ์ที่ถูกออกจากระบบ", "You'll need to sign in again on the affected devices."), tx("ยืนยัน", "Confirm"), () => toast(tx(`${el.dataset.msg} แล้ว`, `Done: ${el.dataset.msg}`))),
+  "modal-confirm": () => { const fn = modal._onConfirm; modal.close(); fn?.(); },
+  "reset-settings": () => { render(); toast(tx("ยกเลิกการเปลี่ยนแปลงแล้ว", "Changes discarded")); },
+};
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-action]");
+  if (el) { e.preventDefault(); ACTIONS[el.dataset.action]?.(el); return; }
+  const row = e.target.closest("tr[data-href]");
+  if (row && !e.target.closest("a, button")) location.hash = row.dataset.href;
+  const tipBtn = e.target.closest(".tip");
+  $$(".tip.open").forEach((t) => t !== tipBtn && t.classList.remove("open"));
+  if (tipBtn) tipBtn.classList.toggle("open");
+  $$("details[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+});
+document.addEventListener("toggle", (e) => { if (e.target.tagName === "DETAILS" && e.target.open) $$("details[open]").forEach((d) => d !== e.target && (d.open = false)); }, true);
+document.addEventListener("input", (e) => { if (e.target.dataset.input === "q") { state.q = e.target.value; rerenderResults(); } });
+document.addEventListener("change", (e) => { if (e.target.dataset.change === "site") location.hash = `#/sites/${e.target.value}`; });
+document.addEventListener("submit", (e) => {
+  if (e.target.id === "settings-form" || e.target.id === "profile-form") {
+    e.preventDefault();
+    const input = $("input[required]", e.target);
+    if (!input.value.trim()) { input.setAttribute("aria-invalid", "true"); input.focus(); return; }
+    input.removeAttribute("aria-invalid"); toast(tx("บันทึกการเปลี่ยนแปลงแล้ว", "Changes saved"));
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); palette.open ? palette.close() : openPalette(); return; }
+  if (e.key === "Escape") { $$("details[open]").forEach((d) => (d.open = false)); shell.classList.remove("nav-open"); $$(".tip.open").forEach((t) => t.classList.remove("open")); }
+  if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.target.closest("input, textarea, select, dialog")) { e.preventDefault(); stepVariant(e.key === "ArrowLeft" ? -1 : 1); }
+});
+/* Chart hover tooltip (delegated; the chart is re-rendered with the page). */
+document.addEventListener("pointermove", (e) => {
+  const box = e.target.closest("[data-chart]"); if (!box || !window.__chart) return;
+  const svg = $("svg", box), r = svg.getBoundingClientRect(), c = window.__chart;
+  const vx = ((e.clientX - r.left) / r.width) * c.W;
+  const i = Math.max(0, Math.min(c.d.n - 1, Math.round(((vx - c.L) / (c.W - c.L - c.R)) * (c.d.n - 1))));
+  const cur = $(".cursor", svg); cur.setAttribute("x1", c.x(i)); cur.setAttribute("x2", c.x(i)); cur.setAttribute("visibility", "visible");
+  const tipEl = $(".chart-tip", box); tipEl.style.display = "block";
+  tipEl.innerHTML = `<b>${c.d.labels(i)}</b>${tx("โหลด", "Load")} ${fmt(c.d.load[i])} kW<br>${c.d.pv.some((v) => v > 0) ? `Solar ${fmt(c.d.pv[i])} kW<br>` : ""}Grid ${c.d.grid[i] >= 0 ? tx("ซื้อ", "import") : tx("ขาย", "export")} ${fmt(Math.abs(c.d.grid[i]))} kW`;
+  const left = Math.min((c.x(i) / c.W) * r.width + 16, r.width - tipEl.offsetWidth);
+  tipEl.style.left = `${left}px`; tipEl.style.top = "40px";
+});
+document.addEventListener("pointerleave", (e) => { const box = e.target.closest?.("[data-chart]"); if (!box) return; $(".chart-tip", box).style.display = "none"; $(".cursor", box).setAttribute("visibility", "hidden"); }, true);
+
+/* ---------- Live telemetry tick (mock) ---------- */
+setInterval(() => {
+  if (modal.open || palette.open || document.hidden) return;
+  SITES.forEach((s) => {
+    if (s.comm === "offline") return;
+    const j = () => 1 + (Math.random() - 0.5) * 0.03;
+    if (s.pv) s.pv = Math.max(0, s.pv * j());
+    s.load *= j();
+    s.grid = Math.abs(s.grid) < 1 ? s.grid : s.grid * j();
+    s.updated = new Date();
+  });
+  const m = currentPath.match(/^\/sites\/([^/]+)$/);
+  if (m && site(m[1])) {
+    const s = site(m[1]);
+    $("#flow").innerHTML = flowDiagram(s);
+    $("#status-strip").innerHTML = statusStrip(s);
+    $("#flow-time").innerHTML = flowTime(s);
+  } else if (currentPath === "/") rerenderResults();
+}, 3000);
+
+/* ---------- Boot ---------- */
+document.documentElement.lang = lang;
+const startKey = new URLSearchParams(location.search).get("variant")?.toUpperCase();
+shell.dataset.layout = (VARIANTS.find((v) => v.key === startKey) ?? VARIANTS[0]).layout;
+buildChrome();
+setVariant(VARIANTS.find((v) => v.layout === shell.dataset.layout));
+render();
+</script>
+</body>
+</html>

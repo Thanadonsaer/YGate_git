@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"ygate/platform-api/internal/auth"
 	"ygate/platform-api/internal/database/dbgen"
@@ -106,7 +104,7 @@ func (s *Service) UploadPlantImage(ctx context.Context, principal auth.Principal
 	afterPlant := beforePlant
 	afterPlant.ImageURL = &imageURL
 	afterPlant.UpdatedAt = time.Now()
-	if err = auditPlantImage(ctx, q, principal, current.OrganizationID, id, "plant.image_uploaded", beforePlant, afterPlant, sourceIP); err != nil {
+	if err = writeAudit(ctx, q, principal, sourceIP, auditRecord{OrganizationID: current.OrganizationID, Action: "plant.image_uploaded", TargetType: "plant", TargetID: id, Before: beforePlant, After: afterPlant}); err != nil {
 		return Plant{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -149,7 +147,7 @@ func (s *Service) DeletePlantImage(ctx context.Context, principal auth.Principal
 	afterPlant := beforePlant
 	afterPlant.ImageURL = nil
 	afterPlant.UpdatedAt = time.Now()
-	if err = auditPlantImage(ctx, q, principal, current.OrganizationID, id, "plant.image_removed", beforePlant, afterPlant, sourceIP); err != nil {
+	if err = writeAudit(ctx, q, principal, sourceIP, auditRecord{OrganizationID: current.OrganizationID, Action: "plant.image_removed", TargetType: "plant", TargetID: id, Before: beforePlant, After: afterPlant}); err != nil {
 		return Plant{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -171,23 +169,6 @@ func (s *Service) PlantImageFilePath(ctx context.Context, principal auth.Princip
 		return "", ErrNotFound
 	}
 	return filepath.Join(s.plantImageDir, filename), nil
-}
-
-func auditPlantImage(ctx context.Context, q *dbgen.Queries, principal auth.Principal, organizationID, plantID pgtype.UUID, action string, before, after Plant, sourceIP *netip.Addr) error {
-	correlationID, err := newUUID()
-	if err != nil {
-		return err
-	}
-	beforeJSON, _ := json.Marshal(before)
-	afterJSON, _ := json.Marshal(after)
-	if err = q.CreateAuditEventFull(ctx, dbgen.CreateAuditEventFullParams{
-		OrganizationID: organizationID, ActorUserID: principal.UserID, Action: action,
-		TargetType: "plant", TargetID: plantID, BeforeData: beforeJSON, AfterData: afterJSON,
-		SourceIp: sourceIP, CorrelationID: correlationID,
-	}); err != nil {
-		return fmt.Errorf("audit %s: %w", action, err)
-	}
-	return nil
 }
 
 func removePlantImageFile(dir string, imageURL *string) {

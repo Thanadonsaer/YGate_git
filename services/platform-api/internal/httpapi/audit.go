@@ -1,8 +1,6 @@
 package httpapi
 
 import (
-	"errors"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -19,13 +17,7 @@ func auditEventsHandler(service *core.Service) func(http.ResponseWriter, *http.R
 			return
 		}
 		events, err := service.AuditEvents(r.Context(), principal, limit)
-		if errors.Is(err, core.ErrForbidden) {
-			http.Error(w, "permission denied", http.StatusForbidden)
-			return
-		}
-		if err != nil {
-			log.Printf("list audit events failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
+		if writeCoreError(w, err, "audit event") {
 			return
 		}
 		writeJSON(w, http.StatusOK, events)
@@ -35,17 +27,10 @@ func auditEventsHandler(service *core.Service) func(http.ResponseWriter, *http.R
 func clearAuditEventsHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		result, err := service.ClearAuditEvents(r.Context(), principal, r.Header.Get("X-Hard-Delete-Confirm"), remoteIP(r.RemoteAddr))
-		switch {
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid confirmation", http.StatusBadRequest)
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case err != nil:
-			log.Printf("clear audit events failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, result)
+		if writeCoreError(w, err, "confirmation") {
+			return
 		}
+		writeJSON(w, http.StatusOK, result)
 	}
 }
 

@@ -174,3 +174,16 @@ func TestDownloadPatchIncludesGatewayResponseBody(t *testing.T) {
 		t.Fatalf("downloadPatch() error = %v, want response body detail", err)
 	}
 }
+
+func TestCapBytesKeepsOldestThatFitAndAlwaysOne(t *testing.T) {
+	events := []store.OutboxEvent{{ID: 1, Payload: "aaaa"}, {ID: 2, Payload: "bbbb"}, {ID: 3, Payload: "cccc"}}
+	if got, more := capBytes(events, 0); len(got) != 3 || more {
+		t.Fatalf("maxBytes 0 (older Platform) = %d rows more=%v, want all 3 uncut", len(got), more)
+	}
+	if got, more := capBytes(events, 9); len(got) != 2 || !more {
+		t.Fatalf("maxBytes 9 = %d rows more=%v, want 2 and more", len(got), more)
+	}
+	if got, more := capBytes(events, 1); len(got) != 1 || got[0].ID != 1 || !more {
+		t.Fatalf("maxBytes 1 = %+v more=%v, want the oldest row alone so an oversized reading still moves", got, more)
+	}
+}

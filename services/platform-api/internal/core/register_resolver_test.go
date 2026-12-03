@@ -29,7 +29,8 @@ func int64Ptr(value int64) *int64 { return &value }
 
 func TestResolveRegisterBitmaskReturnsAllActiveMappings(t *testing.T) {
 	definition := RegisterDefinition{
-		AddressKey: "40001",
+		AddressKey:  "40001",
+		MappingMode: "BITMASK",
 		Mappings: []RegisterValueMapping{
 			{BitIndex: int32Pointer(pgtype.Int4{Int32: 0, Valid: true}), DisplayValue: "DC overvoltage"},
 			{BitIndex: int32Pointer(pgtype.Int4{Int32: 2, Valid: true}), DisplayValue: "AC fault"},

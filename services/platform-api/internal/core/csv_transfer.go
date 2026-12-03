@@ -4,13 +4,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"errors"
 	"fmt"
 	"io"
 	"net/netip"
 	"strconv"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
 	"ygate/platform-api/internal/auth"
+	"ygate/platform-api/internal/database/dbgen"
 )
 
 // csv_transfer.go: bulk export/import for Register Metadata and Plant+Device
@@ -166,6 +170,10 @@ func (s *Service) ExportRegisterMetadataCSV(ctx context.Context, principal auth.
 // their Register Metadata rows (upserted by addressKey, same as the
 // Register Metadata page's own PUT) from csvData. Never deletes rows a CSV
 // omits -- purely additive/updating, unlike a live Middleware config push.
+//
+// The whole file is one transaction: rows that fail validation or
+// permission are skipped and reported, and any database error rolls every
+// row back, so a re-run never starts from a half-imported catalog.
 func (s *Service) ImportRegisterMetadataCSV(ctx context.Context, principal auth.Principal, organizationID string, csvData []byte, sourceIP *netip.Addr) (CSVImportResult, error) {
 	var result CSVImportResult
 	orgID := strings.TrimSpace(organizationID)
@@ -194,78 +202,108 @@ func (s *Service) ImportRegisterMetadataCSV(ctx context.Context, principal auth.
 		byKey[modelKeyT{m.Manufacturer, m.DeviceType, m.Model}] = m.ID
 	}
 
-	for i, row := range records[1:] {
-		lineNo := i + 2
-		manufacturer := csvCell(row, idx, "manufacturer")
-		deviceType := csvCell(row, idx, "deviceType")
-		model := csvCell(row, idx, "model")
-		addressKey := csvCell(row, idx, "addressKey")
-		if manufacturer == "" || deviceType == "" || model == "" || addressKey == "" {
-			result.RowsSkipped++
-			result.Errors = append(result.Errors, fmt.Sprintf("row %d: manufacturer/deviceType/model/addressKey are required", lineNo))
-			continue
-		}
-		key := modelKeyT{manufacturer, deviceType, model}
-		modelID, ok := byKey[key]
-		if !ok {
-			created, err := s.CreateDeviceModel(ctx, principal, DeviceModelInput{
-				OrganizationID: orgID, Manufacturer: manufacturer, DeviceType: deviceType, Model: model, IsActive: true,
-			}, sourceIP)
-			if err != nil {
-				result.RowsSkipped++
-				result.Errors = append(result.Errors, fmt.Sprintf("row %d: create device model: %v", lineNo, err))
+	skip := func(lineNo int, err error) {
+		result.RowsSkipped++
+		result.Errors = append(result.Errors, fmt.Sprintf("row %d: %v", lineNo, err))
+	}
+	// A row the caller may not touch is skipped; anything else is a database
+	// error that has already aborted the transaction, so stop and roll back.
+	rowLevel := func(err error) bool {
+		return errors.Is(err, ErrInvalid) || errors.Is(err, ErrForbidden) || errors.Is(err, ErrNotFound)
+	}
+	err = s.audited(ctx, principal, sourceIP, func(tx pgx.Tx, q *dbgen.Queries) (auditRecord, error) {
+		for i, row := range records[1:] {
+			lineNo := i + 2
+			manufacturer := csvCell(row, idx, "manufacturer")
+			deviceType := csvCell(row, idx, "deviceType")
+			model := csvCell(row, idx, "model")
+			addressKey := csvCell(row, idx, "addressKey")
+			if manufacturer == "" || deviceType == "" || model == "" || addressKey == "" {
+				skip(lineNo, errors.New("manufacturer/deviceType/model/addressKey are required"))
 				continue
 			}
-			modelID = created.ID
-			byKey[key] = modelID
-			result.DeviceModelsCreated++
-		} else {
-			result.DeviceModelsReused++
-		}
+			key := modelKeyT{manufacturer, deviceType, model}
+			modelID, ok := byKey[key]
+			if !ok {
+				created, record, err := s.createDeviceModelTx(ctx, tx, q, principal, DeviceModelInput{
+					OrganizationID: orgID, Manufacturer: manufacturer, DeviceType: deviceType, Model: model, IsActive: true,
+				})
+				if rowLevel(err) {
+					skip(lineNo, fmt.Errorf("create device model: %w", err))
+					continue
+				}
+				if err != nil {
+					return auditRecord{}, fmt.Errorf("row %d: create device model: %w", lineNo, err)
+				}
+				if err = writeAudit(ctx, q, principal, sourceIP, record); err != nil {
+					return auditRecord{}, err
+				}
+				modelID = created.ID
+				byKey[key] = modelID
+				result.DeviceModelsCreated++
+			} else {
+				result.DeviceModelsReused++
+			}
 
-		scaleText := csvCell(row, idx, "scale")
-		scale := 1.0
-		if scaleText != "" {
-			if v, err := strconv.ParseFloat(scaleText, 64); err == nil {
-				scale = v
+			scaleText := csvCell(row, idx, "scale")
+			scale := 1.0
+			if scaleText != "" {
+				if v, err := strconv.ParseFloat(scaleText, 64); err == nil {
+					scale = v
+				}
 			}
-		}
-		offset, _ := strconv.ParseFloat(csvCell(row, idx, "offset"), 64)
-		decimals, _ := strconv.Atoi(csvCell(row, idx, "decimals"))
-		isEnabled := true
-		if v := csvCell(row, idx, "isEnabled"); v != "" {
-			isEnabled, _ = strconv.ParseBool(v)
-		}
-		dataType := csvCell(row, idx, "dataType")
-		if dataType == "" {
-			dataType = "number"
-		}
-		input := UpdateDeviceModelRegisterMetadataInput{
-			UpdateDeviceRegisterMetadataInput: UpdateDeviceRegisterMetadataInput{
-				AddressKey: addressKey, DisplayName: csvCell(row, idx, "displayName"), Unit: csvCell(row, idx, "unit"),
-				DataType: dataType, Scale: scale, Offset: offset, Decimals: int32(decimals), IsEnabled: isEnabled, Notes: csvCell(row, idx, "notes"),
-			},
-			ModbusWordOrder: csvCell(row, idx, "modbusWordOrder"),
-			ModbusDataType:  csvCell(row, idx, "modbusDataType"),
-		}
-		if v := csvCell(row, idx, "modbusFunctionCode"); v != "" {
-			if n, err := strconv.Atoi(v); err == nil {
-				fc := int32(n)
-				input.ModbusFunctionCode = &fc
+			offset, _ := strconv.ParseFloat(csvCell(row, idx, "offset"), 64)
+			decimals, _ := strconv.Atoi(csvCell(row, idx, "decimals"))
+			isEnabled := true
+			if v := csvCell(row, idx, "isEnabled"); v != "" {
+				isEnabled, _ = strconv.ParseBool(v)
 			}
-		}
-		if v := csvCell(row, idx, "modbusRegister"); v != "" {
-			if n, err := strconv.Atoi(v); err == nil {
-				reg := int32(n)
-				input.ModbusRegister = &reg
+			dataType := csvCell(row, idx, "dataType")
+			if dataType == "" {
+				dataType = "number"
 			}
+			input := UpdateDeviceModelRegisterMetadataInput{
+				UpdateDeviceRegisterMetadataInput: UpdateDeviceRegisterMetadataInput{
+					AddressKey: addressKey, DisplayName: csvCell(row, idx, "displayName"), Unit: csvCell(row, idx, "unit"),
+					DataType: dataType, Scale: scale, Offset: offset, Decimals: int32(decimals), IsEnabled: isEnabled, Notes: csvCell(row, idx, "notes"),
+				},
+				ModbusWordOrder: csvCell(row, idx, "modbusWordOrder"),
+				ModbusDataType:  csvCell(row, idx, "modbusDataType"),
+			}
+			if v := csvCell(row, idx, "modbusFunctionCode"); v != "" {
+				if n, err := strconv.Atoi(v); err == nil {
+					fc := int32(n)
+					input.ModbusFunctionCode = &fc
+				}
+			}
+			if v := csvCell(row, idx, "modbusRegister"); v != "" {
+				if n, err := strconv.Atoi(v); err == nil {
+					reg := int32(n)
+					input.ModbusRegister = &reg
+				}
+			}
+			address := input.profileAddress()
+			if err := validateRegisterProfileAddress(&address); err != nil {
+				skip(lineNo, err)
+				continue
+			}
+			_, record, err := setModelRegisterTx(ctx, tx, principal, parseUUIDMust(modelID), address)
+			if rowLevel(err) {
+				skip(lineNo, err)
+				continue
+			}
+			if err != nil {
+				return auditRecord{}, fmt.Errorf("row %d: %w", lineNo, err)
+			}
+			if err = writeAudit(ctx, q, principal, sourceIP, record); err != nil {
+				return auditRecord{}, err
+			}
+			result.RowsUpserted++
 		}
-		if _, err := s.SetDeviceModelRegisterMetadata(ctx, principal, modelID, input, sourceIP); err != nil {
-			result.RowsSkipped++
-			result.Errors = append(result.Errors, fmt.Sprintf("row %d: %v", lineNo, err))
-			continue
-		}
-		result.RowsUpserted++
+		return auditRecord{}, nil // one event per row is written above
+	})
+	if err != nil {
+		return CSVImportResult{}, err
 	}
 	return result, nil
 }

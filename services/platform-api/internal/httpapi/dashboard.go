@@ -2,8 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
-	"log"
 	"net/http"
 	"net/netip"
 	"strconv"
@@ -41,47 +39,30 @@ func dashboardOverviewHandler(service dashboardReader) func(http.ResponseWriter,
 			return
 		}
 		overview, err := service.DashboardOverview(r.Context(), principal, time.Duration(seconds)*time.Second, time.Now())
-		switch {
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid stale threshold", http.StatusBadRequest)
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case err != nil:
-			log.Printf("dashboard overview failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, overview)
+		if writeCoreError(w, err, "stale threshold") {
+			return
 		}
+		writeJSON(w, http.StatusOK, overview)
 	}
 }
 
 func publishedDashboardLayoutHandler(service dashboardLayoutService) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		layout, err := service.PublishedDashboardLayout(r.Context(), principal)
-		switch {
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case err != nil:
-			log.Printf("published dashboard layout failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, layout)
+		if writeCoreError(w, err, "dashboard layout") {
+			return
 		}
+		writeJSON(w, http.StatusOK, layout)
 	}
 }
 
 func dashboardLayoutHandler(service dashboardLayoutService) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		layout, err := service.DashboardLayout(r.Context(), principal)
-		switch {
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case err != nil:
-			log.Printf("dashboard layout failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, layout)
+		if writeCoreError(w, err, "dashboard layout") {
+			return
 		}
+		writeJSON(w, http.StatusOK, layout)
 	}
 }
 
@@ -92,19 +73,10 @@ func publishDashboardLayoutHandler(service dashboardLayoutService) func(http.Res
 			return
 		}
 		layout, err := service.PublishDashboardLayout(r.Context(), principal, input, remoteIP(r.RemoteAddr))
-		switch {
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid dashboard publish request", http.StatusBadRequest)
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case errors.Is(err, core.ErrDashboardVersionConflict):
-			http.Error(w, "dashboard changed; reload and try again", http.StatusConflict)
-		case err != nil:
-			log.Printf("dashboard publish failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, layout)
+		if writeCoreError(w, err, "dashboard publish request") {
+			return
 		}
+		writeJSON(w, http.StatusOK, layout)
 	}
 }
 
@@ -115,18 +87,9 @@ func updateDashboardLayoutHandler(service dashboardLayoutService) func(http.Resp
 			return
 		}
 		layout, err := service.SaveDashboardLayout(r.Context(), principal, input, remoteIP(r.RemoteAddr))
-		switch {
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid dashboard layout", http.StatusBadRequest)
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case errors.Is(err, core.ErrDashboardVersionConflict):
-			http.Error(w, "dashboard layout changed; reload and try again", http.StatusConflict)
-		case err != nil:
-			log.Printf("dashboard layout update failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, layout)
+		if writeCoreError(w, err, "dashboard layout") {
+			return
 		}
+		writeJSON(w, http.StatusOK, layout)
 	}
 }

@@ -28,7 +28,8 @@ func (e *RejectedError) Error() string {
 }
 
 type conn struct {
-	out chan []byte
+	out       chan []byte
+	onReplace func()
 
 	mu      sync.Mutex
 	pending map[string]pendingCommand
@@ -49,17 +50,26 @@ func New() *Hub {
 	return &Hub{conns: map[string]*conn{}}
 }
 
-// Register attaches gatewayID's live connection to the hub. out yields
+// Register attaches gatewayID's live connection to the hub. A newer Register
+// for the same gatewayID replaces it and calls its onReplace (if non-nil):
+// a Gateway only reconnects after its old socket died, and without that
+// signal the dead socket's handler -- and its telemetry puller -- lived on
+// until TCP gave up (~15 min), draining the same rows again through the new
+// socket on every tick. out yields
 // messages to write to the socket; resolve must be called by the read loop
 // whenever a command.result arrives; unregister must be called (typically
 // deferred) when the connection closes. The out channel is never closed by
 // the hub, so callers must select on their own context/connection lifetime
 // rather than ranging over it.
-func (h *Hub) Register(gatewayID string) (out <-chan []byte, resolve func(commandID string, result json.RawMessage), unregister func()) {
-	c := &conn{out: make(chan []byte, 16), pending: map[string]pendingCommand{}}
+func (h *Hub) Register(gatewayID string, onReplace func()) (out <-chan []byte, resolve func(commandID string, result json.RawMessage), unregister func()) {
+	c := &conn{out: make(chan []byte, 16), onReplace: onReplace, pending: map[string]pendingCommand{}}
 	h.mu.Lock()
+	old := h.conns[gatewayID]
 	h.conns[gatewayID] = c
 	h.mu.Unlock()
+	if old != nil && old.onReplace != nil {
+		old.onReplace()
+	}
 
 	resolve = func(commandID string, result json.RawMessage) {
 		c.mu.Lock()

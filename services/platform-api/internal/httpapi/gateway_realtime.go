@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -19,16 +20,16 @@ import (
 // gatewayEnvelope is the generic shape of every message on the gateway
 // realtime socket; unused fields for a given type are simply left zero.
 type gatewayEnvelope struct {
-	Type            string `json:"type"`
-	AppliedVersion  int64  `json:"appliedVersion,omitempty"`
-	SoftwareVersion string `json:"softwareVersion,omitempty"`
-	Version         int64  `json:"version,omitempty"`
-	Status          string `json:"status,omitempty"`
-	Reason          string `json:"reason,omitempty"`
-	CommandID       string `json:"commandId,omitempty"`
-	Phase           string `json:"phase,omitempty"`
-	DownloadedBytes int64  `json:"downloadedBytes,omitempty"`
-	TotalBytes      int64  `json:"totalBytes,omitempty"`
+	Type            string   `json:"type"`
+	AppliedVersion  int64    `json:"appliedVersion,omitempty"`
+	SoftwareVersion string   `json:"softwareVersion,omitempty"`
+	Version         int64    `json:"version,omitempty"`
+	Status          string   `json:"status,omitempty"`
+	Reason          string   `json:"reason,omitempty"`
+	CommandID       string   `json:"commandId,omitempty"`
+	Phase           string   `json:"phase,omitempty"`
+	DownloadedBytes int64    `json:"downloadedBytes,omitempty"`
+	TotalBytes      int64    `json:"totalBytes,omitempty"`
 	Capabilities    []string `json:"capabilities,omitempty"`
 }
 
@@ -66,10 +67,13 @@ func gatewayRealtimeHandler(ingestionService *ingestion.Service, registryService
 		}
 		connection.SetReadLimit(8 << 20) // 8MiB -- config-export can carry a full legacy register catalog (~1450 addresses, ~545KB observed)
 		defer connection.CloseNow()
-		ctx := r.Context()
+		// Cancelling ctx closes the socket (coder/websocket) and stops the
+		// telemetry puller; the hub cancels it when the Gateway reconnects.
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
 		gatewayID := gatewayIDString(client.ID)
 
-		out, resolve, unregister := hub.Register(gatewayID)
+		out, resolve, unregister := hub.Register(gatewayID, cancel)
 		defer unregister()
 
 		incoming := make(chan []byte, 8)

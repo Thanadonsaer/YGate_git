@@ -311,17 +311,20 @@ func (s *Service) importFromSnapshot(ctx context.Context, principal auth.Princip
 		resolvedModelName[ds.DeviceSetID] = fmt.Sprintf("%s / %s / %s", manufacturer, devType, devModel)
 		modelIDByDeviceSet[ds.DeviceSetID] = modelID
 
-		// Address Key is just the Modbus register number -- a middleware's own
-		// CanonicalKey naming isn't carried over, since the register number IS
-		// the identifier once imported. Only disambiguate with the function
-		// code in the rare case two addresses on this model share a register
-		// (e.g. read via both FC3 and FC4), since address_key must be unique
-		// per device model.
+		// Address Key is "reg"+register, the key ingestion auto-creates and
+		// the decoders look up -- a middleware's own CanonicalKey naming isn't
+		// carried over. Telemetry is keyed by register number alone
+		// (ADR-0004), so a second address on the same register (e.g. read via
+		// both FC3 and FC4) can never be told apart on the wire: the old
+		// "reg<n>_fc<fc>" key matched no reading, and both reads overwrote each
+		// other at the Middleware. Keep the first, skip the rest.
 		usedKeys := make(map[string]bool, len(ds.Addresses))
 		for _, addr := range ds.Addresses {
 			addressKey := fmt.Sprintf("reg%d", addr.Register)
 			if usedKeys[addressKey] {
-				addressKey = fmt.Sprintf("reg%d_fc%d", addr.Register, addr.FunctionCode)
+				log.Printf("import middleware %s: skip register %d FC%d on %s: register already imported under another function code", middlewareID, addr.Register, addr.FunctionCode, resolvedModelName[ds.DeviceSetID])
+				result.RegisterMetadataSkipped++
+				continue
 			}
 			usedKeys[addressKey] = true
 			functionCode := int32(addr.FunctionCode)
@@ -687,7 +690,33 @@ WHERE d.id=$1 AND d.plant_id=$2`, devUUID, plantUUID).Scan(&organizationID, &mid
 	if err != nil {
 		return nil, middlewareCallError(kind, err)
 	}
+	if kind == "readNow" {
+		data = s.decodeReadNow(ctx, devUUID, data)
+	}
 	return json.Marshal(map[string]any{"ok": true, "data": data})
+}
+
+// decodeReadNow adds dataItemMap/displayItemMap to a read-now reading, made
+// by the same SQL decoders the telemetry read models use, so Test Read shows
+// scaled values and labels instead of the raw registers the Middleware sends.
+// On any failure the reading goes back undecoded rather than failing the test.
+func (s *Service) decodeReadNow(ctx context.Context, deviceID pgtype.UUID, data json.RawMessage) json.RawMessage {
+	var result map[string]json.RawMessage
+	var reading map[string]json.RawMessage
+	if json.Unmarshal(data, &result) != nil || json.Unmarshal(result["reading"], &reading) != nil || len(reading["registerAddressMap"]) == 0 {
+		return data
+	}
+	var numeric, labels json.RawMessage
+	if err := s.pool.QueryRow(ctx, `
+SELECT telemetry.mapped_data_items(d.organization_id, d.plant_id, d.id, d.device_model_id, $2::jsonb),
+       telemetry.display_data_items(d.organization_id, d.device_model_id, $2::jsonb)
+FROM plant.device d WHERE d.id=$1`, deviceID, []byte(reading["registerAddressMap"])).Scan(&numeric, &labels); err != nil {
+		log.Printf("decode read-now for device %s: %v", uuidString(deviceID), err)
+		return data
+	}
+	reading["dataItemMap"], reading["displayItemMap"] = numeric, labels
+	result["reading"] = mustMarshal(reading)
+	return mustMarshal(result)
 }
 
 // middlewareCallError maps gatewayhub.Call's errors onto core's.
@@ -742,174 +771,177 @@ func (s *Service) ImportMiddlewareConfig(ctx context.Context, principal auth.Pri
 // currently be: Plants assigned to it (middleware_plant), the Devices in
 // those Plants that have modbus_host/modbus_port set and are active, the
 // Device Models those Devices reference, and the Modbus-flavored register
-// metadata on those models. A Device Set or Brand with nothing to poll is
-// simply omitted -- the middleware only needs to know what it must poll.
+// metadata on those models. Loading and assembling are split so the
+// assembly -- every rule about what the Middleware is sent -- is a pure
+// function tested without Postgres (middleware_snapshot_assembly_test.go).
 func buildConfigSnapshot(ctx context.Context, tx pgx.Tx, middlewareID pgtype.UUID) (MiddlewareConfigSnapshot, error) {
-	snapshot := MiddlewareConfigSnapshot{Brands: []MiddlewareBrand{}, DeviceSets: []MiddlewareDeviceSet{}, Connections: []MiddlewareConnection{}, Plants: []MiddlewarePlant{}}
-
-	if err := tx.QueryRow(ctx, `SELECT poll_interval_seconds, api_polling_enabled, idle_heartbeat_seconds FROM auth.middleware_client WHERE id=$1`, middlewareID).
-		Scan(&snapshot.SendIntervalSeconds, &snapshot.APIPollingEnabled, &snapshot.IdleHeartbeatSeconds); err != nil {
-		return snapshot, fmt.Errorf("load middleware poll interval: %w", err)
-	}
-
-	plantRows, err := tx.Query(ctx, `SELECT p.id, p.code, p.name FROM middleware_gateway.middleware_plant mp JOIN plant.plant p ON p.id = mp.plant_id WHERE mp.middleware_client_id=$1`, middlewareID)
+	rows, err := loadSnapshotRows(ctx, tx, middlewareID)
 	if err != nil {
-		return snapshot, fmt.Errorf("load assigned plants: %w", err)
+		return MiddlewareConfigSnapshot{}, err
 	}
-	type plantInfo struct {
-		id         pgtype.UUID
-		code, name string
+	return assembleConfigSnapshot(rows), nil
+}
+
+// snapshotRows is everything buildConfigSnapshot reads, as plain rows.
+type snapshotRows struct {
+	sendIntervalSeconds, idleHeartbeatSeconds int32
+	apiPollingEnabled                         bool
+	plants                                    []snapshotPlant
+	devices                                   []snapshotDevice
+	models                                    []snapshotModel
+	registers                                 []snapshotRegister
+}
+
+type snapshotPlant struct {
+	id         pgtype.UUID
+	code, name string
+}
+
+type snapshotDevice struct {
+	id, plantID, modelID   pgtype.UUID
+	externalID, name, host string
+	port, unitID           int32
+}
+
+type snapshotModel struct {
+	id                                                                 pgtype.UUID
+	manufacturer, model, deviceType, addressMode, byteOrder, wordOrder string
+	maxBlockSize                                                       int32
+}
+
+type snapshotRegister struct {
+	id, modelID                                  pgtype.UUID
+	addressKey, displayName, wordOrder, dataType string
+	functionCode, register                       int32
+	scale, offset                                float64
+}
+
+// assembleConfigSnapshot decides what the Middleware is sent. A Device whose
+// model is unknown or has no pollable register is left out, and so is a
+// model no sent Device uses -- the Middleware only needs what it must poll.
+// Brands follow every loaded model, deduplicated by manufacturer.
+func assembleConfigSnapshot(rows snapshotRows) MiddlewareConfigSnapshot {
+	snapshot := MiddlewareConfigSnapshot{
+		Brands: []MiddlewareBrand{}, DeviceSets: []MiddlewareDeviceSet{}, Connections: []MiddlewareConnection{}, Plants: []MiddlewarePlant{},
+		SendIntervalSeconds: rows.sendIntervalSeconds, APIPollingEnabled: rows.apiPollingEnabled, IdleHeartbeatSeconds: rows.idleHeartbeatSeconds,
 	}
-	var plants []plantInfo
-	for plantRows.Next() {
-		var p plantInfo
-		if err = plantRows.Scan(&p.id, &p.code, &p.name); err != nil {
-			plantRows.Close()
-			return snapshot, fmt.Errorf("scan assigned plant: %w", err)
-		}
-		plants = append(plants, p)
+	plantByID := make(map[pgtype.UUID]snapshotPlant, len(rows.plants))
+	for _, p := range rows.plants {
+		plantByID[p.id] = p
 		snapshot.Plants = append(snapshot.Plants, MiddlewarePlant{PlantCode: p.code, PlantName: p.name})
 	}
-	plantRows.Close()
-	if err = plantRows.Err(); err != nil {
-		return snapshot, err
-	}
-	if len(plants) == 0 {
-		return snapshot, nil
-	}
-	plantIDs := make([]pgtype.UUID, len(plants))
-	plantByID := make(map[string]plantInfo, len(plants))
-	for i, p := range plants {
-		plantIDs[i] = p.id
-		plantByID[uuidString(p.id)] = p
-	}
-
-	deviceRows, err := tx.Query(ctx, `
-SELECT id, plant_id, device_model_id, external_id, name, modbus_host, modbus_port, modbus_unit_id
-FROM plant.device
-WHERE plant_id = ANY($1) AND modbus_host IS NOT NULL AND modbus_port IS NOT NULL AND is_active`, plantIDs)
-	if err != nil {
-		return snapshot, fmt.Errorf("load middleware-managed devices: %w", err)
-	}
-	type deviceInfo struct {
-		id, plantID, deviceModelID pgtype.UUID
-		externalID, name, host     string
-		port, unitID               int32
-	}
-	var devices []deviceInfo
-	modelIDSet := make(map[string]pgtype.UUID)
-	for deviceRows.Next() {
-		var d deviceInfo
-		var host pgtype.Text
-		var port pgtype.Int4
-		if err = deviceRows.Scan(&d.id, &d.plantID, &d.deviceModelID, &d.externalID, &d.name, &host, &port, &d.unitID); err != nil {
-			deviceRows.Close()
-			return snapshot, fmt.Errorf("scan device: %w", err)
-		}
-		d.host, d.port = host.String, port.Int32
-		devices = append(devices, d)
-		modelIDSet[uuidString(d.deviceModelID)] = d.deviceModelID
-	}
-	deviceRows.Close()
-	if err = deviceRows.Err(); err != nil {
-		return snapshot, err
-	}
-	if len(devices) == 0 {
-		return snapshot, nil
-	}
-
-	modelIDs := make([]pgtype.UUID, 0, len(modelIDSet))
-	for _, id := range modelIDSet {
-		modelIDs = append(modelIDs, id)
-	}
-	modelRows, err := tx.Query(ctx, `
-SELECT id, manufacturer, model, device_type, modbus_address_mode, modbus_byte_order, modbus_word_order, modbus_max_block_size
-FROM plant.device_model WHERE id = ANY($1)`, modelIDs)
-	if err != nil {
-		return snapshot, fmt.Errorf("load device models: %w", err)
-	}
-	type modelInfo struct {
-		manufacturer, model, deviceType, addressMode, byteOrder, wordOrder string
-		maxBlockSize                                                       int32
-	}
-	models := make(map[string]modelInfo, len(modelIDs))
+	modelByID := make(map[pgtype.UUID]snapshotModel, len(rows.models))
 	brandSeen := make(map[string]bool)
-	for modelRows.Next() {
-		var id pgtype.UUID
-		var m modelInfo
-		if err = modelRows.Scan(&id, &m.manufacturer, &m.model, &m.deviceType, &m.addressMode, &m.byteOrder, &m.wordOrder, &m.maxBlockSize); err != nil {
-			modelRows.Close()
-			return snapshot, fmt.Errorf("scan device model: %w", err)
-		}
-		models[uuidString(id)] = m
+	for _, m := range rows.models {
+		modelByID[m.id] = m
 		if !brandSeen[m.manufacturer] {
 			brandSeen[m.manufacturer] = true
 			snapshot.Brands = append(snapshot.Brands, MiddlewareBrand{BrandID: brandWireID(m.manufacturer), BrandName: m.manufacturer})
 		}
 	}
-	modelRows.Close()
-	if err = modelRows.Err(); err != nil {
-		return snapshot, err
-	}
-
-	registerRows, err := tx.Query(ctx, `
-SELECT address.id, model.id, address.address_key, address.display_name,
-       address.modbus_function_code, address.modbus_register, address.modbus_word_order,
-       address.modbus_data_type, address.scale, address.value_offset
-FROM plant.device_model model
-JOIN plant.register_profile_address address
-  ON address.organization_id=model.organization_id AND address.profile_id=model.register_profile_id
-WHERE model.id = ANY($1) AND address.modbus_function_code IS NOT NULL`, modelIDs)
-	if err != nil {
-		return snapshot, fmt.Errorf("load model registers: %w", err)
-	}
-	addressesByModel := make(map[string][]MiddlewareAddress)
-	for registerRows.Next() {
-		var id, modelID pgtype.UUID
-		var addressKey, displayName, dataType string
-		var wordOrder pgtype.Text
-		var functionCode, register int32
-		var scale, offset float64
-		if err = registerRows.Scan(&id, &modelID, &addressKey, &displayName, &functionCode, &register, &wordOrder, &dataType, &scale, &offset); err != nil {
-			registerRows.Close()
-			return snapshot, fmt.Errorf("scan model register: %w", err)
-		}
-		key := uuidString(modelID)
-		addressesByModel[key] = append(addressesByModel[key], MiddlewareAddress{
-			AddressID: wireID(id), DeviceSetID: wireID(modelID), FunctionCode: int(functionCode), Register: int(register),
-			Description: displayName, CanonicalKey: addressKey, Factor: scale, Offset: offset,
-			DataType: dataType, WordOrder: wordOrder.String, Enabled: true,
+	addressesByModel := make(map[pgtype.UUID][]MiddlewareAddress)
+	for _, r := range rows.registers {
+		addressesByModel[r.modelID] = append(addressesByModel[r.modelID], MiddlewareAddress{
+			AddressID: wireID(r.id), DeviceSetID: wireID(r.modelID), FunctionCode: int(r.functionCode), Register: int(r.register),
+			Description: r.displayName, CanonicalKey: r.addressKey, Factor: r.scale, Offset: r.offset,
+			DataType: r.dataType, WordOrder: r.wordOrder, Enabled: true,
 		})
 	}
-	registerRows.Close()
-	if err = registerRows.Err(); err != nil {
-		return snapshot, err
-	}
-
-	deviceSetSeen := make(map[string]bool)
-	for _, d := range devices {
-		modelKey := uuidString(d.deviceModelID)
-		model, ok := models[modelKey]
-		addresses := addressesByModel[modelKey]
+	deviceSetSeen := make(map[pgtype.UUID]bool)
+	for _, d := range rows.devices {
+		model, ok := modelByID[d.modelID]
+		addresses := addressesByModel[d.modelID]
 		if !ok || len(addresses) == 0 {
-			continue // model unknown or has no pollable registers -- nothing to send
+			continue
 		}
-		if !deviceSetSeen[modelKey] {
-			deviceSetSeen[modelKey] = true
+		if !deviceSetSeen[d.modelID] {
+			deviceSetSeen[d.modelID] = true
 			snapshot.DeviceSets = append(snapshot.DeviceSets, MiddlewareDeviceSet{
-				DeviceSetID: wireID(d.deviceModelID), BrandID: brandWireID(model.manufacturer), BrandName: model.manufacturer,
+				DeviceSetID: wireID(d.modelID), BrandID: brandWireID(model.manufacturer), BrandName: model.manufacturer,
 				DevType: model.deviceType, DevModel: model.model, AddressMode: model.addressMode,
 				ByteOrder: model.byteOrder, WordOrder: model.wordOrder, MaxBlockSize: int(model.maxBlockSize), Addresses: addresses,
 			})
 		}
-		plant := plantByID[uuidString(d.plantID)]
+		plant := plantByID[d.plantID]
 		snapshot.Connections = append(snapshot.Connections, MiddlewareConnection{
 			ConnectionID: wireID(d.id), ConnectionName: d.name, Host: d.host, Port: int(d.port), UnitID: int(d.unitID),
-			DeviceSetID: wireID(d.deviceModelID), DevDn: d.externalID, DeviceName: d.name,
+			DeviceSetID: wireID(d.modelID), DevDn: d.externalID, DeviceName: d.name,
 			PlantCode: plant.code, PlantName: plant.name, Enabled: true,
 		})
 	}
-	return snapshot, nil
+	return snapshot
+}
+
+func loadSnapshotRows(ctx context.Context, tx pgx.Tx, middlewareID pgtype.UUID) (snapshotRows, error) {
+	var rows snapshotRows
+	if err := tx.QueryRow(ctx, `SELECT poll_interval_seconds, api_polling_enabled, idle_heartbeat_seconds FROM auth.middleware_client WHERE id=$1`, middlewareID).
+		Scan(&rows.sendIntervalSeconds, &rows.apiPollingEnabled, &rows.idleHeartbeatSeconds); err != nil {
+		return rows, fmt.Errorf("load middleware poll interval: %w", err)
+	}
+	var err error
+	rows.plants, err = collect(ctx, tx, `SELECT p.id, p.code, p.name FROM middleware_gateway.middleware_plant mp JOIN plant.plant p ON p.id = mp.plant_id WHERE mp.middleware_client_id=$1`,
+		func(r pgx.CollectableRow) (p snapshotPlant, err error) { return p, r.Scan(&p.id, &p.code, &p.name) }, middlewareID)
+	if err != nil || len(rows.plants) == 0 {
+		return rows, wrapErr("load assigned plants", err)
+	}
+	plantIDs := make([]pgtype.UUID, len(rows.plants))
+	for i, p := range rows.plants {
+		plantIDs[i] = p.id
+	}
+	rows.devices, err = collect(ctx, tx, `
+SELECT id, plant_id, device_model_id, external_id, name, modbus_host, modbus_port, modbus_unit_id
+FROM plant.device
+WHERE plant_id = ANY($1) AND modbus_host IS NOT NULL AND modbus_port IS NOT NULL AND is_active`,
+		func(r pgx.CollectableRow) (d snapshotDevice, err error) {
+			return d, r.Scan(&d.id, &d.plantID, &d.modelID, &d.externalID, &d.name, &d.host, &d.port, &d.unitID)
+		}, plantIDs)
+	if err != nil || len(rows.devices) == 0 {
+		return rows, wrapErr("load middleware-managed devices", err)
+	}
+	modelIDs := make([]pgtype.UUID, 0, len(rows.devices))
+	seen := make(map[pgtype.UUID]bool)
+	for _, d := range rows.devices {
+		if !seen[d.modelID] {
+			seen[d.modelID] = true
+			modelIDs = append(modelIDs, d.modelID)
+		}
+	}
+	rows.models, err = collect(ctx, tx, `
+SELECT id, manufacturer, model, device_type, modbus_address_mode, modbus_byte_order, modbus_word_order, modbus_max_block_size
+FROM plant.device_model WHERE id = ANY($1)`,
+		func(r pgx.CollectableRow) (m snapshotModel, err error) {
+			return m, r.Scan(&m.id, &m.manufacturer, &m.model, &m.deviceType, &m.addressMode, &m.byteOrder, &m.wordOrder, &m.maxBlockSize)
+		}, modelIDs)
+	if err != nil {
+		return rows, wrapErr("load device models", err)
+	}
+	rows.registers, err = collect(ctx, tx, `
+SELECT address.id, model.id, address.address_key, address.display_name,
+       address.modbus_function_code, address.modbus_register, COALESCE(address.modbus_word_order, ''),
+       address.modbus_data_type, address.scale, address.value_offset
+FROM plant.device_model model
+JOIN plant.register_profile_address address
+  ON address.organization_id=model.organization_id AND address.profile_id=model.register_profile_id
+WHERE model.id = ANY($1) AND address.modbus_function_code IS NOT NULL`,
+		func(r pgx.CollectableRow) (g snapshotRegister, err error) {
+			return g, r.Scan(&g.id, &g.modelID, &g.addressKey, &g.displayName, &g.functionCode, &g.register, &g.wordOrder, &g.dataType, &g.scale, &g.offset)
+		}, modelIDs)
+	return rows, wrapErr("load model registers", err)
+}
+
+func collect[T any](ctx context.Context, tx pgx.Tx, sql string, scan pgx.RowToFunc[T], args ...any) ([]T, error) {
+	rows, err := tx.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, scan)
+}
+
+func wrapErr(what string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%s: %w", what, err)
 }
 
 // PushMiddlewareConfig is the explicit, admin-triggered "Push Config"

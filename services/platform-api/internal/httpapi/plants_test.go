@@ -66,7 +66,7 @@ func TestWritePlantError(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			recorder := httptest.NewRecorder()
-			if !writePlantError(recorder, test.err) {
+			if !writeCoreError(recorder, test.err, "plant") {
 				t.Fatal("error was not handled")
 			}
 			if recorder.Code != test.status {

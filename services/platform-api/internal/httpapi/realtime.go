@@ -3,7 +3,6 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"log"
 	"net/http"
 	"strings"
@@ -52,13 +51,7 @@ func realtimeHandler(originPatterns []string, telemetry latestTelemetryReader, a
 				return
 			}
 			initial, err = telemetry.LatestTelemetry(r.Context(), principal, plantID)
-			if errors.Is(err, core.ErrNotFound) {
-				http.Error(w, "plant not found", http.StatusNotFound)
-				return
-			}
-			if err != nil {
-				log.Printf("realtime telemetry authorization failed: %v", err)
-				http.Error(w, "internal server error", http.StatusInternalServerError)
+			if writeCoreError(w, err, "plant") {
 				return
 			}
 		}

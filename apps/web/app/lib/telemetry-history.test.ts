@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bareAddressKey, fetchRanges } from "./telemetry-history.ts";
+import { bareAddressKey, fetchRanges, formatPoint } from "./telemetry-history.ts";
 
 // Register Metadata is keyed "reg40072" but telemetry.mapped_data_items()
 // emits the bare "40072", so the catalog has to answer to both spellings or
@@ -52,4 +52,11 @@ test("fetchRanges bounds the fan-out and keeps device order", async (t) => {
     deviceIds,
     "results stay in deviceIds order, since the caller zips them by index",
   );
+});
+
+test("formatPoint shows the configured label first, then the number at its decimals", () => {
+  assert.equal(formatPoint(2, 1, "Running"), "Running");
+  assert.equal(formatPoint(1234.5, 2), (1234.5).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  assert.equal(formatPoint(undefined, 2), "-");
+  assert.equal(formatPoint(Number.NaN, 2, undefined, "—"), "—");
 });

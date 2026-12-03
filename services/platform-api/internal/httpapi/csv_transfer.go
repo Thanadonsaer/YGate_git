@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -61,32 +60,20 @@ func registerMetadataCSVTemplateHandler() func(http.ResponseWriter, *http.Reques
 func exportRegisterMetadataCSVHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		data, err := service.ExportRegisterMetadataCSV(r.Context(), principal, "")
-		switch {
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case err != nil:
-			log.Printf("export register metadata csv failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeCSVFile(w, "register-metadata.csv", data)
+		if writeCoreError(w, err, "register metadata") {
+			return
 		}
+		writeCSVFile(w, "register-metadata.csv", data)
 	}
 }
 
 func exportModelRegisterMetadataCSVHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		data, err := service.ExportRegisterMetadataCSV(r.Context(), principal, r.PathValue("modelId"))
-		switch {
-		case errors.Is(err, core.ErrNotFound):
-			http.Error(w, "device model not found", http.StatusNotFound)
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case err != nil:
-			log.Printf("export device model register metadata csv failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeCSVFile(w, "register-metadata.csv", data)
+		if writeCoreError(w, err, "device model") {
+			return
 		}
+		writeCSVFile(w, "register-metadata.csv", data)
 	}
 }
 
@@ -115,32 +102,20 @@ func plantDeviceCSVTemplateHandler() func(http.ResponseWriter, *http.Request, au
 func exportPlantDeviceCSVHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		data, err := service.ExportPlantDeviceCSV(r.Context(), principal, "")
-		switch {
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case err != nil:
-			log.Printf("export plant/device csv failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeCSVFile(w, "plants-devices.csv", data)
+		if writeCoreError(w, err, "plant") {
+			return
 		}
+		writeCSVFile(w, "plants-devices.csv", data)
 	}
 }
 
 func exportOnePlantDeviceCSVHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		data, err := service.ExportPlantDeviceCSV(r.Context(), principal, r.PathValue("plantId"))
-		switch {
-		case errors.Is(err, core.ErrNotFound):
-			http.Error(w, "plant not found", http.StatusNotFound)
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case err != nil:
-			log.Printf("export plant/device csv failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeCSVFile(w, "plant-devices.csv", data)
+		if writeCoreError(w, err, "plant") {
+			return
 		}
+		writeCSVFile(w, "plant-devices.csv", data)
 	}
 }
 

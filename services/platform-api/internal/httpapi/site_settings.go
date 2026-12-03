@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -75,16 +74,8 @@ func deleteSiteLogoHandler(service *core.Service) func(http.ResponseWriter, *htt
 }
 
 func writeSiteSettingsResult(w http.ResponseWriter, settings core.SiteSettings, err error) {
-	switch {
-	case err == nil:
+	if !writeCoreError(w, err, "site settings") {
 		writeJSON(w, http.StatusOK, settings)
-	case errors.Is(err, core.ErrInvalid):
-		http.Error(w, "invalid request", http.StatusBadRequest)
-	case errors.Is(err, core.ErrForbidden):
-		http.Error(w, "permission denied", http.StatusForbidden)
-	default:
-		log.Printf("site settings request failed: %v", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
 	}
 }
 

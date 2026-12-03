@@ -21,6 +21,8 @@ import (
 
 const (
 	drainBatchSize      = 500
+	minDrainBatchSize   = 10
+	drainMaxBytes       = 256 << 10 // per frame; a slow uplink must finish one inside the command timeout
 	defaultPullInterval = 60 * time.Second
 )
 
@@ -42,6 +44,7 @@ type Ingester interface {
 // connection's own request context, so this goroutine exits when the
 // connection does.
 func Run(ctx context.Context, hub *gatewayhub.Hub, ingest Ingester, client ingestion.Client, gatewayID string) {
+	batch := drainBatchSize
 	for {
 		interval := defaultPullInterval
 		pollIntervalSeconds, commandTimeoutSeconds, apiPollingEnabled, err := ingest.MiddlewareClientPullConfig(ctx, client.ID)
@@ -67,7 +70,29 @@ func Run(ctx context.Context, hub *gatewayhub.Hub, ingest Ingester, client inges
 		if !waitForPullSchedule(ctx, nextScheduledPull(time.Now(), interval)) {
 			return
 		}
-		pullOnce(ctx, hub, ingest, client, gatewayID, time.Duration(commandTimeoutSeconds)*time.Second)
+		batch = drainTick(ctx, hub, ingest, client, gatewayID, time.Duration(commandTimeoutSeconds)*time.Second, time.Now().Add(interval), batch)
+	}
+}
+
+// drainTick keeps draining until the Gateway's outbox is caught up or the
+// tick's time is up, so a backlog left by an outage clears at link speed
+// instead of 500 rows per tick (devices read stale until it does: the
+// latest reading is the newest observed one). It returns the batch size for
+// the next drain: halved after a failed drain so an uplink that cannot
+// deliver a full batch inside the command timeout still makes progress
+// (older Middleware ignores maxBytes), and grown back after a success.
+func drainTick(ctx context.Context, hub *gatewayhub.Hub, ingest Ingester, client ingestion.Client, gatewayID string, commandTimeout time.Duration, until time.Time, batch int) int {
+	for {
+		acked, more, err := pullOnce(ctx, hub, ingest, client, gatewayID, commandTimeout, batch)
+		if err != nil {
+			return max(batch/2, minDrainBatchSize)
+		}
+		if acked > 0 {
+			batch = min(batch*2, drainBatchSize)
+		}
+		if !more || ctx.Err() != nil || time.Now().After(until) {
+			return batch
+		}
 	}
 }
 
@@ -143,9 +168,13 @@ func observedWindow(readings []json.RawMessage) (string, string) {
 type drainedBatch struct {
 	IDs      []int64           `json:"ids"`
 	Readings []json.RawMessage `json:"readings"`
+	More     bool              `json:"more"` // Middleware cut the batch at maxBytes
 }
 
-func pullOnce(ctx context.Context, hub *gatewayhub.Hub, ingest Ingester, client ingestion.Client, gatewayID string, commandTimeout time.Duration) {
+// pullOnce drains one batch, ingests it and acks it. acked is how many rows
+// were acked; more reports that the outbox likely holds more right now; err
+// is set only when the drain itself failed (offline, timeout, rejected).
+func pullOnce(ctx context.Context, hub *gatewayhub.Hub, ingest Ingester, client ingestion.Client, gatewayID string, commandTimeout time.Duration, batchSize int) (acked int, more bool, err error) {
 	started := time.Now()
 	audit := func(action string, details map[string]any) {
 		details["gatewayId"] = gatewayID
@@ -159,21 +188,21 @@ func pullOnce(ctx context.Context, hub *gatewayhub.Hub, ingest Ingester, client 
 	// nothing a later succeeded/failed/empty row doesn't already say.
 	drainCtx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
-	data, err := hub.Call(drainCtx, gatewayID, "telemetry.drain", commandData(map[string]any{"batchSize": drainBatchSize}), nil)
+	data, err := hub.Call(drainCtx, gatewayID, "telemetry.drain", commandData(map[string]any{"batchSize": batchSize, "maxBytes": drainMaxBytes}), nil)
 	if err != nil {
 		log.Printf("telemetry pull: drain %s failed: %v", gatewayID, err)
-		audit("middleware.pull.failed", map[string]any{"stage": "drain", "error": commandErrorText(err)})
-		return
+		audit("middleware.pull.failed", map[string]any{"stage": "drain", "error": commandErrorText(err), "batchSize": batchSize})
+		return 0, false, err
 	}
 	var drained drainedBatch
 	if err = json.Unmarshal(data, &drained); err != nil {
 		log.Printf("telemetry pull: decode drained batch for %s failed: %v", gatewayID, err)
 		audit("middleware.pull.failed", map[string]any{"stage": "batch_decode", "error": err.Error()})
-		return
+		return 0, false, nil
 	}
 	if len(drained.IDs) == 0 {
 		audit("middleware.pull.empty", map[string]any{"count": 0})
-		return
+		return 0, false, nil
 	}
 
 	body, _ := json.Marshal(map[string]any{"schemaVersion": ingestion.RawSchemaVersion, "data": drained.Readings})
@@ -181,13 +210,13 @@ func pullOnce(ctx context.Context, hub *gatewayhub.Hub, ingest Ingester, client 
 	if err = json.Unmarshal(body, &batch); err != nil {
 		log.Printf("telemetry pull: decode drained batch for %s failed: %v", gatewayID, err)
 		audit("middleware.pull.failed", map[string]any{"stage": "batch_decode", "error": err.Error(), "count": len(drained.IDs)})
-		return
+		return 0, false, nil
 	}
 	resultIngest, err := ingest.IngestRaw(ctx, client, "", body, batch, time.Now())
 	if err != nil {
 		log.Printf("telemetry pull: ingest for %s failed: %v", gatewayID, err)
 		audit("middleware.pull.failed", map[string]any{"stage": "ingest", "count": len(drained.IDs), "error": err.Error()})
-		return
+		return 0, false, nil
 	}
 	resultDetails := map[string]any{"count": len(drained.IDs), "accepted": resultIngest.AcceptedCount, "duplicate": resultIngest.DuplicateCount, "rejected": resultIngest.RejectedCount, "receivedAt": time.Now().UTC().Format(time.RFC3339Nano)}
 	if observedFrom, observedTo := observedWindow(drained.Readings); observedFrom != "" {
@@ -204,7 +233,7 @@ func pullOnce(ctx context.Context, hub *gatewayhub.Hub, ingest Ingester, client 
 		log.Printf("telemetry pull: ingest rejected all %d readings for %s: %+v", len(drained.IDs), gatewayID, resultIngest.Errors)
 		resultDetails["stage"] = "ingest_result"
 		audit("middleware.pull.failed", resultDetails)
-		return // keep rows pending so the operator can fix the rejection and retry
+		return 0, false, nil // keep rows pending so the operator can fix the rejection and retry
 	}
 	audit("middleware.pull.succeeded", resultDetails)
 
@@ -220,7 +249,9 @@ func pullOnce(ctx context.Context, hub *gatewayhub.Hub, ingest Ingester, client 
 	if ackErr != "" {
 		log.Printf("telemetry pull: ack for %s failed: %s (rows will redeliver next tick)", gatewayID, ackErr)
 		audit("middleware.pull.ack_failed", map[string]any{"stage": "ack", "count": len(drained.IDs), "error": ackErr})
+		return 0, false, nil
 	}
+	return len(drained.IDs), drained.More || len(drained.IDs) >= batchSize, nil
 }
 
 // commandData nests data as a JSON object under the request frame's "data".
