@@ -1,5 +1,6 @@
 import { api } from "./api.ts";
 import type { Device, DeviceModelRegisterMetadata, LatestTelemetry, RegisterMetadata, TelemetryHistoryPage } from "./types.ts";
+import { t } from "./i18n.ts";
 
 /** The server rejects anything above this (services/platform-api telemetry.go). */
 const PAGE_LIMIT = 500;
@@ -37,7 +38,7 @@ export async function fetchRange(
       { signal },
     );
     if (!response.ok) {
-      throw new Error(response.status === 404 ? "ไม่พบ Plant หรือ Device" : "ไม่สามารถโหลดข้อมูล telemetry ได้");
+      throw new Error(response.status === 404 ? t("ไม่พบ Plant หรือ Device") : t("ไม่สามารถโหลดข้อมูล telemetry ได้"));
     }
     const body = (await response.json()) as TelemetryHistoryPage;
     readings.push(...body.data);
@@ -180,7 +181,7 @@ async function buildCatalog(
   const plantLevel = await fetchJSON<RegisterMetadata[]>(
     `/api/v1/plants/${encodeURIComponent(plantId)}/device-register-metadata/${encodeURIComponent(device.id)}`,
     signal,
-    "ไม่สามารถโหลด Metadata ของ Parameter ได้",
+    t("ไม่สามารถโหลด Metadata ของ Parameter ได้"),
   );
   const tagByKey = device.deviceModelId ? await modelTags(device.deviceModelId, signal) : new Map<string, string>();
   const catalog: Record<string, PointMeta> = {};
@@ -219,9 +220,15 @@ export function pointMeta(catalog: Record<string, PointMeta>, key: string): Poin
   return catalog[key] ?? { key, displayName: key, unit: "", decimals: 2, tag: key, isEnabled: true };
 }
 
-export function formatValue(value: number | undefined, meta: PointMeta) {
-  if (value === undefined || !Number.isFinite(value)) return "-";
-  return value.toLocaleString(undefined, { minimumFractionDigits: meta.decimals, maximumFractionDigits: meta.decimals });
+/**
+ * The one way a reading is shown: the register's configured label (the
+ * server's displayItemMap) wins, else the number at the point's decimals,
+ * else `missing`. Plants, SCADA and Analysis each used to hand-roll this.
+ */
+export function formatPoint(value: number | undefined, decimals?: number, label?: string, missing = "-") {
+  if (label) return label;
+  if (value === undefined || !Number.isFinite(value)) return missing;
+  return value.toLocaleString(undefined, decimals == null ? undefined : { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
 
 function registerTag(entry: DeviceModelRegisterMetadata) {

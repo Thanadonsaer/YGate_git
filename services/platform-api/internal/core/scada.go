@@ -145,8 +145,9 @@ type ScadaScreenVersion struct {
 }
 
 type CreateScadaScreenInput struct {
-	PlantID string `json:"plantId"`
-	Name    string `json:"name"`
+	PlantID  string `json:"plantId"`
+	Name     string `json:"name"`
+	Template string `json:"template,omitempty"` // "" = blank, ScadaTemplateDefault
 }
 
 type UpdateScadaScreenInput struct {
@@ -362,7 +363,7 @@ LIMIT 200`, principal.UserID, filter, "view")
 func (s *Service) CreateScadaScreen(ctx context.Context, principal auth.Principal, input CreateScadaScreenInput, sourceIP *netip.Addr) (ScadaScreen, error) {
 	plantID, err := parseUUID(input.PlantID)
 	input.Name = strings.TrimSpace(input.Name)
-	if err != nil || input.Name == "" || len(input.Name) > 100 {
+	if err != nil || input.Name == "" || len(input.Name) > 100 || !oneOf(input.Template, "", ScadaTemplateDefault) {
 		return ScadaScreen{}, ErrInvalid
 	}
 	tx, err := s.pool.Begin(ctx)
@@ -379,6 +380,11 @@ func (s *Service) CreateScadaScreen(ctx context.Context, principal auth.Principa
 		return ScadaScreen{}, err
 	}
 	design := DefaultScadaDesign()
+	if input.Template == ScadaTemplateDefault {
+		if design, err = loadDefaultScadaDesign(ctx, tx, organizationID, plantID); err != nil {
+			return ScadaScreen{}, err
+		}
+	}
 	designJSON, _ := json.Marshal(design)
 	var updatedAt pgtype.Timestamptz
 	if err = tx.QueryRow(ctx, `
