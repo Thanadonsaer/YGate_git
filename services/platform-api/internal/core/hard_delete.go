@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -212,20 +211,10 @@ func validHardDeleteConfirmation(actual, legacy string) bool {
 }
 
 func appendHardDeleteAudit(ctx context.Context, q *dbgen.Queries, principal auth.Principal, organizationID, targetID pgtype.UUID, targetType string, before any, sourceIP *netip.Addr) error {
-	correlationID, err := newUUID()
-	if err != nil {
-		return err
-	}
-	beforeJSON, _ := json.Marshal(before)
-	afterJSON, _ := json.Marshal(map[string]any{"hardDeleted": true, "rawIngestionEnvelopeRetained": targetType != "middleware_client"})
-	if err = q.CreateAuditEventFull(ctx, dbgen.CreateAuditEventFullParams{
-		OrganizationID: organizationID, ActorUserID: principal.UserID,
-		Action: targetType + ".hard_deleted", TargetType: targetType, TargetID: targetID,
-		BeforeData: beforeJSON, AfterData: afterJSON, SourceIp: sourceIP, CorrelationID: correlationID,
-	}); err != nil {
-		return fmt.Errorf("audit %s hard delete: %w", targetType, err)
-	}
-	return nil
+	return writeAudit(ctx, q, principal, sourceIP, auditRecord{
+		OrganizationID: organizationID, Action: targetType + ".hard_deleted", TargetType: targetType, TargetID: targetID,
+		Before: before, After: map[string]any{"hardDeleted": true, "rawIngestionEnvelopeRetained": targetType != "middleware_client"},
+	})
 }
 
 func commitHardDelete(ctx context.Context, tx pgx.Tx, resource string) error {

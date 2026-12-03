@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"ygate/platform-api/internal/core"
 )
 
 type registerAlarmSignal struct {
@@ -43,14 +44,6 @@ func registerAlarmTransitions(open, current []registerAlarmSignal) (toClose, toO
 	return toClose, toOpen
 }
 
-type registerAlarmRow struct {
-	addressID, mappingID                                 pgtype.UUID
-	addressKey, mode, displayValue, alarmState, severity string
-	matchValue                                           pgtype.Int8
-	bitIndex                                             pgtype.Int4
-	scale, offset                                        float64
-}
-
 type registerAlarmSnapshot struct {
 	MappingID    string  `json:"mappingId"`
 	AddressKey   string  `json:"addressKey"`
@@ -70,48 +63,67 @@ func evaluateRegisterAlarms(ctx context.Context, tx pgx.Tx, organizationID, plan
 	if err := json.Unmarshal(dataItemMap, &numeric); err != nil {
 		return nil, fmt.Errorf("decode mapped register values for alarms: %w", err)
 	}
+	// Grouped per address so each one is resolved by core.ResolveRegister --
+	// the same rule (rounding, EXACT/BITMASK, ONE_HOT) the read models' SQL
+	// labels use -- instead of a third, stricter copy of it here.
 	rows, err := tx.Query(ctx, `
-SELECT address.id, address.address_key, address.mapping_mode, mapping.id,
-       mapping.match_value, mapping.bit_index, mapping.display_value,
-       COALESCE(mapping.alarm_state,''), COALESCE(mapping.severity,''),
-       address.scale, address.value_offset
+SELECT address.address_key, address.mapping_mode, address.bit_interpretation, address.scale, address.value_offset,
+       mapping.id, mapping.match_value, mapping.bit_index, mapping.display_value,
+       COALESCE(mapping.alarm_state,''), COALESCE(mapping.severity,'')
 FROM plant.device_model model
 JOIN plant.register_profile_address address
   ON address.organization_id=model.organization_id AND address.profile_id=model.register_profile_id
 JOIN plant.register_value_mapping mapping
   ON mapping.organization_id=address.organization_id AND mapping.profile_address_id=address.id
 WHERE model.organization_id=$1 AND model.id=$2 AND address.is_alarm
-ORDER BY address.address_key, mapping.bit_index NULLS FIRST, mapping.id`, organizationID, modelID)
+ORDER BY address.address_key, mapping.sort_order, mapping.id`, organizationID, modelID)
 	if err != nil {
 		return nil, fmt.Errorf("list register alarm mappings: %w", err)
 	}
 	defer rows.Close()
-	var definitions []registerAlarmRow
+	definitions := map[string]*core.RegisterDefinition{}
+	var keys []string
 	for rows.Next() {
-		var row registerAlarmRow
-		if err = rows.Scan(&row.addressID, &row.addressKey, &row.mode, &row.mappingID, &row.matchValue, &row.bitIndex, &row.displayValue, &row.alarmState, &row.severity, &row.scale, &row.offset); err != nil {
+		var definition core.RegisterDefinition
+		var mapping core.RegisterValueMapping
+		var mappingID pgtype.UUID
+		var matchValue pgtype.Int8
+		var bitIndex pgtype.Int4
+		if err = rows.Scan(&definition.AddressKey, &definition.MappingMode, &definition.BitInterpretation, &definition.Scale, &definition.Offset,
+			&mappingID, &matchValue, &bitIndex, &mapping.DisplayValue, &mapping.AlarmState, &mapping.Severity); err != nil {
 			return nil, fmt.Errorf("scan register alarm mapping: %w", err)
 		}
-		definitions = append(definitions, row)
+		mapping.ID = uuidString(mappingID)
+		if matchValue.Valid {
+			mapping.MatchValue = &matchValue.Int64
+		}
+		if bitIndex.Valid {
+			mapping.BitIndex = &bitIndex.Int32
+		}
+		existing := definitions[definition.AddressKey]
+		if existing == nil {
+			existing = &definition
+			definitions[definition.AddressKey] = existing
+			keys = append(keys, definition.AddressKey)
+		}
+		existing.Mappings = append(existing.Mappings, mapping)
 	}
 	if err = rows.Err(); err != nil {
 		return nil, err
 	}
-	current := make([]registerAlarmSignal, 0, len(definitions))
-	for _, definition := range definitions {
-		rawValue, ok := lookupRegisterValue(raw, definition.addressKey)
-		if !ok || strings.EqualFold(definition.alarmState, "NORMAL") {
+	var current []registerAlarmSignal
+	for _, key := range keys {
+		rawValue, ok := lookupRegisterValue(raw, key)
+		if !ok {
 			continue
 		}
-		active := definition.matchValue.Valid && definition.bitIndex.Valid == false && isIntegerRegisterValue(rawValue) && definition.matchValue.Int64 == int64(rawValue)
-		if strings.EqualFold(definition.mode, "BITMASK") && definition.bitIndex.Valid && rawValue >= 0 && isIntegerRegisterValue(rawValue) {
-			active = uint64(rawValue)&(uint64(1)<<uint(definition.bitIndex.Int32)) != 0
+		numericValue, _ := lookupRegisterValue(numeric, key)
+		for _, match := range core.ResolveRegister(*definitions[key], rawValue).Matches {
+			if strings.EqualFold(match.Mapping.AlarmState, "NORMAL") {
+				continue
+			}
+			current = append(current, registerAlarmSignal{MappingSourceID: match.Mapping.ID, AddressKey: key, RawValue: rawValue, NumericValue: numericValue, DisplayValue: match.Mapping.DisplayValue, Severity: match.Mapping.Severity})
 		}
-		if !active {
-			continue
-		}
-		numericValue, _ := lookupRegisterValue(numeric, definition.addressKey)
-		current = append(current, registerAlarmSignal{MappingSourceID: uuidString(definition.mappingID), AddressKey: definition.addressKey, RawValue: rawValue, NumericValue: numericValue, DisplayValue: definition.displayValue, Severity: definition.severity})
 	}
 	openRows, err := tx.Query(ctx, `SELECT register_mapping_source_id FROM alarm.alarm_event WHERE organization_id=$1 AND plant_id=$2 AND device_id=$3 AND source_type='REGISTER' AND cleared_at IS NULL FOR UPDATE`, organizationID, plantID, deviceID)
 	if err != nil {
@@ -179,8 +191,4 @@ func lookupRegisterValue(values map[string]float64, addressKey string) (float64,
 	}
 	value, ok := values["reg"+bare]
 	return value, ok
-}
-
-func isIntegerRegisterValue(value float64) bool {
-	return !math.IsNaN(value) && !math.IsInf(value, 0) && math.Trunc(value) == value
 }

@@ -236,18 +236,20 @@ func (s *Service) ListRegisterProfileAddresses(ctx context.Context, principal au
 		if scanErr != nil {
 			return nil, scanErr
 		}
-		mappingRows, queryErr := s.pool.Query(ctx, `SELECT match_value, bit_index, display_value, COALESCE(alarm_state,''), COALESCE(severity,''), sort_order FROM plant.register_value_mapping WHERE organization_id=$1 AND profile_address_id=$2 ORDER BY sort_order, bit_index NULLS FIRST, match_value NULLS FIRST`, organizationID, parseUUIDMust(address.ID))
+		mappingRows, queryErr := s.pool.Query(ctx, `SELECT id, match_value, bit_index, display_value, COALESCE(alarm_state,''), COALESCE(severity,''), sort_order FROM plant.register_value_mapping WHERE organization_id=$1 AND profile_address_id=$2 ORDER BY sort_order, bit_index NULLS FIRST, match_value NULLS FIRST`, organizationID, parseUUIDMust(address.ID))
 		if queryErr != nil {
 			return nil, queryErr
 		}
 		for mappingRows.Next() {
 			var mapping RegisterValueMapping
+			var mappingID pgtype.UUID
 			var matchValue pgtype.Int8
 			var bitIndex pgtype.Int4
-			if scanErr = mappingRows.Scan(&matchValue, &bitIndex, &mapping.DisplayValue, &mapping.AlarmState, &mapping.Severity, new(int32)); scanErr != nil {
+			if scanErr = mappingRows.Scan(&mappingID, &matchValue, &bitIndex, &mapping.DisplayValue, &mapping.AlarmState, &mapping.Severity, new(int32)); scanErr != nil {
 				mappingRows.Close()
 				return nil, scanErr
 			}
+			mapping.ID = uuidString(mappingID)
 			if matchValue.Valid {
 				value := matchValue.Int64
 				mapping.MatchValue = &value
@@ -315,21 +317,30 @@ func (s *Service) UpsertRegisterProfileAddress(ctx context.Context, principal au
 	if err = validateRegisterProfileAddress(&input); err != nil {
 		return RegisterProfileAddress{}, err
 	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return RegisterProfileAddress{}, err
-	}
-	defer tx.Rollback(ctx)
-	q := s.queries.WithTx(tx)
-	var organizationID pgtype.UUID
-	if err = tx.QueryRow(ctx, `SELECT organization_id FROM plant.register_profile WHERE id=$1`, profile).Scan(&organizationID); errors.Is(err, pgx.ErrNoRows) {
-		return RegisterProfileAddress{}, ErrNotFound
-	} else if err != nil {
-		return RegisterProfileAddress{}, err
-	}
-	if err = s.requireOrganizationPermission(ctx, q, principal, "update", "device_model", organizationID); err != nil {
-		return RegisterProfileAddress{}, err
-	}
+	var address RegisterProfileAddress
+	err = s.audited(ctx, principal, sourceIP, func(tx pgx.Tx, q *dbgen.Queries) (auditRecord, error) {
+		var organizationID pgtype.UUID
+		if err := tx.QueryRow(ctx, `SELECT organization_id FROM plant.register_profile WHERE id=$1`, profile).Scan(&organizationID); errors.Is(err, pgx.ErrNoRows) {
+			return auditRecord{}, ErrNotFound
+		} else if err != nil {
+			return auditRecord{}, err
+		}
+		if err := s.requireOrganizationPermission(ctx, q, principal, "update", "device_model", organizationID); err != nil {
+			return auditRecord{}, err
+		}
+		var err error
+		if address, err = upsertProfileAddressTx(ctx, tx, organizationID, profile, input); err != nil {
+			return auditRecord{}, err
+		}
+		return auditRecord{OrganizationID: organizationID, Action: "register_profile_address.updated", TargetType: "register_profile", TargetID: profile, After: address}, nil
+	})
+	return address, err
+}
+
+// upsertProfileAddressTx writes one validated address and replaces its value
+// mappings inside the caller's transaction, so the Register Profile page and
+// the model Register Metadata page share one write instead of two commits.
+func upsertProfileAddressTx(ctx context.Context, tx pgx.Tx, organizationID, profile pgtype.UUID, input RegisterProfileAddressInput) (RegisterProfileAddress, error) {
 	id, err := newUUID()
 	if err != nil {
 		return RegisterProfileAddress{}, err
@@ -367,18 +378,8 @@ RETURNING id, organization_id, profile_id, address_key, display_name, unit, data
 		if _, err = tx.Exec(ctx, `INSERT INTO plant.register_value_mapping(id, organization_id, profile_address_id, match_value, bit_index, display_value, alarm_state, severity, sort_order) VALUES($1,$2,$3,$4,$5,$6,NULLIF($7,''),NULLIF($8,''),$9)`, mappingID, organizationID, parseUUIDMust(address.ID), nullableInt64(mapping.MatchValue), nullableInt32(mapping.BitIndex), mapping.DisplayValue, mapping.AlarmState, mapping.Severity, index); err != nil {
 			return RegisterProfileAddress{}, mapWriteError(err)
 		}
+		mapping.ID = uuidString(mappingID)
 		address.Mappings = append(address.Mappings, mapping)
-	}
-	correlationID, err := newUUID()
-	if err != nil {
-		return RegisterProfileAddress{}, err
-	}
-	after, _ := json.Marshal(address)
-	if err = q.CreateAuditEventFull(ctx, dbgen.CreateAuditEventFullParams{OrganizationID: organizationID, ActorUserID: principal.UserID, Action: "register_profile_address.updated", TargetType: "register_profile", TargetID: profile, AfterData: after, SourceIp: sourceIP, CorrelationID: correlationID}); err != nil {
-		return RegisterProfileAddress{}, err
-	}
-	if err = tx.Commit(ctx); err != nil {
-		return RegisterProfileAddress{}, err
 	}
 	return address, nil
 }

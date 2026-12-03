@@ -30,18 +30,8 @@ func uploadScadaImageHandler(service *core.Service) func(http.ResponseWriter, *h
 			return
 		}
 		imageURL, err := service.UploadScadaImage(r.Context(), principal, r.PathValue("screenId"), data)
-		switch {
-		case err == nil:
+		if !writeCoreError(w, err, "scada image") {
 			writeJSON(w, http.StatusCreated, map[string]string{"url": imageURL})
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid image", http.StatusBadRequest)
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case errors.Is(err, core.ErrScadaNotFound):
-			http.Error(w, "screen not found", http.StatusNotFound)
-		default:
-			log.Printf("scada image upload failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
 		}
 	}
 }

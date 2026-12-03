@@ -179,4 +179,26 @@ func TestImportFromSnapshotAgainstPostgreSQL(t *testing.T) {
 	if matches != 1 {
 		t.Errorf("TestBrand/Inverter/TB-5000 device models = %d, want 1 (whitespace variant must not have created a duplicate)", matches)
 	}
+
+	// The imported catalog must come back out through the snapshot loader:
+	// its SQL is the half of buildConfigSnapshot the pure assembly test skips.
+	gateway, err := service.CreateMiddleware(ctx, admin, CreateMiddlewareInput{OrganizationID: orgID.String(), Name: "Push GW", PollIntervalSeconds: 60, CommandTimeoutSeconds: 60, IdleHeartbeatSeconds: 1800}, &sourceIP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = service.AssignMiddlewarePlant(ctx, admin, gateway.ID, plant.ID, &sourceIP); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	pushed, err := buildConfigSnapshot(ctx, tx, parseUUIDMust(gateway.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pushed.DeviceSets) != 1 || len(pushed.DeviceSets[0].Addresses) != 2 || len(pushed.Connections) != 1 || pushed.Connections[0].Host != "192.168.1.50" || pushed.SendIntervalSeconds != 60 {
+		t.Fatalf("pushed snapshot = %+v, want the imported model with 2 registers and its one connection", pushed)
+	}
 }

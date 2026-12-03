@@ -2,8 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
-	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -64,7 +62,7 @@ type createEventLogbookRequest struct {
 func listAlarmRulesHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		rules, err := service.ListAlarmRules(r.Context(), principal, r.PathValue("plantId"))
-		if writeAlarmError(w, err) {
+		if writeCoreError(w, err, "alarm rule") {
 			return
 		}
 		writeJSON(w, http.StatusOK, rules)
@@ -82,7 +80,7 @@ func createAlarmRuleHandler(service *core.Service) func(http.ResponseWriter, *ht
 			Conditions: request.conditions(), Severity: request.Severity, NotifyRoleID: request.NotifyRoleID,
 			AlarmDelaySeconds: request.AlarmDelaySeconds,
 		}, remoteIP(r.RemoteAddr))
-		if writeAlarmError(w, err) {
+		if writeCoreError(w, err, "alarm rule") {
 			return
 		}
 		writeJSON(w, http.StatusCreated, rule)
@@ -104,7 +102,7 @@ func updateAlarmRuleHandler(service *core.Service) func(http.ResponseWriter, *ht
 			Severity: request.Severity, IsActive: *request.IsActive, NotifyRoleID: request.NotifyRoleID,
 			AlarmDelaySeconds: request.AlarmDelaySeconds,
 		}, remoteIP(r.RemoteAddr))
-		if writeAlarmError(w, err) {
+		if writeCoreError(w, err, "alarm rule") {
 			return
 		}
 		writeJSON(w, http.StatusOK, rule)
@@ -113,7 +111,7 @@ func updateAlarmRuleHandler(service *core.Service) func(http.ResponseWriter, *ht
 
 func deleteAlarmRuleHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
-		if writeAlarmError(w, service.DeleteAlarmRule(r.Context(), principal, r.PathValue("plantId"), r.PathValue("ruleId"), remoteIP(r.RemoteAddr))) {
+		if writeCoreError(w, service.DeleteAlarmRule(r.Context(), principal, r.PathValue("plantId"), r.PathValue("ruleId"), remoteIP(r.RemoteAddr)), "alarm rule") {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -123,7 +121,7 @@ func deleteAlarmRuleHandler(service *core.Service) func(http.ResponseWriter, *ht
 func listAlarmNotifyRolesHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		roles, err := service.ListAlarmNotifyRoles(r.Context(), principal, r.PathValue("plantId"))
-		if writeAlarmError(w, err) {
+		if writeCoreError(w, err, "alarm rule") {
 			return
 		}
 		writeJSON(w, http.StatusOK, roles)
@@ -134,7 +132,7 @@ func listAlarmEventsHandler(service *core.Service) func(http.ResponseWriter, *ht
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 		events, err := service.ListAlarmEvents(r.Context(), principal, r.PathValue("plantId"), limit)
-		if writeAlarmError(w, err) {
+		if writeCoreError(w, err, "alarm rule") {
 			return
 		}
 		writeJSON(w, http.StatusOK, events)
@@ -148,7 +146,7 @@ func acknowledgeAlarmEventHandler(service *core.Service) func(http.ResponseWrite
 			return
 		}
 		event, err := service.AcknowledgeAlarmEvent(r.Context(), principal, r.PathValue("plantId"), r.PathValue("eventId"), request.Note, remoteIP(r.RemoteAddr))
-		if writeAlarmError(w, err) {
+		if writeCoreError(w, err, "alarm rule") {
 			return
 		}
 		writeJSON(w, http.StatusOK, event)
@@ -159,7 +157,7 @@ func listEventLogbookHandler(service *core.Service) func(http.ResponseWriter, *h
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 		entries, err := service.ListEventLogbook(r.Context(), principal, r.PathValue("plantId"), limit)
-		if writeAlarmError(w, err) {
+		if writeCoreError(w, err, "alarm rule") {
 			return
 		}
 		writeJSON(w, http.StatusOK, entries)
@@ -176,30 +174,9 @@ func createEventLogbookHandler(service *core.Service) func(http.ResponseWriter, 
 			DeviceID: request.DeviceID, EventType: request.EventType, Category: request.Category, Title: request.Title,
 			StartsAt: request.StartsAt, EndsAt: request.EndsAt, Note: request.Note, Source: request.Source,
 		}, remoteIP(r.RemoteAddr))
-		if writeAlarmError(w, err) {
+		if writeCoreError(w, err, "alarm rule") {
 			return
 		}
 		writeJSON(w, http.StatusCreated, entry)
 	}
-}
-
-func writeAlarmError(w http.ResponseWriter, err error) bool {
-	switch {
-	case err == nil:
-		return false
-	case errors.Is(err, core.ErrAlarmRuleInvalid):
-		http.Error(w, "invalid alarm rule data", http.StatusBadRequest)
-	case errors.Is(err, core.ErrForbidden):
-		http.Error(w, "permission denied", http.StatusForbidden)
-	case errors.Is(err, core.ErrNotFound), errors.Is(err, core.ErrAlarmRuleNotFound):
-		http.Error(w, "plant or alarm rule not found", http.StatusNotFound)
-	case errors.Is(err, core.ErrAlarmEventNotFound):
-		http.Error(w, "alarm event not found", http.StatusNotFound)
-	case errors.Is(err, core.ErrEventLogbookInvalid):
-		http.Error(w, "invalid event logbook data", http.StatusBadRequest)
-	default:
-		log.Printf("alarm write failed: %v", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-	}
-	return true
 }

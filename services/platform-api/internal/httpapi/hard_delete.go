@@ -1,8 +1,6 @@
 package httpapi
 
 import (
-	"errors"
-	"log"
 	"net/http"
 
 	"ygate/platform-api/internal/auth"
@@ -36,18 +34,9 @@ func hardDeleteAPIKeyHandler(service *core.Service) func(http.ResponseWriter, *h
 func hardDeleteHandler(resource string, remove func(*http.Request, auth.Principal) error) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		err := remove(r, principal)
-		switch {
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid confirmation", http.StatusBadRequest)
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case errors.Is(err, core.ErrNotFound):
-			http.Error(w, resource+" not found", http.StatusNotFound)
-		case err != nil:
-			log.Printf("hard delete %s failed: %v", resource, err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			w.WriteHeader(http.StatusNoContent)
+		if writeCoreError(w, err, "confirmation") {
+			return
 		}
+		w.WriteHeader(http.StatusNoContent)
 	}
 }

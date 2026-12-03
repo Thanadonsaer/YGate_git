@@ -71,18 +71,8 @@ func servePlantImageHandler(service *core.Service) func(http.ResponseWriter, *ht
 }
 
 func writePlantImageResult(w http.ResponseWriter, plant core.Plant, err error) {
-	switch {
-	case err == nil:
+	if !writeCoreError(w, err, "plant image") {
 		writeJSON(w, http.StatusOK, plant)
-	case errors.Is(err, core.ErrInvalid):
-		http.Error(w, "invalid image", http.StatusBadRequest)
-	case errors.Is(err, core.ErrForbidden):
-		http.Error(w, "permission denied", http.StatusForbidden)
-	case errors.Is(err, core.ErrNotFound):
-		http.Error(w, "plant not found", http.StatusNotFound)
-	default:
-		log.Printf("plant image request failed: %v", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
 	}
 }
 

@@ -18,7 +18,7 @@ func TestCallOfflineReturnsErrOffline(t *testing.T) {
 
 func TestCallTimesOutWhenNobodyResolves(t *testing.T) {
 	h := New()
-	out, _, unregister := h.Register("gw-1")
+	out, _, unregister := h.Register("gw-1", nil)
 	defer unregister()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
@@ -36,7 +36,7 @@ func TestCallTimesOutWhenNobodyResolves(t *testing.T) {
 // hands back the request frame it saw.
 func fakeGateway(t *testing.T, h *Hub, reply string) (<-chan map[string]any, func()) {
 	t.Helper()
-	out, resolve, unregister := h.Register("gw-1")
+	out, resolve, unregister := h.Register("gw-1", nil)
 	seen := make(chan map[string]any, 1)
 	go func() {
 		var frame map[string]any
@@ -91,12 +91,27 @@ func TestIsOnlineReflectsRegistration(t *testing.T) {
 	if h.IsOnline("gw-1") {
 		t.Fatal("IsOnline() = true before Register")
 	}
-	_, _, unregister := h.Register("gw-1")
+	_, _, unregister := h.Register("gw-1", nil)
 	if !h.IsOnline("gw-1") {
 		t.Fatal("IsOnline() = false after Register")
 	}
 	unregister()
 	if h.IsOnline("gw-1") {
 		t.Fatal("IsOnline() = true after unregister")
+	}
+}
+
+func TestRegisterReplacesOldConnectionAndSignalsIt(t *testing.T) {
+	h := New()
+	replaced := false
+	_, _, unregisterOld := h.Register("gw-1", func() { replaced = true })
+	_, _, unregisterNew := h.Register("gw-1", nil)
+	defer unregisterNew()
+	if !replaced {
+		t.Fatal("old connection's onReplace not called when the gateway reconnected")
+	}
+	unregisterOld() // the dead handler exiting late must not take the new connection offline
+	if !h.IsOnline("gw-1") {
+		t.Fatal("gateway offline after the replaced handler unregistered")
 	}
 }

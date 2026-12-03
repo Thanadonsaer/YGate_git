@@ -69,14 +69,14 @@ func (s *stubIngester) MiddlewareClientPullConfig(ctx context.Context, clientID 
 
 func TestPullOnceUsesGatewayCommandTimeout(t *testing.T) {
 	hub := gatewayhub.New()
-	out, _, unregister := hub.Register("gw-1")
+	out, _, unregister := hub.Register("gw-1", nil)
 	defer unregister()
 
 	go func() { <-out }() // receive the drain but deliberately never reply
 	ingest := &stubIngester{}
 	client := ingestion.Client{ID: pgtype.UUID{Bytes: [16]byte{1}, Valid: true}, OrganizationID: pgtype.UUID{Bytes: [16]byte{2}, Valid: true}}
 	started := time.Now()
-	pullOnce(context.Background(), hub, ingest, client, "gw-1", 25*time.Millisecond)
+	pullOnce(context.Background(), hub, ingest, client, "gw-1", 25*time.Millisecond, drainBatchSize)
 
 	if elapsed := time.Since(started); elapsed > 250*time.Millisecond {
 		t.Fatalf("pullOnce elapsed=%s, want configured timeout near 25ms", elapsed)
@@ -88,7 +88,7 @@ func TestPullOnceUsesGatewayCommandTimeout(t *testing.T) {
 
 func TestPullOnceDrainsIngestsThenAcks(t *testing.T) {
 	hub := gatewayhub.New()
-	out, resolve, unregister := hub.Register("gw-1")
+	out, resolve, unregister := hub.Register("gw-1", nil)
 	defer unregister()
 
 	reading, _ := json.Marshal(map[string]any{
@@ -123,7 +123,7 @@ func TestPullOnceDrainsIngestsThenAcks(t *testing.T) {
 
 	ingest := &stubIngester{}
 	client := ingestion.Client{ID: pgtype.UUID{Bytes: [16]byte{1}, Valid: true}, OrganizationID: pgtype.UUID{Bytes: [16]byte{2}, Valid: true}}
-	pullOnce(context.Background(), hub, ingest, client, "gw-1", time.Second)
+	pullOnce(context.Background(), hub, ingest, client, "gw-1", time.Second, drainBatchSize)
 
 	if len(ingest.calls) != 1 || len(ingest.calls[0].Data) != 1 {
 		t.Fatalf("ingest.calls = %+v, want exactly 1 call with 1 reading", ingest.calls)
@@ -136,7 +136,7 @@ func TestPullOnceDrainsIngestsThenAcks(t *testing.T) {
 
 func TestPullOnceDoesNotAckWhenAllReadingsRejected(t *testing.T) {
 	hub := gatewayhub.New()
-	out, resolve, unregister := hub.Register("gw-1")
+	out, resolve, unregister := hub.Register("gw-1", nil)
 	defer unregister()
 
 	reading, _ := json.Marshal(map[string]any{
@@ -160,7 +160,7 @@ func TestPullOnceDoesNotAckWhenAllReadingsRejected(t *testing.T) {
 
 	ingest := &stubIngester{result: ingestion.Result{Status: "accepted", RejectedCount: 1, Errors: []ingestion.RecordError{{Code: "UNKNOWN_DEVICE", Message: "device is not registered"}}}}
 	client := ingestion.Client{ID: pgtype.UUID{Bytes: [16]byte{1}, Valid: true}, OrganizationID: pgtype.UUID{Bytes: [16]byte{2}, Valid: true}}
-	pullOnce(context.Background(), hub, ingest, client, "gw-1", time.Second)
+	pullOnce(context.Background(), hub, ingest, client, "gw-1", time.Second, drainBatchSize)
 	if !slices.Equal(ingest.auditCalls, []string{"middleware.pull.failed"}) {
 		t.Fatalf("auditCalls = %v, want failed", ingest.auditCalls)
 	}
@@ -169,7 +169,7 @@ func TestPullOnceSkipsSilentlyWhenGatewayOffline(t *testing.T) {
 	hub := gatewayhub.New()
 	ingest := &stubIngester{}
 	client := ingestion.Client{ID: pgtype.UUID{Bytes: [16]byte{1}, Valid: true}, OrganizationID: pgtype.UUID{Bytes: [16]byte{2}, Valid: true}}
-	pullOnce(context.Background(), hub, ingest, client, "gw-offline", time.Second) // must not panic or block
+	pullOnce(context.Background(), hub, ingest, client, "gw-offline", time.Second, drainBatchSize) // must not panic or block
 	if len(ingest.calls) != 0 {
 		t.Fatalf("ingest.calls = %+v, want none for an offline gateway", ingest.calls)
 	}
@@ -177,7 +177,7 @@ func TestPullOnceSkipsSilentlyWhenGatewayOffline(t *testing.T) {
 
 func TestPullOnceSkipsAckWhenIngestErrors(t *testing.T) {
 	hub := gatewayhub.New()
-	out, resolve, unregister := hub.Register("gw-1")
+	out, resolve, unregister := hub.Register("gw-1", nil)
 	defer unregister()
 
 	reading, _ := json.Marshal(map[string]any{
@@ -210,7 +210,7 @@ func TestPullOnceSkipsAckWhenIngestErrors(t *testing.T) {
 
 	ingest := &stubIngester{err: errors.New("simulated ingest failure")}
 	client := ingestion.Client{ID: pgtype.UUID{Bytes: [16]byte{1}, Valid: true}, OrganizationID: pgtype.UUID{Bytes: [16]byte{2}, Valid: true}}
-	pullOnce(context.Background(), hub, ingest, client, "gw-1", time.Second)
+	pullOnce(context.Background(), hub, ingest, client, "gw-1", time.Second, drainBatchSize)
 
 	if len(ingest.calls) != 1 {
 		t.Fatalf("ingest.calls = %+v, want exactly 1 call", ingest.calls)
@@ -219,7 +219,7 @@ func TestPullOnceSkipsAckWhenIngestErrors(t *testing.T) {
 
 func TestRunPullsOnNextAlignedScheduleOnceEnabled(t *testing.T) {
 	hub := gatewayhub.New()
-	out, resolve, unregister := hub.Register("gw-1")
+	out, resolve, unregister := hub.Register("gw-1", nil)
 	defer unregister()
 
 	reading, _ := json.Marshal(map[string]any{
@@ -317,5 +317,55 @@ func TestCommandPayloadNestsDataAsObjectForMiddleware(t *testing.T) {
 	}
 	if !slices.Equal(ack.IDs, []int64{7, 8, 9}) {
 		t.Fatalf("ack ids = %v, want [7 8 9] (an empty list acks nothing and the rows redeliver forever)", ack.IDs)
+	}
+}
+
+// A backlog must clear within one tick when the Middleware says it cut the
+// batch (more=true), and a failed drain must shrink the next batch so a slow
+// uplink still makes progress instead of re-sending the same batch forever.
+func TestDrainTickKeepsDrainingWhileMoreThenShrinksOnFailure(t *testing.T) {
+	hub := gatewayhub.New()
+	out, resolve, unregister := hub.Register("gw-1", nil)
+	defer unregister()
+	reading, _ := json.Marshal(map[string]any{
+		"gatewayId": "gw-1", "devDn": "dev-1", "plantCode": "P1", "devTypeId": 1,
+		"collectTime": time.Now().UnixMilli(), "registerAddressMap": map[string]float64{"40001": 1},
+	})
+	var batchSizes []int
+	answer := func(more bool) {
+		var req struct {
+			CommandID string          `json:"commandId"`
+			Data      json.RawMessage `json:"data"`
+		}
+		_ = json.Unmarshal(<-out, &req)
+		var drain struct {
+			BatchSize int `json:"batchSize"`
+			MaxBytes  int `json:"maxBytes"`
+		}
+		_ = json.Unmarshal(req.Data, &drain)
+		if drain.MaxBytes != drainMaxBytes {
+			t.Errorf("maxBytes = %d, want %d", drain.MaxBytes, drainMaxBytes)
+		}
+		batchSizes = append(batchSizes, drain.BatchSize)
+		data, _ := json.Marshal(map[string]any{"ids": []int64{1}, "readings": []json.RawMessage{reading}, "more": more})
+		resolve(req.CommandID, mustMarshal(map[string]any{"ok": true, "data": json.RawMessage(data)}))
+		_ = json.Unmarshal(<-out, &req) // ack
+		resolve(req.CommandID, mustMarshal(map[string]any{"ok": true}))
+	}
+	go func() { answer(true); answer(false) }()
+
+	ingest := &stubIngester{}
+	client := ingestion.Client{ID: pgtype.UUID{Bytes: [16]byte{1}, Valid: true}, OrganizationID: pgtype.UUID{Bytes: [16]byte{2}, Valid: true}}
+	next := drainTick(context.Background(), hub, ingest, client, "gw-1", time.Second, time.Now().Add(time.Minute), 40)
+	if len(ingest.calls) != 2 {
+		t.Fatalf("ingest calls = %d, want 2 (kept draining while more=true, stopped after)", len(ingest.calls))
+	}
+	if !slices.Equal(batchSizes, []int{40, 80}) || next != 160 {
+		t.Fatalf("batch sizes = %v next=%d, want [40 80] next 160 (grows back after success)", batchSizes, next)
+	}
+
+	go func() { <-out }() // drain request that is never answered
+	if got := drainTick(context.Background(), hub, ingest, client, "gw-1", 20*time.Millisecond, time.Now().Add(time.Minute), 40); got != 20 {
+		t.Fatalf("batch after failed drain = %d, want 20", got)
 	}
 }

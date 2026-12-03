@@ -2,8 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
-	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -23,13 +21,7 @@ type historyTelemetryReader interface {
 func latestTelemetryHandler(service latestTelemetryReader) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		readings, err := service.LatestTelemetry(r.Context(), principal, r.PathValue("plantId"))
-		if errors.Is(err, core.ErrNotFound) {
-			http.Error(w, "plant not found", http.StatusNotFound)
-			return
-		}
-		if err != nil {
-			log.Printf("latest telemetry failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
+		if writeCoreError(w, err, "plant") {
 			return
 		}
 		writeJSON(w, http.StatusOK, readings)
@@ -52,16 +44,9 @@ func telemetryHistoryHandler(service historyTelemetryReader) func(http.ResponseW
 		page, err := service.TelemetryHistory(r.Context(), principal, r.PathValue("plantId"), r.PathValue("deviceId"), core.TelemetryHistoryInput{
 			From: from, To: to, Limit: limit, Cursor: r.URL.Query().Get("cursor"),
 		})
-		switch {
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid telemetry history query", http.StatusBadRequest)
-		case errors.Is(err, core.ErrNotFound):
-			http.Error(w, "plant or device not found", http.StatusNotFound)
-		case err != nil:
-			log.Printf("telemetry history failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, page)
+		if writeCoreError(w, err, "plant or device") {
+			return
 		}
+		writeJSON(w, http.StatusOK, page)
 	}
 }

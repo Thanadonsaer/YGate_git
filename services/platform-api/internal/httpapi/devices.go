@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"errors"
-	"log"
 	"net/http"
 
 	"ygate/platform-api/internal/auth"
@@ -64,13 +63,7 @@ type updateModelRegisterMetadataRequest struct {
 func listDevicesHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		devices, err := service.Devices(r.Context(), principal, r.PathValue("plantId"))
-		if errors.Is(err, core.ErrNotFound) {
-			http.Error(w, "plant not found", http.StatusNotFound)
-			return
-		}
-		if err != nil {
-			log.Printf("list devices failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
+		if writeCoreError(w, err, "plant") {
 			return
 		}
 		writeJSON(w, http.StatusOK, devices)
@@ -89,34 +82,23 @@ func createDeviceHandler(service *core.Service) func(http.ResponseWriter, *http.
 			ModbusHost: request.ModbusHost, ModbusPort: request.ModbusPort,
 			ModbusUnitID: request.ModbusUnitID, IsActive: isActive,
 		}, remoteIP(r.RemoteAddr))
-		switch {
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid device data", http.StatusBadRequest)
-		case errors.Is(err, core.ErrNotFound), errors.Is(err, core.ErrForbidden):
-			http.Error(w, "plant not found", http.StatusNotFound)
-		case errors.Is(err, core.ErrConflict):
-			http.Error(w, "device already exists", http.StatusConflict)
-		case err != nil:
-			log.Printf("create device failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusCreated, device)
+		if errors.Is(err, core.ErrForbidden) {
+			err = core.ErrNotFound // a plant outside the caller's scope reads as missing
 		}
+		if writeCoreError(w, err, "device") {
+			return
+		}
+		writeJSON(w, http.StatusCreated, device)
 	}
 }
 
 func listDeviceModelsHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		models, err := service.DeviceModels(r.Context(), principal)
-		switch {
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case err != nil:
-			log.Printf("list device models failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, models)
+		if writeCoreError(w, err, "device model") {
+			return
 		}
+		writeJSON(w, http.StatusOK, models)
 	}
 }
 
@@ -138,19 +120,10 @@ func createDeviceModelHandler(service *core.Service) func(http.ResponseWriter, *
 			SourceTypeID:   request.SourceTypeID,
 			IsActive:       isActive,
 		}, remoteIP(r.RemoteAddr))
-		switch {
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid device model data", http.StatusBadRequest)
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case errors.Is(err, core.ErrConflict):
-			http.Error(w, "device model already exists", http.StatusConflict)
-		case err != nil:
-			log.Printf("create device model failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusCreated, model)
+		if writeCoreError(w, err, "device model") {
+			return
 		}
+		writeJSON(w, http.StatusCreated, model)
 	}
 }
 
@@ -171,36 +144,20 @@ func updateDeviceModelHandler(service *core.Service) func(http.ResponseWriter, *
 			SourceTypeID: request.SourceTypeID,
 			IsActive:     *request.IsActive,
 		}, remoteIP(r.RemoteAddr))
-		switch {
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid device model data", http.StatusBadRequest)
-		case errors.Is(err, core.ErrNotFound):
-			http.Error(w, "device model not found", http.StatusNotFound)
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-		case errors.Is(err, core.ErrConflict):
-			http.Error(w, "device model already exists", http.StatusConflict)
-		case err != nil:
-			log.Printf("update device model failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, model)
+		if writeCoreError(w, err, "device model") {
+			return
 		}
+		writeJSON(w, http.StatusOK, model)
 	}
 }
 
 func listModelRegisterMetadataHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		items, err := service.DeviceModelRegisterMetadata(r.Context(), principal, r.PathValue("modelId"))
-		switch {
-		case errors.Is(err, core.ErrNotFound):
-			http.Error(w, "device model not found", http.StatusNotFound)
-		case err != nil:
-			log.Printf("list model register metadata failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, items)
+		if writeCoreError(w, err, "device model") {
+			return
 		}
+		writeJSON(w, http.StatusOK, items)
 	}
 }
 
@@ -223,34 +180,20 @@ func updateModelRegisterMetadataHandler(service *core.Service) func(http.Respons
 			ModbusWordOrder: request.ModbusWordOrder, ModbusDataType: request.ModbusDataType,
 			IsAlarm: request.IsAlarm, MappingMode: request.MappingMode, BitInterpretation: request.BitInterpretation, Mappings: request.Mappings,
 		}, remoteIP(r.RemoteAddr))
-		switch {
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid register metadata", http.StatusBadRequest)
-		case errors.Is(err, core.ErrNotFound):
-			http.Error(w, "device model not found", http.StatusNotFound)
-		case err != nil:
-			log.Printf("update model register metadata failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, item)
+		if writeCoreError(w, err, "device model") {
+			return
 		}
+		writeJSON(w, http.StatusOK, item)
 	}
 }
 
 func deleteModelRegisterMetadataHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		err := service.DeleteDeviceModelRegisterMetadata(r.Context(), principal, r.PathValue("modelId"), r.PathValue("addressKey"), remoteIP(r.RemoteAddr))
-		switch {
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid register metadata", http.StatusBadRequest)
-		case errors.Is(err, core.ErrNotFound):
-			http.Error(w, "register metadata not found", http.StatusNotFound)
-		case err != nil:
-			log.Printf("delete model register metadata failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			w.WriteHeader(http.StatusNoContent)
+		if writeCoreError(w, err, "register metadata") {
+			return
 		}
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
@@ -268,32 +211,20 @@ func updateDeviceHandler(service *core.Service) func(http.ResponseWriter, *http.
 			Name: request.Name, DeviceModelID: request.DeviceModelID, ModbusHost: request.ModbusHost,
 			ModbusPort: request.ModbusPort, ModbusUnitID: request.ModbusUnitID, IsActive: *request.IsActive,
 		}, remoteIP(r.RemoteAddr))
-		switch {
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid device data", http.StatusBadRequest)
-		case errors.Is(err, core.ErrNotFound):
-			http.Error(w, "device not found", http.StatusNotFound)
-		case err != nil:
-			log.Printf("update device failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, device)
+		if writeCoreError(w, err, "device") {
+			return
 		}
+		writeJSON(w, http.StatusOK, device)
 	}
 }
 
 func listRegisterMetadataHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		items, err := service.DeviceRegisterMetadata(r.Context(), principal, r.PathValue("plantId"), r.PathValue("deviceId"))
-		switch {
-		case errors.Is(err, core.ErrNotFound):
-			http.Error(w, "device not found", http.StatusNotFound)
-		case err != nil:
-			log.Printf("list register metadata failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, items)
+		if writeCoreError(w, err, "device") {
+			return
 		}
+		writeJSON(w, http.StatusOK, items)
 	}
 }
 
@@ -311,17 +242,10 @@ func updateRegisterMetadataHandler(service *core.Service) func(http.ResponseWrit
 			AddressKey: request.AddressKey, DisplayName: request.DisplayName, Unit: request.Unit, DataType: request.DataType,
 			Scale: request.Scale, Offset: request.Offset, Decimals: request.Decimals, IsEnabled: *request.IsEnabled, Notes: request.Notes,
 		}, remoteIP(r.RemoteAddr))
-		switch {
-		case errors.Is(err, core.ErrInvalid):
-			http.Error(w, "invalid register metadata", http.StatusBadRequest)
-		case errors.Is(err, core.ErrNotFound):
-			http.Error(w, "device not found", http.StatusNotFound)
-		case err != nil:
-			log.Printf("update register metadata failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-		default:
-			writeJSON(w, http.StatusOK, item)
+		if writeCoreError(w, err, "device") {
+			return
 		}
+		writeJSON(w, http.StatusOK, item)
 	}
 }
 
@@ -331,22 +255,11 @@ func updateRegisterMetadataHandler(service *core.Service) func(http.ResponseWrit
 func deviceCommandHandler(service *core.Service, kind string) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		result, err := service.RunMiddlewareCommand(r.Context(), principal, r.PathValue("plantId"), r.PathValue("deviceId"), kind)
-		switch {
-		case errors.Is(err, core.ErrNotFound):
-			http.Error(w, "device not found", http.StatusNotFound)
-			return
-		case errors.Is(err, core.ErrMiddlewareOffline):
-			http.Error(w, "middleware gateway is offline", http.StatusServiceUnavailable)
-			return
-		case errors.Is(err, core.ErrMiddlewareCommandNAK):
+		if errors.Is(err, core.ErrMiddlewareCommandNAK) { // the shared NAK body describes a patch stage, not a device command
 			http.Error(w, "middleware gateway did not respond in time", http.StatusGatewayTimeout)
 			return
-		case errors.Is(err, core.ErrForbidden):
-			http.Error(w, "permission denied", http.StatusForbidden)
-			return
-		case err != nil:
-			log.Printf("device command failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
+		}
+		if writeCoreError(w, err, "device") {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")

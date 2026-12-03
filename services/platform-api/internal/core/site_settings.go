@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -11,11 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"ygate/platform-api/internal/auth"
-	"ygate/platform-api/internal/database/dbgen"
 )
 
 type SiteSettings struct {
@@ -87,7 +84,7 @@ func (s *Service) UpdateSiteSettings(ctx context.Context, principal auth.Princip
 	if err != nil {
 		return SiteSettings{}, err
 	}
-	if err = s.appendSiteSettingAudit(ctx, tx, principal, "site_setting.updated", before, after, sourceIP); err != nil {
+	if err = writeAudit(ctx, s.queries.WithTx(tx), principal, sourceIP, auditRecord{Action: "site_setting.updated", TargetType: "site_setting", TargetID: principal.UserID, Before: before, After: after}); err != nil {
 		return SiteSettings{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -145,7 +142,7 @@ func (s *Service) UploadSiteLogo(ctx context.Context, principal auth.Principal, 
 	if err != nil {
 		return SiteSettings{}, err
 	}
-	if err = s.appendSiteSettingAudit(ctx, tx, principal, "site_setting.logo_uploaded", before, after, sourceIP); err != nil {
+	if err = writeAudit(ctx, s.queries.WithTx(tx), principal, sourceIP, auditRecord{Action: "site_setting.logo_uploaded", TargetType: "site_setting", TargetID: principal.UserID, Before: before, After: after}); err != nil {
 		return SiteSettings{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -178,7 +175,7 @@ func (s *Service) DeleteSiteLogo(ctx context.Context, principal auth.Principal, 
 	if err != nil {
 		return SiteSettings{}, err
 	}
-	if err = s.appendSiteSettingAudit(ctx, tx, principal, "site_setting.logo_removed", before, after, sourceIP); err != nil {
+	if err = writeAudit(ctx, s.queries.WithTx(tx), principal, sourceIP, auditRecord{Action: "site_setting.logo_removed", TargetType: "site_setting", TargetID: principal.UserID, Before: before, After: after}); err != nil {
 		return SiteSettings{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -200,21 +197,4 @@ func (s *Service) removeSiteLogoFile(logoURL *string) {
 		return
 	}
 	_ = os.Remove(s.SiteLogoFilePath(filepath.Base(*logoURL)))
-}
-
-func (s *Service) appendSiteSettingAudit(ctx context.Context, tx pgx.Tx, principal auth.Principal, action string, before, after SiteSettings, sourceIP *netip.Addr) error {
-	correlationID, err := newUUID()
-	if err != nil {
-		return err
-	}
-	beforeJSON, _ := json.Marshal(before)
-	afterJSON, _ := json.Marshal(after)
-	if err = s.queries.WithTx(tx).CreateAuditEventFull(ctx, dbgen.CreateAuditEventFullParams{
-		OrganizationID: pgtype.UUID{}, ActorUserID: principal.UserID,
-		Action: action, TargetType: "site_setting", TargetID: principal.UserID,
-		BeforeData: beforeJSON, AfterData: afterJSON, SourceIp: sourceIP, CorrelationID: correlationID,
-	}); err != nil {
-		return fmt.Errorf("audit %s: %w", action, err)
-	}
-	return nil
 }

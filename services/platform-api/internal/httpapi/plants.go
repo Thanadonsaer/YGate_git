@@ -1,8 +1,6 @@
 package httpapi
 
 import (
-	"errors"
-	"log"
 	"net/http"
 
 	"ygate/platform-api/internal/auth"
@@ -40,13 +38,7 @@ type updatePlantRequest struct {
 func listPlantsHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		plants, err := service.Plants(r.Context(), principal)
-		if errors.Is(err, core.ErrForbidden) {
-			http.Error(w, "permission denied", http.StatusForbidden)
-			return
-		}
-		if err != nil {
-			log.Printf("list plants failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
+		if writeCoreError(w, err, "plant") {
 			return
 		}
 		writeJSON(w, http.StatusOK, plants)
@@ -56,13 +48,7 @@ func listPlantsHandler(service *core.Service) func(http.ResponseWriter, *http.Re
 func getPlantHandler(service *core.Service) func(http.ResponseWriter, *http.Request, auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, principal auth.Principal) {
 		plant, err := service.Plant(r.Context(), principal, r.PathValue("plantId"))
-		if errors.Is(err, core.ErrNotFound) {
-			http.Error(w, "plant not found", http.StatusNotFound)
-			return
-		}
-		if err != nil {
-			log.Printf("get plant failed: %v", err)
-			http.Error(w, "internal server error", http.StatusInternalServerError)
+		if writeCoreError(w, err, "plant") {
 			return
 		}
 		writeJSON(w, http.StatusOK, plant)
@@ -81,7 +67,7 @@ func createPlantHandler(service *core.Service) func(http.ResponseWriter, *http.R
 			InstalledDcKW: request.InstalledDcKW, InstalledAcKW: request.InstalledAcKW, LifecycleStatus: request.LifecycleStatus,
 			AlarmEmailEnabled: request.AlarmEmailEnabled, AlarmNotifyRoleID: request.AlarmNotifyRoleID,
 		}, remoteIP(r.RemoteAddr))
-		if writePlantError(w, err) {
+		if writeCoreError(w, err, "plant") {
 			return
 		}
 		writeJSON(w, http.StatusCreated, plant)
@@ -104,28 +90,9 @@ func updatePlantHandler(service *core.Service) func(http.ResponseWriter, *http.R
 			InstalledDcKW: request.InstalledDcKW, InstalledAcKW: request.InstalledAcKW, LifecycleStatus: request.LifecycleStatus, IsActive: *request.IsActive,
 			AlarmEmailEnabled: request.AlarmEmailEnabled, AlarmNotifyRoleID: request.AlarmNotifyRoleID,
 		}, remoteIP(r.RemoteAddr))
-		if writePlantError(w, err) {
+		if writeCoreError(w, err, "plant") {
 			return
 		}
 		writeJSON(w, http.StatusOK, plant)
 	}
-}
-
-func writePlantError(w http.ResponseWriter, err error) bool {
-	switch {
-	case err == nil:
-		return false
-	case errors.Is(err, core.ErrInvalid):
-		http.Error(w, "invalid plant data", http.StatusBadRequest)
-	case errors.Is(err, core.ErrForbidden):
-		http.Error(w, "permission denied", http.StatusForbidden)
-	case errors.Is(err, core.ErrNotFound):
-		http.Error(w, "plant not found", http.StatusNotFound)
-	case errors.Is(err, core.ErrConflict):
-		http.Error(w, "plant code already exists", http.StatusConflict)
-	default:
-		log.Printf("plant write failed: %v", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-	}
-	return true
 }
