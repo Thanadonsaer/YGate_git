@@ -3,7 +3,8 @@
 - Status: Accepted
 - Date: 2026-07-29
 - Updated: 2026-07-30 — slimmed `registerAddressMap` (see Amendment below)
-- Updated: 2026-07-31 — middleware now scales values before sending (see Amendment below)
+- Updated: 2026-07-31 — middleware now scales values before sending (**reverted** 2026-11-30, see below)
+- Updated: 2026-11-30 — Middleware sends raw values again; Platform owns scaling (see Amendment below)
 
 ## Context
 
@@ -76,6 +77,8 @@ per-entry object (`functionCode`, `registerAddress`, `dataType`, `rawValue`,
 
 ## Amendment (2026-07-31): middleware scales before sending
 
+> **Reverted** — superseded by the 2026-11-30 Amendment below. Kept for history.
+
 By product decision, this deployment no longer follows "Central Platform owns
 scaling" for v2. `registerAddressMap` values are now `raw * Factor + Offset`,
 computed per-address in the Middleware (`decodeEntry` in
@@ -92,3 +95,23 @@ Register Metadata.
 - If the Central Platform's own scaling ever ships, this Amendment must be
   reconciled first — a v2 ingestion source cannot be "raw" per the original
   Decision and "pre-scaled" per this Amendment at the same time.
+
+## Amendment (2026-11-30): Middleware sends raw values; Platform scales
+
+The 2026-07-31 Amendment is reverted; the original Decision holds again.
+This records what the code already does.
+
+- `registerAddressMap` values are the decoded register value, unscaled
+  (`decodeEntry` in `modbus-api-middleware/internal/app/service.go`). The
+  Middleware does not apply its Address `factor`/`offset` to what it sends.
+- The Central Platform applies scale and offset at read time
+  (`telemetry.mapped_data_items`), from the Register Profile the Device
+  Model is assigned to, with a per-Device override winning. Raw readings
+  stay raw in storage, so changing scale re-computes history.
+- Labels and register alarms resolve the raw value by one rule
+  (`core.ResolveRegister`, mirrored by `telemetry.display_data_items`).
+- Test Read returns the Middleware's raw reading plus the Platform-decoded
+  `dataItemMap`/`displayItemMap`.
+- The `factor`/`offset` carried in a pushed `config.snapshot` are Device Set
+  configuration only; they must not be applied to values sent to the
+  Platform, or every value is scaled twice.
