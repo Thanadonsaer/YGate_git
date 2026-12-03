@@ -2753,6 +2753,54 @@ paths:
           description: Report engine failed to render
         "503":
           description: Report engine (services/report-service) is not running
+  /api/v1/plants/{plantId}/data-history:
+    parameters:
+      - name: plantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: tz
+        in: query
+        required: false
+        schema:
+          type: string
+    get:
+      operationId: getPlantDataHistory
+      summary: Days on which the plant's gateways delivered data, from the append-only audit log
+      description: >-
+        Built from middleware.pull.succeeded audit rows with accepted > 0, so it outlives telemetry
+        retention. Days before loggingSince are unknown, not empty.
+      responses:
+        "200":
+          description: Plant data-arrival history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  plantId: { type: string }
+                  timezone: { type: string }
+                  generatedAt: { type: string, format: date-time }
+                  plantCreatedAt: { type: string, format: date-time, nullable: true }
+                  firstDeviceAddedAt: { type: string, format: date-time, nullable: true }
+                  firstReceivedAt: { type: string, format: date-time, nullable: true }
+                  lastReceivedAt: { type: string, format: date-time, nullable: true }
+                  loggingSince: { type: string, format: date-time, nullable: true }
+                  gateways: { type: array, items: { type: string } }
+                  days:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        date: { type: string, format: date }
+                        pulls: { type: integer }
+                        batches: { type: integer }
+                        first: { type: string, format: date-time }
+                        last: { type: string, format: date-time }
+        "404":
+          description: Plant not found or not visible
   /api/v1/plants/{plantId}/summary:
     parameters:
       - name: plantId

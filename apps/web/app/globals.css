@@ -1271,3 +1271,30 @@ summary.nav-group-label svg { transition: transform .15s ease; }
 .bell-empty { margin: 8px 4px; color: var(--muted); font-size: 13px; }
 .bell-all { justify-content: center; color: var(--action-press); }
 
+
+/* Site Dashboard: data-arrival history (audit-log evidence). */
+.dh-body { display: grid; gap: 18px; }
+.dh-kpis { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.dh-value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dh-calendar-wrap { overflow-x: auto; }
+.dh-calendar { display: flex; gap: 3px; padding-top: 16px; }
+.dh-week { position: relative; display: grid; grid-template-rows: repeat(7, 12px); gap: 3px; }
+.dh-month { position: absolute; top: -16px; left: 0; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.dh-cell, .dh-swatch { width: 12px; height: 12px; padding: 0; border: 0; border-radius: 3px; background: var(--neutral-tint); }
+.dh-swatch { display: inline-block; margin-right: 3px; vertical-align: middle; }
+.dh-cell { cursor: pointer; }
+.dh-cell.before, .dh-cell.future { visibility: hidden; cursor: default; }
+.dh-cell.none, .dh-swatch.none { background: color-mix(in srgb, var(--danger) 18%, var(--neutral-tint)); }
+.dh-cell.unlogged, .dh-swatch.unlogged { background: repeating-linear-gradient(45deg, var(--neutral-tint) 0 2px, var(--line) 2px 4px); }
+.dh-cell.l1, .dh-swatch.l1 { background: color-mix(in srgb, var(--success) 35%, var(--neutral-tint)); }
+.dh-cell.l2, .dh-swatch.l2 { background: color-mix(in srgb, var(--success) 55%, var(--neutral-tint)); }
+.dh-cell.l3 { background: color-mix(in srgb, var(--success) 75%, var(--neutral-tint)); }
+.dh-cell.l4, .dh-swatch.l4 { background: var(--success); }
+.dh-cell.selected { outline: 2px solid var(--ink); outline-offset: 1px; }
+.dh-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.dh-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.dh-detail label { display: grid; gap: 4px; }
+.dh-detail input[type="date"] { height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+.dh-proof { display: grid; gap: 2px; padding: 10px 14px; border-radius: var(--radius-md); font-size: 13px; }
+.dh-proof.ok { background: var(--success-tint); color: var(--success-ink); }
+.dh-proof.none { background: var(--warning-tint); color: var(--warning-ink); }
