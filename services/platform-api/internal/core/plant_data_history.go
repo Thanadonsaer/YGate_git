@@ -54,6 +54,17 @@ func (s *Service) PlantDataHistory(ctx context.Context, principal auth.Principal
 	if err != nil {
 		return PlantDataHistory{}, fmt.Errorf("authorize plant data history: %w", err)
 	}
+	// The history is read out of the audit log, so it needs audit read on top
+	// of plant access, and gateway names need middleware read: a plant viewer
+	// must not get through here what the Audit and Middleware pages withhold.
+	var canAudit, canGateways bool
+	if err := s.pool.QueryRow(ctx, `SELECT auth.has_permission($1, 'read', 'audit', $2, $3), auth.has_permission($1, 'read', 'middleware_client', $2, $3)`,
+		principal.UserID, plant.OrganizationID, plant.ID).Scan(&canAudit, &canGateways); err != nil {
+		return PlantDataHistory{}, fmt.Errorf("check plant data history permission: %w", err)
+	}
+	if !canAudit {
+		return PlantDataHistory{}, ErrForbidden
+	}
 
 	history := PlantDataHistory{PlantID: plantID, Timezone: timezone, GeneratedAt: now, Gateways: []string{}, Days: []DataHistoryDay{}}
 
@@ -73,6 +84,9 @@ FROM plant.plant p
 WHERE p.organization_id = $1 AND p.id = $2`, plant.OrganizationID, plant.ID).
 		Scan(&history.PlantCreatedAt, &history.FirstDeviceAddedAt, &history.LoggingSince, &history.Gateways); err != nil {
 		return PlantDataHistory{}, fmt.Errorf("plant data history milestones: %w", err)
+	}
+	if !canGateways {
+		history.Gateways = []string{}
 	}
 
 	rows, err := s.pool.Query(ctx, `
