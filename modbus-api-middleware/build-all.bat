@@ -22,7 +22,7 @@ set "GOMIPS=softfloat"
 set "GOOS="
 set "GOARCH="
 set "GOARM="
-set "VERSION=0.2.l"
+set "VERSION=0.2.m"
 set "BOOTSTRAP_VERSION=%VERSION%-bootstrap"
 set "KEYS_FILE=%CD%\license-keys.env"
 
@@ -71,7 +71,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "deploy\make-update-zip.ps1"
 set "GOARCH=arm"
 set "GOARM=7"
 go build -trimpath -ldflags "%LDFLAGS%" -o "build\linux\build\middleware-linux-armv7" .\cmd\middleware || goto error
-powershell -NoProfile -ExecutionPolicy Bypass -File "deploy\make-update-zip.ps1" -Version "%VERSION%" -TargetOS "linux" -TargetArch "armv7" -Binary "build\linux\build\middleware-linux-armv7" -Out "build\patches\chpp-middleware-v%VERSION%-linux-armv7-update.zip" || goto error
+powershell -NoProfile -ExecutionPolicy Bypass -File "deploy\make-update-zip.ps1" -Version "%VERSION%" -TargetOS "linux" -TargetArch "arm" -Binary "build\linux\build\middleware-linux-armv7" -Out "build\patches\chpp-middleware-v%VERSION%-linux-armv7-update.zip" || goto error
 set "GOARCH=arm64"
 set "GOARM="
 go build -trimpath -ldflags "%LDFLAGS%" -o "build\linux\build\middleware-linux-arm64" .\cmd\middleware || goto error

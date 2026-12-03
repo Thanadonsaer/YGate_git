@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -275,8 +276,8 @@ func validateManifest(m *Manifest) error {
 	if m.App != AppName {
 		return fmt.Errorf("manifest app must be %s", AppName)
 	}
-	if m.Version == "" || m.OS != runtime.GOOS || m.Arch != runtime.GOARCH {
-		return fmt.Errorf("manifest target mismatch: want %s/%s", runtime.GOOS, runtime.GOARCH)
+	if m.Version == "" || !strings.EqualFold(strings.TrimSpace(m.OS), runtime.GOOS) || normalizeArch(m.Arch) != runtime.GOARCH {
+		return fmt.Errorf("manifest target mismatch: want %s/%s, got %s/%s", runtime.GOOS, runtime.GOARCH, m.OS, m.Arch)
 	}
 	if m.Binary == "" || filepath.Base(m.Binary) != m.Binary || strings.Contains(m.Binary, "..") {
 		return fmt.Errorf("invalid binary name")
@@ -285,6 +286,26 @@ func validateManifest(m *Manifest) error {
 		return fmt.Errorf("invalid binary sha256")
 	}
 	return nil
+}
+
+// normalizeArch maps the release labels build-all.bat stamps into
+// update-manifest.json onto the runtime.GOARCH values a running binary
+// actually reports. The ARMv7 patch ships as arch "armv7" but the binary
+// inside it reports "arm", so the old exact-string compare rejected every
+// ARM gateway's patch with "manifest target mismatch".
+func normalizeArch(arch string) string {
+	arch = strings.ToLower(strings.TrimSpace(arch))
+	switch arch {
+	case "armv7", "armv7l", "armv6", "armv6l", "armhf", "armel":
+		return "arm"
+	case "aarch64":
+		return "arm64"
+	case "x86_64":
+		return "amd64"
+	case "mips32le", "mipsel":
+		return "mipsle"
+	}
+	return arch
 }
 
 func readManifest(path string) (*Manifest, error) {
@@ -368,26 +389,59 @@ func (m *Manager) startUpdater(source, expectedVersion string) error {
 		return exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-Source", source, "-Destination", exe, "-ServiceName", AppName, "-ResultFile", result, "-ExpectedVersion", expectedVersion).Start()
 	}
 	script := filepath.Join(scriptDir, "apply-update.sh")
+	result := filepath.Join(scriptDir, "last-result.txt")
 	useSystemd := os.Getenv("INVOCATION_ID") != "" || !fileExists("/etc/init.d/"+AppName)
-	body := linuxUpdaterScript(AppName, source, exe, useSystemd)
+	body := linuxUpdaterScript(AppName, source, exe, result, useSystemd)
 	if err = os.WriteFile(script, []byte(body), 0755); err != nil {
 		return err
 	}
+	// Clear the previous outcome so Status() cannot report a stale SUCCESS
+	// from an earlier apply while this one is still running or has died.
+	_ = os.Remove(result)
 	if useSystemd {
-		if _, err = exec.LookPath("systemd-run"); err == nil {
-			return exec.Command("systemd-run", "--unit", "chpp-middleware-update", "--collect", "sh", script).Start()
+		if _, lookErr := exec.LookPath("systemd-run"); lookErr == nil {
+			// Run, not Start: systemd-run returns as soon as the transient unit
+			// is registered, so a failure (systemd older than 236 has no
+			// --collect, no D-Bus, unprivileged) is visible here and falls
+			// through to setsid instead of silently doing nothing at all --
+			// which looked exactly like "Apply succeeded, nothing happened".
+			out, runErr := exec.Command("systemd-run", "--unit", "chpp-middleware-update", "--collect", "sh", script).CombinedOutput()
+			if runErr == nil {
+				return nil
+			}
+			log.Printf("updater: systemd-run failed (%v: %s), falling back to setsid", runErr, strings.TrimSpace(string(out)))
 		}
 	}
-	if _, err = exec.LookPath("setsid"); err == nil {
+	// ponytail: setsid escapes the session but not the service's systemd
+	// cgroup, so `systemctl stop` can still kill this script mid-copy -- the
+	// systemd-run path above is the one that actually survives. Upgrade to a
+	// packaged one-shot unit if a gateway ever ships without systemd-run.
+	if _, lookErr := exec.LookPath("setsid"); lookErr == nil {
 		return exec.Command("setsid", "sh", script).Start()
 	}
 	return exec.Command("sh", script).Start()
 }
 
-func linuxUpdaterScript(serviceName, source, destination string, useSystemd bool) string {
+// linuxUpdaterScript stops the service, replaces the binary, starts it
+// again, and records the install outcome in resultFile the way the Windows
+// script already did. The script runs detached from the middleware, so
+// without that file a failed install (read-only /opt, disk full, wrong
+// owner) left the service back up on its old binary with the error nowhere.
+func linuxUpdaterScript(serviceName, source, destination, resultFile string, useSystemd bool) string {
 	stop, start := "/etc/init.d/"+serviceName+" stop", "/etc/init.d/"+serviceName+" start"
 	if useSystemd {
 		stop, start = "systemctl stop "+serviceName, "systemctl start "+serviceName
 	}
-	return fmt.Sprintf("#!/bin/sh\nsleep 2\n%s >/dev/null 2>&1 || true\ninstall -m 0755 %q %q\n%s\n", stop, source, destination, start)
+	// `date` with no flags: busybox on the procd/MIPS gateways does not carry
+	// every GNU -I spec, and the timestamp only has to be readable.
+	return fmt.Sprintf(`#!/bin/sh
+sleep 2
+%s >/dev/null 2>&1 || true
+if err=$(install -m 0755 %q %q 2>&1); then
+  echo "SUCCESS $(date)" > %q
+else
+  echo "FAILED $(date): $err" > %q
+fi
+%s
+`, stop, source, destination, resultFile, resultFile, start)
 }

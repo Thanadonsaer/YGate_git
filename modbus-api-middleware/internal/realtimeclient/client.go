@@ -52,6 +52,20 @@ type DownloadProgress struct {
 // the patch must not abort an otherwise valid update.
 const stageDownloadTimeout = 30 * time.Minute
 
+// A dead link while a frame is being written otherwise blocks until the OS
+// gives up on TCP retransmits (~15 min on Linux), leaving the Gateway
+// Offline that whole time. Long enough for a 256KiB drain frame on a very
+// slow uplink.
+const writeTimeout = 2 * time.Minute
+
+// write is wsjson.Write with writeTimeout; on expiry coder/websocket closes
+// the connection, so the read loop fails and Run reconnects.
+func write(ctx context.Context, conn *websocket.Conn, v any) error {
+	ctx, cancel := context.WithTimeout(ctx, writeTimeout)
+	defer cancel()
+	return wsjson.Write(ctx, conn, v)
+}
+
 func newStageDownloadContext(parent context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(parent), stageDownloadTimeout)
 }
@@ -131,7 +145,9 @@ func (c *Client) Run(ctx context.Context) {
 			return
 		}
 		attempts++
-		wait := time.Duration(1<<min(attempts, 8)) * time.Second
+		// Capped at 32s: a longer wait only keeps the Gateway Offline after
+		// the internet is already back.
+		wait := time.Duration(1<<min(attempts, 5)) * time.Second
 		select {
 		case <-time.After(wait):
 		case <-c.reloadChan():
@@ -146,7 +162,7 @@ func (c *Client) runOnce(ctx context.Context, cfg domain.GatewayConfig) (connect
 	if err != nil {
 		return false, err
 	}
-	dialCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	dialCtx, cancel := context.WithTimeout(ctx, 30*time.Second) // TCP+TLS+upgrade on a slow link
 	conn, _, err := websocket.Dial(dialCtx, wsURL, &websocket.DialOptions{
 		HTTPHeader: http.Header{"X-Api-Key": {strings.TrimSpace(cfg.APIKey)}},
 	})
@@ -161,7 +177,7 @@ func (c *Client) runOnce(ctx context.Context, cfg domain.GatewayConfig) (connect
 	if err != nil {
 		return true, fmt.Errorf("read local config version: %w", err)
 	}
-	if err = wsjson.Write(ctx, conn, envelope{Type: "hello", GatewayID: cfg.GatewayID, AppliedVersion: version, SoftwareVersion: c.Version}); err != nil {
+	if err = write(ctx, conn, envelope{Type: "hello", GatewayID: cfg.GatewayID, AppliedVersion: version, SoftwareVersion: c.Version}); err != nil {
 		return true, fmt.Errorf("send hello: %w", err)
 	}
 
@@ -206,32 +222,8 @@ func (c *Client) handleConfigSnapshot(ctx context.Context, conn *websocket.Conn,
 		} else {
 			c.Cache.Swap(cfg)
 		}
-		if gwCfg, err := c.Store.GatewayConfig(); err != nil {
-			log.Printf("realtime client: load gateway config to apply pushed settings: %v", err)
-		} else {
-			changed := false
-			if snapshot.SendIntervalSeconds > 0 && gwCfg.SendIntervalSeconds != snapshot.SendIntervalSeconds {
-				gwCfg.SendIntervalSeconds = snapshot.SendIntervalSeconds
-				changed = true
-			}
-			if gwCfg.APIPollingEnabled != snapshot.APIPollingEnabled {
-				gwCfg.APIPollingEnabled = snapshot.APIPollingEnabled
-				changed = true
-			}
-			// Zero means the Platform did not send one (older build), so the
-			// gateway keeps whatever it already has rather than being reset.
-			if snapshot.IdleHeartbeatSeconds > 0 && gwCfg.IdleHeartbeatSeconds != snapshot.IdleHeartbeatSeconds {
-				gwCfg.IdleHeartbeatSeconds = snapshot.IdleHeartbeatSeconds
-				changed = true
-			}
-			if changed {
-				if _, err := c.Store.SaveGatewayConfig(gwCfg); err != nil {
-					log.Printf("realtime client: save pushed settings from config v%d: %v", snapshot.Version, err)
-				}
-			}
-		}
 	}
-	if err := wsjson.Write(ctx, conn, ack); err != nil {
+	if err := write(ctx, conn, ack); err != nil {
 		log.Printf("realtime client: send config.ack: %v", err)
 	}
 }
@@ -273,6 +265,7 @@ func (c *Client) handleCommand(ctx context.Context, conn *websocket.Conn, msg en
 	case "telemetry.drain":
 		var req struct {
 			BatchSize int `json:"batchSize"`
+			MaxBytes  int `json:"maxBytes"` // 0 (older Platform) = no byte cap
 		}
 		// Keep falling back rather than failing the drain, so a Gateway that
 		// sends no data still gets telemetry moved -- but say so. Swallowing
@@ -291,13 +284,14 @@ func (c *Client) handleCommand(ctx context.Context, conn *websocket.Conn, msg en
 		if err != nil {
 			result.Ok, result.Error = false, err.Error()
 		} else {
+			events, more := capBytes(events, req.MaxBytes)
 			ids := make([]int64, len(events))
 			readings := make([]json.RawMessage, len(events))
 			for i, e := range events {
 				ids[i] = e.ID
 				readings[i] = json.RawMessage(e.Payload)
 			}
-			data, _ := json.Marshal(map[string]any{"ids": ids, "readings": readings})
+			data, _ := json.Marshal(map[string]any{"ids": ids, "readings": readings, "more": more})
 			result.Ok, result.Data = true, data
 		}
 	case "telemetry.ack":
@@ -313,7 +307,7 @@ func (c *Client) handleCommand(ctx context.Context, conn *websocket.Conn, msg en
 		}
 	case "update.stage":
 		if err := c.stageUpdate(ctx, msg, func(progress DownloadProgress) {
-			_ = wsjson.Write(ctx, conn, envelope{Type: "command.progress", CommandID: msg.CommandID, Phase: "download", DownloadedBytes: progress.DownloadedBytes, TotalBytes: progress.TotalBytes})
+			_ = write(ctx, conn, envelope{Type: "command.progress", CommandID: msg.CommandID, Phase: "download", DownloadedBytes: progress.DownloadedBytes, TotalBytes: progress.TotalBytes})
 		}); err != nil {
 			result.Ok, result.Error = false, err.Error()
 		} else {
@@ -342,9 +336,27 @@ func (c *Client) handleCommand(ctx context.Context, conn *websocket.Conn, msg en
 	default:
 		result.Ok, result.Error = false, "unknown command kind"
 	}
-	if err := wsjson.Write(ctx, conn, result); err != nil {
+	if err := write(ctx, conn, result); err != nil {
 		log.Printf("realtime client: send command.result: %v", err)
 	}
+}
+
+// capBytes keeps the oldest events whose payloads fit in maxBytes (always at
+// least one, so a single oversized reading still moves) and reports whether
+// it cut any. A frame too big for the uplink to finish inside the Platform's
+// command timeout would otherwise fail and be re-sent identically forever.
+func capBytes(events []store.OutboxEvent, maxBytes int) ([]store.OutboxEvent, bool) {
+	if maxBytes <= 0 {
+		return events, false
+	}
+	size := 0
+	for i, e := range events {
+		size += len(e.Payload)
+		if i > 0 && size > maxBytes {
+			return events[:i], true
+		}
+	}
+	return events, false
 }
 
 // stageUpdate downloads the patch zip msg.DownloadURL points at (the same

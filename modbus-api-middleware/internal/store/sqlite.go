@@ -12,11 +12,6 @@ import (
 )
 
 type Store struct{ DB *sql.DB }
-type OutboxEvent struct {
-	ID       int64
-	Payload  string
-	Attempts int
-}
 
 const schema = `
 CREATE TABLE IF NOT EXISTS profiles (id TEXT PRIMARY KEY, config TEXT NOT NULL);
@@ -136,12 +131,20 @@ func (s *Store) Delivered(ids []int64) error {
 }
 
 func (s *Store) DeliveredWithResponse(ids []int64, status int, response string) error {
+	// One transaction = one fsync for the whole ack, not one per row: 500
+	// separate commits on gateway flash could outlast the Platform's ack
+	// timeout and redeliver rows that were already ingested.
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 	for _, id := range ids {
-		if _, err := s.DB.Exec("UPDATE outbox_events SET status='DELIVERED',delivered_at=?,last_http_status=?,last_error='',last_response=? WHERE id=?", time.Now().UnixMilli(), status, response, id); err != nil {
+		if _, err := tx.Exec("UPDATE outbox_events SET status='DELIVERED',delivered_at=?,last_http_status=?,last_error='',last_response=? WHERE id=?", time.Now().UnixMilli(), status, response, id); err != nil {
 			return err
 		}
 	}
-	return nil
+	return tx.Commit()
 }
 func (s *Store) Failed(ids []int64, status int, message string, retry bool) error {
 	for _, id := range ids {

@@ -25,7 +25,7 @@ func TestWindowsUpdaterWaitsForServiceAndReportsResult(t *testing.T) {
 }
 
 func TestLinuxUpdaterUsesProcdServiceCommands(t *testing.T) {
-	script := linuxUpdaterScript("chpp-middleware", "/tmp/staged/middleware", "/tmp/runtime/middleware", false)
+	script := linuxUpdaterScript("chpp-middleware", "/tmp/staged/middleware", "/tmp/runtime/middleware", "/tmp/run/last-result.txt", false)
 	for _, want := range []string{
 		"/etc/init.d/chpp-middleware stop",
 		"/etc/init.d/chpp-middleware start",
@@ -37,6 +37,34 @@ func TestLinuxUpdaterUsesProcdServiceCommands(t *testing.T) {
 	}
 	if strings.Contains(script, "systemctl") {
 		t.Fatal("procd updater script must not call systemctl")
+	}
+	// The script is detached, so this file is the only record of a failed
+	// install; without it the service just comes back on the old binary.
+	for _, want := range []string{"SUCCESS $(date)", "FAILED $(date)", "/tmp/run/last-result.txt"} {
+		if !strings.Contains(script, want) {
+			t.Fatalf("updater script must record its outcome (%q missing):\n%s", want, script)
+		}
+	}
+}
+
+// Release zips are labelled with build-all.bat's arch names, not GOARCH:
+// the ARMv7 patch says "armv7" while the gateway binary reports "arm".
+func TestValidateManifestAcceptsReleaseArchLabels(t *testing.T) {
+	aliases := map[string][]string{
+		"arm":    {"armv7", "armv7l", "armhf", "ARMv7"},
+		"arm64":  {"aarch64", "arm64"},
+		"amd64":  {"x86_64", "amd64"},
+		"mipsle": {"mipsel", "mipsle"},
+	}
+	for _, alias := range aliases[runtime.GOARCH] {
+		m := &Manifest{App: AppName, Version: "0.2.7", OS: runtime.GOOS, Arch: alias, Binary: binaryName(), SHA256: strings.Repeat("a", 64)}
+		if err := validateManifest(m); err != nil {
+			t.Fatalf("arch %q must be accepted on %s: %v", alias, runtime.GOARCH, err)
+		}
+	}
+	m := &Manifest{App: AppName, Version: "0.2.7", OS: runtime.GOOS, Arch: "riscv64", Binary: binaryName(), SHA256: strings.Repeat("a", 64)}
+	if err := validateManifest(m); err == nil {
+		t.Fatal("a genuinely wrong arch must still be rejected")
 	}
 }
 

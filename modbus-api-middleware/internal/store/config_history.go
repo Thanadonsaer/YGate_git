@@ -81,6 +81,10 @@ func (s *Store) applyConfigSnapshotTx(snapshot domain.ConfigSnapshot) error {
 	if err != nil {
 		return err
 	}
+	settings, err := s.GatewayConfig() // also creates gateway_config, which DDL inside the tx below would not
+	if err != nil {
+		return err
+	}
 	tx, err := s.DB.Begin()
 	if err != nil {
 		return err
@@ -119,6 +123,10 @@ func (s *Store) applyConfigSnapshotTx(snapshot domain.ConfigSnapshot) error {
 			c.ConnectionID, c.ConnectionName, c.Host, c.Port, c.UnitID, c.DeviceSetID, c.DevDn, c.DeviceName, c.PlantCode, c.PlantName, c.Enabled); err != nil {
 			return fmt.Errorf("connection %q: %w", c.ConnectionName, err)
 		}
+	}
+	// Same transaction as the topology: a push is applied whole or not at all (ADR-0005).
+	if err = upsertGatewayConfig(tx, applyPushedSettings(settings, snapshot)); err != nil {
+		return fmt.Errorf("gateway settings: %w", err)
 	}
 	return tx.Commit()
 }

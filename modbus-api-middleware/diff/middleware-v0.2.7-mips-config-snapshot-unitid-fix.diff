@@ -1,0 +1,246 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 1796b8d..2ad17d6 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,11 @@
+ # Changelog
+ 
++## v0.2.7
++
++- Fixed RUT906/MIPS build silently failing to read Inverter data over Modbus TCP after a central config push, showing an empty API Send Log.
++- Root cause: the MIPS file-store's `ApplyConfigSnapshot` skipped the normalize/validate steps the SQLite build always runs on a pushed config, so a Connection sent with only the legacy `slaveId` field kept `unitId` at 0 -- the Modbus broadcast address, which a real device never answers a read on.
++- Made the MIPS store normalize and validate a pushed snapshot the same way SQLite does, and reject it atomically (leaving the last good config in place) on any invalid entry, instead of storing it as-is.
++
+ ## v0.2.6
+ 
+ - Restored the required Device Model selector in the add/edit Device dialog.
+diff --git a/build-all.bat b/build-all.bat
+index e54d290..7a9a343 100644
+--- a/build-all.bat
++++ b/build-all.bat
+@@ -22,7 +22,7 @@ set "GOMIPS=softfloat"
+ set "GOOS="
+ set "GOARCH="
+ set "GOARM="
+-set "VERSION=0.2.l"
++set "VERSION=0.2.7"
+ set "BOOTSTRAP_VERSION=%VERSION%-bootstrap"
+ set "KEYS_FILE=%CD%\license-keys.env"
+ 
+diff --git a/cmd/middleware/main.go b/cmd/middleware/main.go
+index 232af0c..8d468e5 100644
+--- a/cmd/middleware/main.go
++++ b/cmd/middleware/main.go
+@@ -24,7 +24,7 @@ import (
+ )
+ 
+ var (
+-	version          = "0.2.6"
++	version          = "0.2.7"
+ 	commit           = "dev"
+ 	licensePublicKey = ""
+ 	serviceMode      bool
+diff --git a/internal/store/config_snapshot_arch_test.go b/internal/store/config_snapshot_arch_test.go
+new file mode 100644
+index 0000000..3432415
+--- /dev/null
++++ b/internal/store/config_snapshot_arch_test.go
+@@ -0,0 +1,82 @@
++//go:build mips || mipsle
++
++package store
++
++import (
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"chpp/modbus-api-middleware/internal/domain"
++)
++
++// mipsValidSnapshot mirrors config_history_test.go's validSnapshot() (the
++// SQLite build's equivalent test), including an UnitID left unset with only
++// the legacy SlaveID present -- the exact shape the platform push that
++// exposed this bug sends.
++func mipsValidSnapshot() domain.ConfigSnapshot {
++	return domain.ConfigSnapshot{
++		Version: 1,
++		Brands:  []domain.Brand{{BrandID: 1, BrandName: "Huawei"}},
++		DeviceSets: []domain.DeviceSet{{
++			DeviceSetID: 10, BrandID: 1, DevType: "Inverter", DevModel: "SUN2000",
++			ByteOrder: "BIG_ENDIAN", WordOrder: "HIGH_LOW", MaxBlockSize: 30,
++			Addresses: []domain.Address{{FunctionCode: 3, Register: 32080, Description: "Active power", Factor: 1, DataType: "U32"}},
++		}},
++		Plants: []domain.Plant{{PlantCode: "VT1", PlantName: "VT1"}},
++		Connections: []domain.ConnectionConfig{{
++			ConnectionID: 100, ConnectionName: "VT1-INV-01", Host: "127.0.0.1", Port: 502,
++			SlaveID: 45, DeviceSetID: 10, PlantCode: "VT1", Enabled: true,
++		}},
++	}
++}
++
++func TestApplyConfigSnapshotPromotesSlaveIDToUnitID(t *testing.T) {
++	st, err := OpenNormalized(filepath.Join(t.TempDir(), "test.store"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer st.Close()
++
++	if err = st.ApplyConfigSnapshot(1, mipsValidSnapshot()); err != nil {
++		t.Fatalf("ApplyConfigSnapshot() err=%v", err)
++	}
++	conn, err := st.Connection(100)
++	if err != nil {
++		t.Fatalf("Connection(100) err=%v", err)
++	}
++	// Root-cause regression: unitId 0 is the Modbus broadcast address, which
++	// a real device never answers a read on. A pushed connection with only
++	// slaveId set must still poll on that unit id.
++	if conn.UnitID != 45 {
++		t.Fatalf("UnitID=%d want 45 (promoted from SlaveID)", conn.UnitID)
++	}
++}
++
++func TestApplyConfigSnapshotDanglingDeviceSetIDFailsAndLeavesStateUntouched(t *testing.T) {
++	st, err := OpenNormalized(filepath.Join(t.TempDir(), "test.store"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer st.Close()
++
++	if err = st.ApplyConfigSnapshot(1, mipsValidSnapshot()); err != nil {
++		t.Fatalf("baseline ApplyConfigSnapshot() err=%v", err)
++	}
++	bad := mipsValidSnapshot()
++	bad.Connections[0].DeviceSetID = 999
++	err = st.ApplyConfigSnapshot(2, bad)
++	if err == nil || !strings.Contains(err.Error(), "unknown deviceSetId") {
++		t.Fatalf("ApplyConfigSnapshot() with dangling deviceSetId err=%v, want unknown deviceSetId", err)
++	}
++	// State from the last good apply must survive a rejected push untouched,
++	// same as the SQLite build's rolled-back transaction.
++	conn, err := st.Connection(100)
++	if err != nil || conn.UnitID != 45 {
++		t.Fatalf("Connection(100)=%+v err=%v, want UnitID=45 preserved", conn, err)
++	}
++	version, err := st.CurrentConfigVersion()
++	if err != nil || version != 1 {
++		t.Fatalf("CurrentConfigVersion()=%d err=%v, want 1", version, err)
++	}
++}
+diff --git a/internal/store/file_arch.go b/internal/store/file_arch.go
+index 7678dde..dc3b3aa 100644
+--- a/internal/store/file_arch.go
++++ b/internal/store/file_arch.go
+@@ -772,13 +772,37 @@ func (s *Store) CurrentConfigVersion() (int64, error) {
+ 	}
+ 	return v, nil
+ }
++// ApplyConfigSnapshot mirrors the SQLite build's applyConfigSnapshotTx: run
++// the same normalize/validate helpers a local edit already goes through
++// (normalizeDeviceSet/normalizeAddress/validateAddress/normalizeConnection)
++// before accepting a pushed snapshot, and leave the store untouched if any
++// entry fails.
++//
++// The previous version here just assigned snap.* into state as-is. That
++// skipped normalizeConnection, so a Connection pushed with only legacy
++// slaveId set (unitId 0/absent) kept UnitID at 0 -- Modbus unit/slave id 0
++// is the broadcast address, which a real device never answers a read on.
++// The SQLite build never had this bug because config_history.go always ran
++// normalizeConnection on the same push. Root cause, not the RUT906 network
++// path: same central push, same payload, only the mips store skipped
++// normalization.
+ func (s *Store) ApplyConfigSnapshot(version int64, snap domain.ConfigSnapshot) error {
+ 	s.mu.Lock()
+ 	defer s.mu.Unlock()
+ 	snap.Version = version
+-	s.state.Brands = snap.Brands
+-	s.state.DeviceSets = snap.DeviceSets
+-	s.state.Connections = snap.Connections
++	brands, deviceSets, connections, err := normalizeConfigSnapshot(snap)
++	status, reason := "APPLIED", ""
++	if err != nil {
++		status, reason = "FAILED", err.Error()
++	}
++	b, _ := json.Marshal(snap)
++	s.state.History = append(s.state.History, fileHistory{Version: version, Status: status, Reason: reason, Snapshot: string(b), AppliedAt: time.Now().UnixMilli()})
++	if err != nil {
++		return s.saveLocked()
++	}
++	s.state.Brands = brands
++	s.state.DeviceSets = deviceSets
++	s.state.Connections = connections
+ 	s.state.Plants = snap.Plants
+ 	for _, b := range s.state.Brands {
+ 		if b.BrandID >= s.state.NextID {
+@@ -795,11 +819,68 @@ func (s *Store) ApplyConfigSnapshot(version int64, snap domain.ConfigSnapshot) e
+ 			s.state.NextID = c.ConnectionID + 1
+ 		}
+ 	}
+-	b, _ := json.Marshal(snap)
+-	s.state.History = append(s.state.History, fileHistory{Version: version, Status: "APPLIED", Snapshot: string(b), AppliedAt: time.Now().UnixMilli()})
+ 	return s.saveLocked()
+ }
+ 
++// normalizeConfigSnapshot validates+normalizes a whole snapshot without
++// mutating the store, so ApplyConfigSnapshot can reject it atomically -- the
++// same guarantee the SQLite build gets for free from a rolled-back
++// transaction.
++func normalizeConfigSnapshot(snap domain.ConfigSnapshot) ([]domain.Brand, []domain.DeviceSet, []domain.ConnectionConfig, error) {
++	brandIDs := map[int64]bool{}
++	for _, b := range snap.Brands {
++		if strings.TrimSpace(b.BrandName) == "" {
++			return nil, nil, nil, fmt.Errorf("brand: brandName is required")
++		}
++		brandIDs[b.BrandID] = true
++	}
++	deviceSetIDs := map[int64]bool{}
++	deviceSets := make([]domain.DeviceSet, 0, len(snap.DeviceSets))
++	for _, ds := range snap.DeviceSets {
++		normalized := normalizeDeviceSet(ds)
++		if !brandIDs[ds.BrandID] {
++			return nil, nil, nil, fmt.Errorf("device set %q: unknown brandId %d", normalized.DevModel, ds.BrandID)
++		}
++		if strings.TrimSpace(normalized.DevType) == "" || strings.TrimSpace(normalized.DevModel) == "" {
++			return nil, nil, nil, fmt.Errorf("device set: devType and devModel are required")
++		}
++		if !oneOf(normalized.ByteOrder, "BIG_ENDIAN", "LITTLE_ENDIAN") || !oneOf(normalized.WordOrder, "HIGH_LOW", "LOW_HIGH") || normalized.MaxBlockSize < 1 || normalized.MaxBlockSize > 125 {
++			return nil, nil, nil, fmt.Errorf("device set %q: invalid byteOrder/wordOrder/maxBlockSize", normalized.DevModel)
++		}
++		if len(ds.Addresses) == 0 {
++			return nil, nil, nil, fmt.Errorf("device set %q: at least one address is required", normalized.DevModel)
++		}
++		addresses := make([]domain.Address, len(ds.Addresses))
++		for i, addr := range ds.Addresses {
++			a, err := normalizeAddress(addr, normalized.AddressMode)
++			if err != nil {
++				return nil, nil, nil, fmt.Errorf("device set %q address %d: %w", normalized.DevModel, i+1, err)
++			}
++			if err = validateAddress(a, normalized.AddressMode); err != nil {
++				return nil, nil, nil, fmt.Errorf("device set %q address %d: %w", normalized.DevModel, i+1, err)
++			}
++			a.DeviceSetID = ds.DeviceSetID
++			addresses[i] = a
++		}
++		normalized.Addresses = addresses
++		normalized.AddressIDList = addressIDList(addresses)
++		deviceSets = append(deviceSets, normalized)
++		deviceSetIDs[ds.DeviceSetID] = true
++	}
++	connections := make([]domain.ConnectionConfig, 0, len(snap.Connections))
++	for _, c := range snap.Connections {
++		normalized := normalizeConnection(c)
++		if !deviceSetIDs[c.DeviceSetID] {
++			return nil, nil, nil, fmt.Errorf("connection %q: unknown deviceSetId %d", normalized.ConnectionName, c.DeviceSetID)
++		}
++		if strings.TrimSpace(normalized.ConnectionName) == "" || strings.TrimSpace(normalized.Host) == "" || normalized.Port < 1 || normalized.Port > 65535 {
++			return nil, nil, nil, fmt.Errorf("connection %q: connectionName, host and valid port are required", normalized.ConnectionName)
++		}
++		connections = append(connections, normalized)
++	}
++	return snap.Brands, deviceSets, connections, nil
++}
++
+ func first(v ...string) string {
+ 	for _, x := range v {
+ 		if strings.TrimSpace(x) != "" {

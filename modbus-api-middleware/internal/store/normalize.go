@@ -87,6 +87,20 @@ func normalizeConfigSnapshot(snap domain.ConfigSnapshot) (domain.ConfigSnapshot,
 	return out, nil
 }
 
+// applyPushedSettings folds the gateway settings a config push carries into
+// the current gateway config. A zero interval/heartbeat means the Platform
+// did not send one (older build), so the current value is kept.
+func applyPushedSettings(cfg domain.GatewayConfig, snap domain.ConfigSnapshot) domain.GatewayConfig {
+	if snap.SendIntervalSeconds > 0 {
+		cfg.SendIntervalSeconds = snap.SendIntervalSeconds
+	}
+	cfg.APIPollingEnabled = snap.APIPollingEnabled
+	if snap.IdleHeartbeatSeconds > 0 {
+		cfg.IdleHeartbeatSeconds = snap.IdleHeartbeatSeconds
+	}
+	return normalizeGatewayConfig(cfg)
+}
+
 func normalizeDeviceSet(v domain.DeviceSet) domain.DeviceSet {
 	v.DevType = strings.TrimSpace(v.DevType)
 	v.DevModel = strings.TrimSpace(v.DevModel)
@@ -257,4 +271,32 @@ func oneOf(value string, allowed ...string) bool {
 		}
 	}
 	return false
+}
+
+func normalizeGatewayConfig(v domain.GatewayConfig) domain.GatewayConfig {
+	v.GatewayID = strings.TrimSpace(v.GatewayID)
+	v.Endpoint = strings.TrimSpace(v.Endpoint)
+	v.APIKey = strings.TrimSpace(v.APIKey)
+	if v.SendIntervalSeconds < 1 {
+		v.SendIntervalSeconds = 5
+	}
+	if v.SendIntervalSeconds > 3600 {
+		v.SendIntervalSeconds = 3600
+	}
+	if v.SendTimeoutSeconds < 1 {
+		v.SendTimeoutSeconds = 10
+	}
+	if v.SendTimeoutSeconds > 300 {
+		v.SendTimeoutSeconds = 300
+	}
+	// Floor of a minute: anything shorter defeats the point of skipping
+	// unchanged readings at all. Ceiling of a day so a typo can never leave a
+	// dead device looking alive for a week.
+	if v.IdleHeartbeatSeconds < 60 {
+		v.IdleHeartbeatSeconds = 1800
+	}
+	if v.IdleHeartbeatSeconds > 86400 {
+		v.IdleHeartbeatSeconds = 86400
+	}
+	return v
 }

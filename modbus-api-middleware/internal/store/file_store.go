@@ -1,5 +1,3 @@
-//go:build mips || mipsle
-
 package store
 
 import (
@@ -19,7 +17,10 @@ import (
 // The MIPS build uses a small JSON document instead of SQLite.  It deliberately
 // keeps the Store API identical so the middleware, web UI and config transfer
 // code do not need an RUT906-specific path.
-type Store struct {
+// FileStore is the JSON-file Store adapter: the Store on the RUT906/MIPS
+// build (no SQLite driver there, see file_mips.go). It builds on every arch
+// so contract_test.go runs it next to the SQLite adapter in a normal go test.
+type FileStore struct {
 	path  string
 	mu    sync.Mutex
 	state fileState
@@ -57,13 +58,11 @@ type fileHistory struct {
 	AppliedAt                int64
 }
 
-func Open(path string) (*Store, error)           { return openNormalized(path) }
-func OpenNormalized(path string) (*Store, error) { return openNormalized(path) }
-func openNormalized(path string) (*Store, error) {
+func openFileStore(path string) (*FileStore, error) {
 	if strings.HasSuffix(strings.ToLower(path), ".db") {
 		return nil, errors.New("SQLite middleware.db is not supported on MIPS; use middleware.store or export/import settings")
 	}
-	s := &Store{path: path}
+	s := &FileStore{path: path}
 	b, err := os.ReadFile(path)
 	if err == nil {
 		if err = json.Unmarshal(b, &s.state); err != nil {
@@ -86,15 +85,16 @@ func openNormalized(path string) (*Store, error) {
 	}
 	return s, nil
 }
-func (s *Store) Close() error { return nil }
-func (s *Store) saveLocked() error {
+func (s *FileStore) Close() error { return nil }
+func (s *FileStore) saveLocked() error {
 	dir := filepath.Dir(s.path)
 	if dir != "." {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			return err
 		}
 	}
-	b, err := json.MarshalIndent(s.state, "", "  ")
+	s.trimHistoryLocked()
+	b, err := json.Marshal(s.state)
 	if err != nil {
 		return err
 	}
@@ -104,20 +104,59 @@ func (s *Store) saveLocked() error {
 	}
 	return os.Rename(tmp, s.path)
 }
-func (s *Store) nextID() int64 { id := s.state.NextID; s.state.NextID++; return id }
-func (s *Store) SaveProfile(v domain.RegisterProfile) error {
+
+// fileHistoryCap bounds the delivered/dead-letter rows and poll logs kept in
+// the state file. The whole file is rewritten on every save (each poll), so
+// 30 days of history made every Enqueue slower and wore the RUT906 flash.
+// PENDING/RETRYING rows are never dropped.
+// ponytail: whole-file rewrite still scales with a pending backlog; move the
+// outbox to an append-only file if long outages make that measurable.
+const (
+	fileHistoryCap       = 200
+	fileConfigHistoryCap = 20
+)
+
+func (s *FileStore) trimHistoryLocked() {
+	if n := len(s.state.History); n > fileConfigHistoryCap { // each entry holds a whole pushed snapshot
+		s.state.History = append([]fileHistory(nil), s.state.History[n-fileConfigHistoryCap:]...)
+	}
+	if n := len(s.state.PollLogs); n > fileHistoryCap {
+		s.state.PollLogs = append([]domain.PollLog(nil), s.state.PollLogs[n-fileHistoryCap:]...)
+	}
+	finished := func(v fileOutbox) bool { return v.Status == "DELIVERED" || v.Status == "DEAD_LETTER" }
+	drop := -fileHistoryCap
+	for _, v := range s.state.Outbox {
+		if finished(v) {
+			drop++
+		}
+	}
+	if drop <= 0 {
+		return
+	}
+	keep := s.state.Outbox[:0] // outbox is in ID order, so the oldest finished rows go first
+	for _, v := range s.state.Outbox {
+		if drop > 0 && finished(v) {
+			drop--
+			continue
+		}
+		keep = append(keep, v)
+	}
+	s.state.Outbox = keep
+}
+func (s *FileStore) nextID() int64 { id := s.state.NextID; s.state.NextID++; return id }
+func (s *FileStore) SaveProfile(v domain.RegisterProfile) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.state.Profiles[v.ProfileID] = v
 	return s.saveLocked()
 }
-func (s *Store) SaveDevice(v domain.Device) error {
+func (s *FileStore) SaveDevice(v domain.Device) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.state.Devices[v.DeviceID] = v
 	return s.saveLocked()
 }
-func (s *Store) Profile(id string) (domain.RegisterProfile, error) {
+func (s *FileStore) Profile(id string) (domain.RegisterProfile, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v, ok := s.state.Profiles[id]
@@ -126,7 +165,7 @@ func (s *Store) Profile(id string) (domain.RegisterProfile, error) {
 	}
 	return v, nil
 }
-func (s *Store) Device(id string) (domain.Device, error) {
+func (s *FileStore) Device(id string) (domain.Device, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v, ok := s.state.Devices[id]
@@ -136,7 +175,7 @@ func (s *Store) Device(id string) (domain.Device, error) {
 	return v, nil
 }
 
-func (s *Store) SaveBrand(v domain.Brand) (domain.Brand, error) {
+func (s *FileStore) SaveBrand(v domain.Brand) (domain.Brand, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v.BrandName = strings.TrimSpace(v.BrandName)
@@ -159,7 +198,7 @@ func (s *Store) SaveBrand(v domain.Brand) (domain.Brand, error) {
 	v.BrandDevSetIDList = s.brandSets(v.BrandID)
 	return v, s.saveLocked()
 }
-func (s *Store) brandSets(id int64) []int64 {
+func (s *FileStore) brandSets(id int64) []int64 {
 	var r []int64
 	for _, v := range s.state.DeviceSets {
 		if v.BrandID == id {
@@ -168,7 +207,7 @@ func (s *Store) brandSets(id int64) []int64 {
 	}
 	return r
 }
-func (s *Store) Brands() ([]domain.Brand, error) {
+func (s *FileStore) Brands() ([]domain.Brand, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r := append([]domain.Brand(nil), s.state.Brands...)
@@ -178,7 +217,7 @@ func (s *Store) Brands() ([]domain.Brand, error) {
 	}
 	return r, nil
 }
-func (s *Store) SaveDeviceSet(v domain.DeviceSet) (domain.DeviceSet, error) {
+func (s *FileStore) SaveDeviceSet(v domain.DeviceSet) (domain.DeviceSet, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v = normalizeDeviceSet(v)
@@ -224,7 +263,7 @@ func (s *Store) SaveDeviceSet(v domain.DeviceSet) (domain.DeviceSet, error) {
 	}
 	return v, s.saveLocked()
 }
-func (s *Store) DeviceSets() ([]domain.DeviceSet, error) {
+func (s *FileStore) DeviceSets() ([]domain.DeviceSet, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r := append([]domain.DeviceSet(nil), s.state.DeviceSets...)
@@ -234,7 +273,7 @@ func (s *Store) DeviceSets() ([]domain.DeviceSet, error) {
 	}
 	return r, nil
 }
-func (s *Store) DeviceSet(id int64) (domain.DeviceSet, error) {
+func (s *FileStore) DeviceSet(id int64) (domain.DeviceSet, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, v := range s.state.DeviceSets {
@@ -244,12 +283,12 @@ func (s *Store) DeviceSet(id int64) (domain.DeviceSet, error) {
 	}
 	return domain.DeviceSet{}, os.ErrNotExist
 }
-func (s *Store) Addresses(id int64) ([]domain.Address, error) {
+func (s *FileStore) Addresses(id int64) ([]domain.Address, error) {
 	v, e := s.DeviceSet(id)
 	return v.Addresses, e
 }
 
-func (s *Store) SaveConnection(v domain.ConnectionConfig) (domain.ConnectionConfig, error) {
+func (s *FileStore) SaveConnection(v domain.ConnectionConfig) (domain.ConnectionConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v = normalizeConnection(v)
@@ -273,7 +312,7 @@ func (s *Store) SaveConnection(v domain.ConnectionConfig) (domain.ConnectionConf
 	}
 	return v, s.saveLocked()
 }
-func (s *Store) enrich(v domain.ConnectionConfig) domain.ConnectionConfig {
+func (s *FileStore) enrich(v domain.ConnectionConfig) domain.ConnectionConfig {
 	for _, d := range s.state.DeviceSets {
 		if d.DeviceSetID == v.DeviceSetID {
 			v.DeviceSetName = firstBrand(s.state.Brands, d.BrandID) + " " + d.DevModel
@@ -290,7 +329,7 @@ func firstBrand(bs []domain.Brand, id int64) string {
 	}
 	return ""
 }
-func (s *Store) Connections() ([]domain.ConnectionConfig, error) {
+func (s *FileStore) Connections() ([]domain.ConnectionConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r := append([]domain.ConnectionConfig(nil), s.state.Connections...)
@@ -300,7 +339,7 @@ func (s *Store) Connections() ([]domain.ConnectionConfig, error) {
 	sort.Slice(r, func(i, j int) bool { return r[i].ConnectionName < r[j].ConnectionName })
 	return r, nil
 }
-func (s *Store) Connection(id int64) (domain.ConnectionConfig, error) {
+func (s *FileStore) Connection(id int64) (domain.ConnectionConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, v := range s.state.Connections {
@@ -311,7 +350,7 @@ func (s *Store) Connection(id int64) (domain.ConnectionConfig, error) {
 	return domain.ConnectionConfig{}, os.ErrNotExist
 }
 
-func (s *Store) DeleteBrand(id int64) error {
+func (s *FileStore) DeleteBrand(id int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, d := range s.state.DeviceSets {
@@ -327,7 +366,7 @@ func (s *Store) DeleteBrand(id int64) error {
 	}
 	return nil
 }
-func (s *Store) DeleteDeviceSet(id int64) error {
+func (s *FileStore) DeleteDeviceSet(id int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, c := range s.state.Connections {
@@ -343,7 +382,7 @@ func (s *Store) DeleteDeviceSet(id int64) error {
 	}
 	return nil
 }
-func (s *Store) DeleteConnection(id int64) error {
+func (s *FileStore) DeleteConnection(id int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, c := range s.state.Connections {
@@ -354,7 +393,7 @@ func (s *Store) DeleteConnection(id int64) error {
 	}
 	return nil
 }
-func (s *Store) SetConnectionEnabled(id int64, e bool) error {
+func (s *FileStore) SetConnectionEnabled(id int64, e bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i := range s.state.Connections {
@@ -365,8 +404,10 @@ func (s *Store) SetConnectionEnabled(id int64, e bool) error {
 	}
 	return fmt.Errorf("connection not found")
 }
-func (s *Store) ConnectionsWithStatus() ([]domain.ConnectionConfig, error) { return s.Connections() }
-func (s *Store) EnabledConnections() ([]domain.ConnectionConfig, error) {
+func (s *FileStore) ConnectionsWithStatus() ([]domain.ConnectionConfig, error) {
+	return s.Connections()
+}
+func (s *FileStore) EnabledConnections() ([]domain.ConnectionConfig, error) {
 	r, e := s.Connections()
 	if e != nil {
 		return nil, e
@@ -380,7 +421,7 @@ func (s *Store) EnabledConnections() ([]domain.ConnectionConfig, error) {
 	return o, nil
 }
 
-func (s *Store) SavePlant(v domain.Plant) (domain.Plant, error) {
+func (s *FileStore) SavePlant(v domain.Plant) (domain.Plant, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v.PlantCode = strings.TrimSpace(v.PlantCode)
@@ -400,12 +441,12 @@ func (s *Store) SavePlant(v domain.Plant) (domain.Plant, error) {
 	}
 	return v, s.saveLocked()
 }
-func (s *Store) Plants() ([]domain.Plant, error) {
+func (s *FileStore) Plants() ([]domain.Plant, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]domain.Plant(nil), s.state.Plants...), nil
 }
-func (s *Store) PlantByCode(c string) (domain.Plant, error) {
+func (s *FileStore) PlantByCode(c string) (domain.Plant, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, v := range s.state.Plants {
@@ -415,7 +456,7 @@ func (s *Store) PlantByCode(c string) (domain.Plant, error) {
 	}
 	return domain.Plant{}, os.ErrNotExist
 }
-func (s *Store) DeletePlant(id int64) error {
+func (s *FileStore) DeletePlant(id int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, v := range s.state.Plants {
@@ -427,7 +468,7 @@ func (s *Store) DeletePlant(id int64) error {
 	return nil
 }
 
-func (s *Store) GatewayConfig() (domain.GatewayConfig, error) {
+func (s *FileStore) GatewayConfig() (domain.GatewayConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.state.GatewayConfigSet {
@@ -438,30 +479,22 @@ func (s *Store) GatewayConfig() (domain.GatewayConfig, error) {
 	}
 	return s.state.GatewayConfig, nil
 }
-func (s *Store) SaveGatewayConfig(v domain.GatewayConfig) (domain.GatewayConfig, error) {
+func (s *FileStore) SaveGatewayConfig(v domain.GatewayConfig) (domain.GatewayConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if strings.TrimSpace(v.Endpoint) != "" {
-		u, e := url.Parse(strings.TrimSpace(v.Endpoint))
+	v = normalizeGatewayConfig(v)
+	if v.Endpoint != "" {
+		u, e := url.Parse(v.Endpoint)
 		if e != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" {
 			return v, fmt.Errorf("endpoint must be a valid http/https URL")
 		}
-	}
-	if v.SendIntervalSeconds < 1 {
-		v.SendIntervalSeconds = 5
-	}
-	if v.SendTimeoutSeconds < 1 {
-		v.SendTimeoutSeconds = 10
-	}
-	if v.IdleHeartbeatSeconds < 60 {
-		v.IdleHeartbeatSeconds = 1800
 	}
 	s.state.GatewayConfig = v
 	s.state.GatewayConfigSet = true
 	return v, s.saveLocked()
 }
 
-func (s *Store) Enqueue(key, hash string, r domain.Reading) (bool, error) {
+func (s *FileStore) Enqueue(key, hash string, r domain.Reading) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, v := range s.state.Outbox {
@@ -476,7 +509,7 @@ func (s *Store) Enqueue(key, hash string, r domain.Reading) (bool, error) {
 	s.state.Outbox = append(s.state.Outbox, fileOutbox{ID: s.nextID(), Key: key, Hash: hash, Payload: string(b), Status: "PENDING", Created: time.Now().UnixMilli()})
 	return true, s.saveLocked()
 }
-func (s *Store) Ready(limit int) ([]OutboxEvent, error) {
+func (s *FileStore) Ready(limit int) ([]OutboxEvent, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now().UnixMilli()
@@ -491,8 +524,8 @@ func (s *Store) Ready(limit int) ([]OutboxEvent, error) {
 	}
 	return r, nil
 }
-func (s *Store) Delivered(ids []int64) error { return s.DeliveredWithResponse(ids, 0, "") }
-func (s *Store) DeliveredWithResponse(ids []int64, status int, response string) error {
+func (s *FileStore) Delivered(ids []int64) error { return s.DeliveredWithResponse(ids, 0, "") }
+func (s *FileStore) DeliveredWithResponse(ids []int64, status int, response string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i := range s.state.Outbox {
@@ -507,7 +540,7 @@ func (s *Store) DeliveredWithResponse(ids []int64, status int, response string) 
 	}
 	return s.saveLocked()
 }
-func (s *Store) Failed(ids []int64, status int, msg string, retry bool) error {
+func (s *FileStore) Failed(ids []int64, status int, msg string, retry bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i := range s.state.Outbox {
@@ -529,7 +562,7 @@ func (s *Store) Failed(ids []int64, status int, msg string, retry bool) error {
 	}
 	return s.saveLocked()
 }
-func (s *Store) DeliveryLogs(limit int) ([]domain.DeliveryLog, error) {
+func (s *FileStore) DeliveryLogs(limit int) ([]domain.DeliveryLog, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if limit <= 0 || limit > 500 {
@@ -542,7 +575,7 @@ func (s *Store) DeliveryLogs(limit int) ([]domain.DeliveryLog, error) {
 	}
 	return r, nil
 }
-func (s *Store) ClearDeliveryLogs() (int64, error) {
+func (s *FileStore) ClearDeliveryLogs() (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var keep []fileOutbox
@@ -557,7 +590,7 @@ func (s *Store) ClearDeliveryLogs() (int64, error) {
 	s.state.Outbox = keep
 	return n, s.saveLocked()
 }
-func (s *Store) SavePollLog(v domain.PollLog) error {
+func (s *FileStore) SavePollLog(v domain.PollLog) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if v.ID == 0 {
@@ -569,7 +602,7 @@ func (s *Store) SavePollLog(v domain.PollLog) error {
 	s.state.PollLogs = append(s.state.PollLogs, v)
 	return s.saveLocked()
 }
-func (s *Store) PollLogs(cid int64, limit int) ([]domain.PollLog, error) {
+func (s *FileStore) PollLogs(cid int64, limit int) ([]domain.PollLog, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if limit <= 0 || limit > 500 {
@@ -583,7 +616,7 @@ func (s *Store) PollLogs(cid int64, limit int) ([]domain.PollLog, error) {
 	}
 	return r, nil
 }
-func (s *Store) CleanupOld(ret time.Duration) (int64, error) {
+func (s *FileStore) CleanupOld(ret time.Duration) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cut := time.Now().Add(-ret).UnixMilli()
@@ -608,7 +641,7 @@ func (s *Store) CleanupOld(ret time.Duration) (int64, error) {
 	s.state.PollLogs = p
 	return n, s.saveLocked()
 }
-func (s *Store) CurrentConfigVersion() (int64, error) {
+func (s *FileStore) CurrentConfigVersion() (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var v int64
@@ -619,6 +652,7 @@ func (s *Store) CurrentConfigVersion() (int64, error) {
 	}
 	return v, nil
 }
+
 // ApplyConfigSnapshot runs the shared normalizeConfigSnapshot (normalize.go,
 // the same rules the SQLite build applies) and leaves the store untouched if
 // any entry fails.
@@ -631,7 +665,7 @@ func (s *Store) CurrentConfigVersion() (int64, error) {
 // normalizeConnection on the same push. Root cause, not the RUT906 network
 // path: same central push, same payload, only the mips store skipped
 // normalization.
-func (s *Store) ApplyConfigSnapshot(version int64, snap domain.ConfigSnapshot) error {
+func (s *FileStore) ApplyConfigSnapshot(version int64, snap domain.ConfigSnapshot) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	snap.Version = version
@@ -643,8 +677,16 @@ func (s *Store) ApplyConfigSnapshot(version int64, snap domain.ConfigSnapshot) e
 	b, _ := json.Marshal(snap)
 	s.state.History = append(s.state.History, fileHistory{Version: version, Status: status, Reason: reason, Snapshot: string(b), AppliedAt: time.Now().UnixMilli()})
 	if err != nil {
-		return s.saveLocked()
+		// Returning only saveLocked's result here acked a rejected push as
+		// APPLIED: the Platform marked it applied while the old config stayed.
+		if saveErr := s.saveLocked(); saveErr != nil {
+			return saveErr
+		}
+		return err
 	}
+	// Pushed gateway settings land in the same save as the topology, so a
+	// push is applied whole or not at all (ADR-0005).
+	s.state.GatewayConfig = applyPushedSettings(s.state.GatewayConfig, normalized)
 	s.state.Brands = normalized.Brands
 	s.state.DeviceSets = normalized.DeviceSets
 	s.state.Connections = normalized.Connections
@@ -665,12 +707,4 @@ func (s *Store) ApplyConfigSnapshot(version int64, snap domain.ConfigSnapshot) e
 		}
 	}
 	return s.saveLocked()
-}
-
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }
