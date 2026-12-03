@@ -232,4 +232,30 @@ VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,'GW-PF',$6,$7,jsonb_build_object('32080
 	if _, err = service.PlantSummary(ctx, principal, "60000000-0000-4000-8000-0000000000ff", "Asia/Bangkok", time.Now()); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown plant err=%v", err)
 	}
+
+	// Data history: pull audits of the plant's gateway, bucketed by Bangkok day.
+	// 2026-08-04 23:30 Bangkok and 2026-08-05 01:00 Bangkok land on different
+	// days; a pull that accepted nothing and one with a non-numeric count drop out.
+	if _, err = pool.Exec(ctx, `
+INSERT INTO audit_log(organization_id,action,target_type,target_id,after_data,occurred_at) VALUES
+ ($2,'device.created','device',$4,jsonb_build_object('plantId',$3::text),'2026-08-03T10:00:00+07:00'),
+ ($2,'middleware.pull.succeeded','middleware_client',$1,'{"accepted":3}','2026-08-04T23:30:00+07:00'),
+ ($2,'middleware.pull.succeeded','middleware_client',$1,'{"accepted":2}','2026-08-05T01:00:00+07:00'),
+ ($2,'middleware.pull.succeeded','middleware_client',$1,'{"accepted":4}','2026-08-05T09:00:00+07:00'),
+ ($2,'middleware.pull.succeeded','middleware_client',$1,'{"accepted":0}','2026-08-06T09:00:00+07:00'),
+ ($2,'middleware.pull.succeeded','middleware_client',$1,'{"accepted":"x"}','2026-08-06T10:00:00+07:00')`,
+		gateway, org, plant, device); err != nil {
+		t.Fatal(err)
+	}
+	history, err := service.PlantDataHistory(ctx, principal, plant, "Asia/Bangkok", time.Now())
+	if err != nil || len(history.Days) != 2 || history.Days[0].Date != "2026-08-04" || history.Days[0].Batches != 3 ||
+		history.Days[1].Date != "2026-08-05" || history.Days[1].Batches != 6 || history.Days[1].Pulls != 2 ||
+		len(history.Gateways) != 1 || history.Gateways[0] != "Portfolio Gateway" ||
+		history.FirstDeviceAddedAt == nil || history.FirstReceivedAt == nil || !history.FirstReceivedAt.Equal(history.Days[0].First) ||
+		history.LoggingSince == nil || history.PlantCreatedAt == nil {
+		t.Fatalf("data history=%+v err=%v", history, err)
+	}
+	if _, err = service.PlantDataHistory(ctx, principal, plant, "Not/AZone", time.Now()); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("bad timezone err=%v, want ErrInvalid", err)
+	}
 }
