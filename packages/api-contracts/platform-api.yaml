@@ -2771,7 +2771,8 @@ paths:
       summary: Days on which the plant's gateways delivered data, from the append-only audit log
       description: >-
         Built from middleware.pull.succeeded audit rows with accepted > 0, so it outlives telemetry
-        retention. Days before loggingSince are unknown, not empty.
+        retention. Requires audit read; gateways is empty without middleware_client read.
+        Days before loggingSince are unknown, not empty.
       responses:
         "200":
           description: Plant data-arrival history
@@ -2799,6 +2800,8 @@ paths:
                         batches: { type: integer }
                         first: { type: string, format: date-time }
                         last: { type: string, format: date-time }
+        "403":
+          description: Caller lacks audit read on the plant's organization
         "404":
           description: Plant not found or not visible
   /api/v1/plants/{plantId}/summary:
